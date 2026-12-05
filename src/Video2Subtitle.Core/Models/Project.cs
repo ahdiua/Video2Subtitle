@@ -1,0 +1,39 @@
+using Video2Subtitle.Core.Settings;
+
+namespace Video2Subtitle.Core.Models;
+
+public enum StageName { Extract, Vad, Transcribe, Segment, Analyze, Translate, Export }
+public enum StageStatus { Pending, Running, Done, Failed }
+public enum Preset { Anime, Lecture }
+
+public sealed record StageState(StageStatus Status, DateTimeOffset UpdatedUtc, string? InputHash = null, string? Error = null);
+
+public sealed record ProjectOptions
+{
+    public Preset Preset { get; init; } = Preset.Anime;
+    public string SourceLanguage { get; init; } = "auto";
+    public string TargetLanguage { get; init; } = "zh-Hans";
+    public int AudioIndex { get; init; }
+    public SttRoute Stt { get; init; } = new();
+    public LlmRoute Translate { get; init; } = LlmRoute.AnalysisDefault;
+    public LlmRoute Analyze { get; init; } = LlmRoute.AnalysisDefault;
+    public LlmRoute Split { get; init; } = LlmRoute.SplitDefault;
+}
+
+public sealed class Project
+{
+    public required string Id { get; init; }
+    public required string VideoPath { get; init; }
+    public long VideoSize { get; set; }
+    public DateTimeOffset VideoMtimeUtc { get; set; }
+    public MediaInfo Media { get; set; } = new();
+    public ProjectOptions Options { get; set; } = new();
+    public Dictionary<StageName, StageState> Stages { get; init; } = [];
+
+    public void ResetStages()
+    {
+        var pending = new StageState(StageStatus.Pending, DateTimeOffset.UtcNow);
+        foreach (var stage in Enum.GetValues<StageName>())
+            Stages[stage] = pending;
+    }
+}

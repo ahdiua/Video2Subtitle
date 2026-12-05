@@ -1,5 +1,6 @@
 using System.ComponentModel;
-using System.Diagnostics;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Diagnostics;
 
@@ -9,52 +10,42 @@ public sealed record EnvironmentReport(IReadOnlyList<ToolStatus> Tools, bool IsA
 
 public static class EnvironmentProbe
 {
-    public static Task<EnvironmentReport> CheckAsync(string? mpvPath, CancellationToken cancellationToken)
+    public static async Task<EnvironmentReport> CheckAsync(string? mpvPath, CancellationToken cancellationToken)
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var defaultMpv = Path.Combine(localAppData, "Programs", "mpv-AnimeJaNai", "mpv.exe");
-        return CheckAsync(mpvPath, defaultMpv, Environment.GetEnvironmentVariable, RunVersionAsync, cancellationToken);
+        var settings = await new SettingsStore().LoadAsync(cancellationToken);
+        if (mpvPath is not null)
+            settings = settings with { MpvPath = mpvPath };
+        return await CheckAsync(new ToolLocator(settings), new ProcessRunner(),
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OR_API")), cancellationToken);
     }
 
-    internal static async Task<EnvironmentReport> CheckAsync(
-        string? mpvPath, string defaultMpv, Func<string, string?> getVariable,
-        Func<string, string, CancellationToken, Task<VersionOutput>> runVersion, CancellationToken cancellationToken)
+    internal static async Task<EnvironmentReport> CheckAsync(ToolLocator locator, IProcessRunner runner,
+        bool isApiKeySet, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var directories = (getVariable("PATH") ?? "").Split(Path.PathSeparator,
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        string? FindOnPath(string name)
-        {
-            var fileName = OperatingSystem.IsWindows() ? name + ".exe" : name;
-            return directories.Select(dir => Path.Combine(dir.Trim('"'), fileName)).FirstOrDefault(File.Exists);
-        }
-
-        mpvPath ??= File.Exists(defaultMpv) ? defaultMpv : FindOnPath("mpv");
-        var tools = await Task.WhenAll(
-            ProbeToolAsync("ffmpeg", FindOnPath("ffmpeg"), "-version", runVersion, cancellationToken),
-            ProbeToolAsync("ffprobe", FindOnPath("ffprobe"), "-version", runVersion, cancellationToken),
-            ProbeToolAsync("mpv", mpvPath, "--version", runVersion, cancellationToken));
-        return new(tools, !string.IsNullOrWhiteSpace(getVariable("OR_API")));
+        var tools = await Task.WhenAll(new[] { "ffmpeg", "ffprobe", "mpv" }.Select(name =>
+            ProbeToolAsync(name, locator.Find(name), runner, cancellationToken)));
+        return new(tools, isApiKeySet);
     }
 
-    private static async Task<ToolStatus> ProbeToolAsync(string name, string? path, string argument,
-        Func<string, string, CancellationToken, Task<VersionOutput>> runVersion, CancellationToken cancellationToken)
+    private static async Task<ToolStatus> ProbeToolAsync(string name, string? path, IProcessRunner runner,
+        CancellationToken cancellationToken)
     {
         if (!File.Exists(path))
             return new(name, path, null, "未找到可执行文件");
-
-        path = Path.GetFullPath(path);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            var result = await runVersion(path, argument, timeout.Token);
+            var request = new ProcessRequest(path, [name == "mpv" ? "--version" : "-version"])
+            {
+                Timeout = TimeSpan.FromSeconds(10)
+            };
+            var result = await runner.RunAsync(request, cancellationToken);
             if (result.ExitCode != 0)
                 return new(name, path, null, $"版本命令退出码 {result.ExitCode}");
             var version = ParseVersion(name, result.StandardOutput) ?? ParseVersion(name, result.StandardError);
             return new(name, path, version, version is null ? "未识别版本" : null);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
+        catch (TimeoutException)
         {
             return new(name, path, null, "版本检测超时");
         }
@@ -80,30 +71,4 @@ public static class EnvironmentProbe
         return null;
     }
 
-    internal sealed record VersionOutput(int ExitCode, string StandardOutput, string StandardError);
-
-    private static async Task<VersionOutput> RunVersionAsync(string path, string argument, CancellationToken cancellationToken)
-    {
-        var startInfo = new ProcessStartInfo(path)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        startInfo.ArgumentList.Add(argument);
-        startInfo.Environment.Remove("OR_API");
-        cancellationToken.ThrowIfCancellationRequested();
-        using var process = Process.Start(startInfo)!;
-        using var registration = cancellationToken.Register(() =>
-        {
-            try { process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { /* 进程已退出。 */ }
-        });
-        var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
-        await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(cancellationToken));
-        cancellationToken.ThrowIfCancellationRequested();
-        return new(process.ExitCode, await stdout, await stderr);
-    }
 }

@@ -1,0 +1,116 @@
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Settings;
+using Xunit;
+
+namespace Video2Subtitle.Core.Tests;
+
+public sealed class SettingsAndModelsTests : IDisposable
+{
+    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-settings-");
+    private static readonly V2sJsonContext Json = V2sJsonContext.Default;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task LoadsDefaultsAndIgnoresFutureSettings()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        var settings = await store.LoadAsync(Ct);
+        Assert.Equal("env:OR_API", JsonSerializer.SerializeToElement(settings, Json.AppSettings).GetProperty("apiKeyRef").GetString());
+        Assert.Equal("global", settings.Location);
+        Assert.Equal(SubtitleLayout.TranslationAbove, settings.Layout);
+        Assert.Equal(new LlmRoute(LlmProvider.Vertex, "gemini-4-argon", "MEDIUM"), settings.Translate);
+        Assert.Equal(settings.Translate, settings.Analyze);
+        Assert.Equal(new LlmRoute(LlmProvider.Vertex, "gemini-3.5-flash-lite", "MINIMAL"), settings.Split);
+        Assert.Equal("microsoft/mai-transcribe-2.5", settings.Stt.Model);
+        Assert.Equal((16, 24, "verbatim"), (settings.Anime.SourceSoftLimit, settings.Anime.SourceHardLimit, settings.Anime.TranscribeStyle));
+        Assert.Equal((42, 42, "clean"), (settings.Lecture.SourceSoftLimit, settings.Lecture.SourceHardLimit, settings.Lecture.TranscribeStyle));
+        await File.WriteAllTextAsync(store.FilePath, """{"newSetting":{},"location":"eu"}""", Ct);
+        settings = (await store.LoadAsync(Ct)) with
+        {
+            FfmpegPath = "ffmpeg-local", Translate = new(LlmProvider.OpenRouter, "other"),
+            Layout = SubtitleLayout.SourceOnly, Lecture = settings.Lecture with { CpsWarningThreshold = 12 }
+        };
+        Assert.Equal("eu", settings.Location);
+        await store.SaveAsync(settings, Ct);
+        var loaded = await store.LoadAsync(Ct);
+        Assert.Equal(JsonSerializer.Serialize(settings, Json.AppSettings), JsonSerializer.Serialize(loaded, Json.AppSettings));
+        Assert.Equal(settings.Translate, loaded.Translate);
+        Assert.Equal(settings.Lecture, loaded.Lecture);
+    }
+
+    [Fact]
+    public async Task SecretsResolveWithoutLeakingIntoLogsOrSettings()
+    {
+        string name = "V2S_TEST_" + Guid.NewGuid().ToString("N");
+        string value = Guid.NewGuid().ToString("N");
+        var reference = new SecretRef("env:" + name);
+        Assert.Null(reference.Resolve());
+        Assert.Equal($"env:{name} (未设置)", reference.ToString());
+        Environment.SetEnvironmentVariable(name, value);
+        try
+        {
+            Assert.Equal(value, reference.Resolve());
+            Assert.Equal($"env:{name} (已设置)", reference.ToString());
+            var literal = new SecretRef(value);
+            Assert.Equal(value, literal.Resolve());
+            Assert.Equal("字面值 (已设置)", literal.ToString());
+            var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+            await store.SaveAsync(new AppSettings { ApiKeyRef = reference }, Ct);
+            var loaded = await store.LoadAsync(Ct);
+            Assert.Equal(value, loaded.ApiKeyRef.Resolve());
+            var before = await File.ReadAllTextAsync(store.FilePath, Ct);
+            Assert.DoesNotContain(value, before);
+            var unsafeSettings = loaded with { ApiKeyRef = literal };
+            Assert.DoesNotContain(value, unsafeSettings.ToString());
+            await Assert.ThrowsAsync<JsonException>(() => store.SaveAsync(unsafeSettings, Ct));
+            Assert.Equal(before, await File.ReadAllTextAsync(store.FilePath, Ct));
+            Assert.Single(directory.GetFiles());
+        }
+        finally { Environment.SetEnvironmentVariable(name, null); }
+    }
+
+    [Fact]
+    public void PersistedModelsRoundTripThroughGeneratedMetadata()
+    {
+        var project = new Project
+        {
+            Id = "stable", VideoPath = "sample.mkv", VideoSize = 123, VideoMtimeUtc = DateTimeOffset.UtcNow,
+            Media = new() { Width = 1920, Height = 1080, FrameRateNum = 24, FrameRateDen = 1, DurationMs = 7000,
+                AudioTracks = [new(2, 1, "aac", 2, 48000, "ja", "主音轨", 70)],
+                SubtitleTracks = [new(3, 0, "ass", "zh", "字幕")], AudioOffsetMs = 70 },
+            Options = new() { Preset = Preset.Lecture, AudioIndex = 1, Split = new(LlmProvider.OpenRouter, "test") }
+        };
+        project.ResetStages();
+        project.Stages[StageName.Extract] = new(StageStatus.Failed, DateTimeOffset.UtcNow, "abc", "失败");
+        RoundTrip(project, Json.Project);
+        var cue = new Cue { Id = 7, StartMs = 2, EndMs = 4000, Source = "日文", Translation = "中文", TokenStart = 0,
+            TokenEnd = 2, Speaker = "A", Flags = CueFlags.Edited | CueFlags.NeedsReview };
+        RoundTrip([cue], Json.CueArray);
+        RoundTrip([new("日", 0, 12, "。", "A", true), new("hi", 14)], Json.TokenArray);
+        RoundTrip(new("摘要", "幽默", [new("名", "人名", "女", "备注")], [new("词", "术语", "备注")]), Json.FilmBible);
+        var encoded = JsonSerializer.Serialize(project, Json.Project);
+        Assert.Contains("\"videoSize\": 123", encoded);
+        Assert.Contains("\"status\": \"Failed\"", encoded);
+        Assert.Contains('\n', encoded);
+    }
+
+    private static void RoundTrip<T>(T value, JsonTypeInfo<T> type)
+    {
+        string json = JsonSerializer.Serialize(value, type);
+        var result = JsonSerializer.Deserialize(json, type);
+        Assert.Equivalent(value, result, strict: true);
+    }
+
+    [Theory]
+    [InlineData("あ", true)]
+    [InlineData("ｶ", true)]
+    [InlineData("𠮷", true)]
+    [InlineData("한", true)]
+    [InlineData("word", false)]
+    public void RecognizesCjk(string text, bool expected) => Assert.Equal(expected, new Token(text, 0).IsCjk);
+
+    public void Dispose() => directory.Delete(true);
+}

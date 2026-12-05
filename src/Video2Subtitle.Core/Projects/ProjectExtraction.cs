@@ -1,0 +1,57 @@
+using System.Security.Cryptography;
+using System.Text;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Models;
+
+namespace Video2Subtitle.Core.Projects;
+
+public sealed record ExtractionResult(Project Project, ProjectPaths Paths, bool Skipped, long AudioSize);
+
+/// <summary>同一项目的抽音、缓存判断和阶段更新共享一把文件锁。</summary>
+public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extractor)
+{
+    public async Task<ExtractionResult> ExtractAsync(string videoPath, int? audioIndex, bool force,
+        IProgress<double>? progress, CancellationToken ct)
+    {
+        var source = ProjectStore.SourceFile(videoPath);
+        var paths = store.GetPaths(source.FullName, source.Length);
+        using var lease = ProjectStore.Lock(paths);
+        var project = await store.OpenAsync(source, paths, ct);
+        var index = audioIndex ?? project.Options.AudioIndex;
+        var track = project.Media.AudioTracks.FirstOrDefault(t => t.AudioIndex == index)
+            ?? throw new ArgumentException($"找不到音轨 {index}");
+        var audio = new FileInfo(paths.Audio);
+        var identity = FormattableString.Invariant(
+            $"{project.VideoSize}/{project.VideoMtimeUtc.UtcTicks}/0:a:{index}");
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+        if (!force && project.Stages.TryGetValue(StageName.Extract, out var state) &&
+            state.Status == StageStatus.Done && state.InputHash == hash && audio.Exists && audio.Length > 0)
+            return new(project, paths, true, audio.Length);
+
+        project.Options = project.Options with { AudioIndex = index };
+        project.Media = project.Media with { AudioOffsetMs = track.AudioOffsetMs };
+        project.ResetStages();
+        project.Stages[StageName.Extract] = new(StageStatus.Running, DateTimeOffset.UtcNow, hash);
+        await store.SaveLockedAsync(project, ct);
+        try
+        {
+            await extractor.ExtractAsync(project.VideoPath, index, project.Media, paths.Audio, progress, ct);
+            source.Refresh();
+            if (!source.Exists || source.Length != project.VideoSize || source.LastWriteTimeUtc != project.VideoMtimeUtc)
+                throw new IOException("抽音期间视频文件已变化，请重新打开项目");
+            audio.Refresh();
+            project.Stages[StageName.Extract] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
+            await store.SaveLockedAsync(project, ct);
+            return new(project, paths, false, audio.Length);
+        }
+        catch (Exception ex)
+        {
+            bool cancelled = ex is OperationCanceledException;
+            project.Stages[StageName.Extract] = new(cancelled ? StageStatus.Pending : StageStatus.Failed,
+                DateTimeOffset.UtcNow, hash, cancelled ? null : ex.Message);
+            // 取消后仍需提交最终状态，以便下次续跑。
+            await store.SaveLockedAsync(project, CancellationToken.None);
+            throw;
+        }
+    }
+}

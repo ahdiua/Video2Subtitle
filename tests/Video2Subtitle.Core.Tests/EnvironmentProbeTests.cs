@@ -1,6 +1,7 @@
 using Video2Subtitle.Core.Diagnostics;
 using Xunit;
-using static Video2Subtitle.Core.Diagnostics.EnvironmentProbe;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Tests;
 
@@ -15,15 +16,15 @@ public sealed class EnvironmentProbeTests : IDisposable
         var ffmpeg = CreatePathTool("ffmpeg");
         var ffprobe = CreatePathTool("ffprobe");
         var mpv = CreatePathTool("mpv");
-        Task<VersionOutput> Run(string path, string argument, CancellationToken token)
+        Task<ProcessResult> Run(string path, string argument, CancellationToken token)
         {
             Assert.True(token.CanBeCanceled);
             Assert.Equal(path == mpv ? "--version" : "-version", argument);
             if (path == ffmpeg)
-                return Task.FromResult(new VersionOutput(0, "ffmpeg version n9.0 Copyright\nconfiguration: ...", ""));
+                return Task.FromResult(new ProcessResult(0, "ffmpeg version n9.0 Copyright\nconfiguration: ...", ""));
             if (path == ffprobe)
-                return Task.FromResult(new VersionOutput(0, "", "banner\r\nffprobe version 9.0-12"));
-            return Task.FromResult(new VersionOutput(0, "mpv v0.41.0 Copyright", ""));
+                return Task.FromResult(new ProcessResult(0, "", "banner\r\nffprobe version 9.0-12"));
+            return Task.FromResult(new ProcessResult(0, "mpv v0.41.0 Copyright", ""));
         }
 
         var report = await CheckAsync(null, DefaultMpv, _ => $"\"{directory.FullName}\"", Run,
@@ -46,7 +47,7 @@ public sealed class EnvironmentProbeTests : IDisposable
         async Task<ToolStatus> CheckMpv(string? requested)
         {
             var report = await CheckAsync(requested, DefaultMpv, _ => directory.FullName,
-                (_, _, _) => Task.FromResult(new VersionOutput(0, "mpv v1.0", "")), TestContext.Current.CancellationToken);
+                (_, _, _) => Task.FromResult(new ProcessResult(0, "mpv v1.0", "")), TestContext.Current.CancellationToken);
             return Assert.Single(report.Tools, tool => tool.Name == "mpv");
         }
 
@@ -77,7 +78,7 @@ public sealed class EnvironmentProbeTests : IDisposable
     {
         var path = CreatePathTool("ffmpeg");
         var report = await CheckAsync(null, DefaultMpv, _ => directory.FullName,
-            (_, _, _) => Task.FromResult(new VersionOutput(exitCode, stdout, "")), TestContext.Current.CancellationToken);
+            (_, _, _) => Task.FromResult(new ProcessResult(exitCode, stdout, "")), TestContext.Current.CancellationToken);
         Assert.Equal(new ToolStatus("ffmpeg", path, null, expected), report.Tools[0]);
     }
 
@@ -86,13 +87,29 @@ public sealed class EnvironmentProbeTests : IDisposable
     {
         CreatePathTool("ffprobe");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        Task<VersionOutput> Cancel(string path, string argument, CancellationToken token)
+        Task<ProcessResult> Cancel(string path, string argument, CancellationToken token)
         {
             cancellation.Cancel();
-            return Task.FromCanceled<VersionOutput>(token);
+            return Task.FromCanceled<ProcessResult>(token);
         }
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             CheckAsync(null, DefaultMpv, _ => directory.FullName, Cancel, cancellation.Token));
+    }
+
+    private static Task<EnvironmentReport> CheckAsync(string? mpvPath, string defaultMpv,
+        Func<string, string?> variable, Func<string, string, CancellationToken, Task<ProcessResult>> run, CancellationToken ct)
+    {
+        var locator = new ToolLocator(new AppSettings { MpvPath = mpvPath }, defaultMpv, variable("PATH"));
+        return EnvironmentProbe.CheckAsync(locator, new FakeRunner(run), !string.IsNullOrWhiteSpace(variable("OR_API")), ct);
+    }
+
+    private sealed class FakeRunner(Func<string, string, CancellationToken, Task<ProcessResult>> run) : IProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
+        {
+            Assert.Equal(TimeSpan.FromSeconds(10), request.Timeout);
+            return run(request.FileName, Assert.Single(request.ArgumentList), ct);
+        }
     }
 
     private string CreatePathTool(string name)
