@@ -37,6 +37,7 @@ public sealed record AppSettings
     public VertexSettings Vertex { get; init; } = new();
     public Dictionary<string, LlmPricing> LlmPricing { get; init; } = Settings.LlmPricing.Defaults();
     public bool LogLlmBodies { get; init; } = true;
+    public int LlmMaxConcurrency { get; init; } = 4;
     public LlmRoute Translate { get; init; } = LlmRoute.AnalysisDefault;
     public LlmRoute Analyze { get; init; } = LlmRoute.AnalysisDefault;
     public LlmRoute Split { get; init; } = LlmRoute.SplitDefault;
@@ -52,6 +53,10 @@ public sealed record VertexSettings
     public string? CredentialsPath { get; init; }
     public string? ProjectId { get; init; }
     public string Location { get; init; } = "global";
+    // 2026-12-06 Standard PayGo 实测：两种 Gemini 4 均在 eu 成功，us 均耗尽重试。
+    public string[] FallbackLocations { get; init; } = ["eu"];
+    public int RateLimitMaxAttempts { get; init; } = 8;
+    public int RetryWaitBudgetSeconds { get; init; } = 180;
     public string? ResolveCredentialsPath() => string.IsNullOrWhiteSpace(CredentialsPath)
         ? Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS") : CredentialsPath;
 }

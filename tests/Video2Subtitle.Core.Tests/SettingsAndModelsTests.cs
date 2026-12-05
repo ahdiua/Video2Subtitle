@@ -34,7 +34,11 @@ public sealed class SettingsAndModelsTests : IDisposable
             LlmPricing = new() { ["other"] = new(1.5m, 3m) }, LogLlmBodies = false,
             Layout = SubtitleLayout.SourceOnly, Lecture = settings.Lecture with { CpsWarningThreshold = 12 }
         };
-        Assert.Equal(new VertexSettings { Location = "eu", ProjectId = "old", CredentialsPath = "fake.json" }, settings.Vertex);
+        Assert.Equal(("eu", "old", 8, 180, 4), (settings.Vertex.Location, settings.Vertex.ProjectId,
+            settings.Vertex.RateLimitMaxAttempts, settings.Vertex.RetryWaitBudgetSeconds, settings.LlmMaxConcurrency));
+        Assert.Equal(new VertexSettings().FallbackLocations, settings.Vertex.FallbackLocations);
+        settings = settings with { LlmMaxConcurrency = 2, Vertex = settings.Vertex with { FallbackLocations = ["us"],
+            RateLimitMaxAttempts = 5, RetryWaitBudgetSeconds = 95 } };
         Assert.Equal("fake.json", settings.Vertex.ResolveCredentialsPath());
         Assert.StartsWith("env:CUSTOM", settings.OpenRouterKeyRef.ToString());
         await store.SaveAsync(settings, Ct);

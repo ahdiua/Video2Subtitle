@@ -11,7 +11,8 @@ namespace Video2Subtitle.Core.Llm;
 
 internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Provider, string Model, string? ModelVersion,
     string? ThinkingLevel, string? CorrelationId, int Attempt, int? HttpStatus, long LatencyMs, LlmUsage? Usage,
-    decimal? Cost, string? FinishReason, string Result, string? Error, string? BodyFile);
+    decimal? Cost, string? FinishReason, string Result, string? Error, string? BodyFile,
+    string? Location, long RetryDelayMs, string? NextLocation);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]
@@ -31,13 +32,13 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
             string relative = $"llm/{attempt.Purpose}/{attempt.Time:yyyyMMdd-HHmmss-fff}-{id}.json";
             var body = new JsonObject { ["request"] = SafeBody(request, secret), ["response"] = SafeBody(response, secret) };
             string bodyRoot = project?.DirectoryPath ?? SettingsStore.AppDirectory;
-            await AtomicJson.WriteRawAsync(Path.Combine(bodyRoot, relative), Encoding.UTF8.GetBytes(body.ToJsonString()), CancellationToken.None);
+            await AtomicJson.WriteRawAsync(Path.Combine(bodyRoot, relative), Encoding.UTF8.GetBytes(body.ToJsonString(LogJson.Options)), CancellationToken.None);
             attempt = attempt with { BodyFile = relative };
         }
 
         var entry = JsonSerializer.SerializeToNode(attempt, LlmLogJson.Default.LlmAttempt)!;
         Sanitize(entry, secret);
-        byte[] line = Encoding.UTF8.GetBytes(entry.ToJsonString() + "\n");
+        byte[] line = Encoding.UTF8.GetBytes(entry.ToJsonString(LogJson.Options) + "\n");
         // 独占写句柄，多个 CLI 进程共享同一日志时也能保留完整的一行。
         await using var stream = await OpenAppendAsync();
         await stream.WriteAsync(line);

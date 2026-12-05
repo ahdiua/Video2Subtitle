@@ -14,7 +14,8 @@ internal static class LlmCommand
         provider.AcceptOnlyFromAmong("vertex", "openrouter");
         var model = new Option<string?>("--model");
         var thinking = new Option<string?>("--thinking");
-        var ping = new Command("ping", "用三句固定日语检查结构化输出、延迟和费用") { route, provider, model, thinking };
+        var location = new Option<string?>("--location") { Description = "固定本次 Vertex 请求的区域，关闭本次换区" };
+        var ping = new Command("ping", "用三句固定日语检查结构化输出、延迟和费用") { route, provider, model, thinking, location };
         ping.SetAction(async (args, ct) =>
         {
             try
@@ -34,6 +35,11 @@ internal static class LlmCommand
                 }
                 selected = selected with { Model = args.GetValue(model) ?? selected.Model,
                     ThinkingLevel = args.GetValue(thinking) ?? selected.ThinkingLevel };
+                if (args.GetValue(location) is { } region)
+                {
+                    if (selected.Provider != LlmProvider.Vertex) throw new ArgumentException("--location 仅适用于 Vertex");
+                    settings = settings with { Vertex = settings.Vertex with { Location = region, FallbackLocations = [] } };
+                }
                 var request = new LlmRequest(selected, "请把三句日语台词译成简洁自然的简体中文字幕。保留编号。仅在原文有误时填写 src_fix。",
                     "1. おはよう。\n2. ちょっと待って。\n3. また明日。", 8192, LlmPurpose.Ping);
                 ILlmClient client = new LlmRouter(settings);
@@ -46,6 +52,7 @@ internal static class LlmCommand
                 var usage = result.Usage;
                 string cost = result.Cost?.ToString("$0.##########", CultureInfo.InvariantCulture) ?? "未知";
                 Console.WriteLine($"模型 {result.Model}，版本 {result.ModelVersion ?? "未知"}，耗时 {result.Latency.TotalSeconds:F2} 秒");
+                Console.WriteLine($"区域 {result.Location ?? "—"}，尝试 {result.Attempts} 次，退避 {result.RetryWait.TotalSeconds:F3} 秒");
                 Console.WriteLine($"输入 {usage.Input}，输出 {usage.Output}，思考 {usage.Thoughts}，缓存 {usage.Cached}，费用 {cost}");
                 return 0;
             }

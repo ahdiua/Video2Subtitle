@@ -25,7 +25,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
     protected AppSettings Settings { get; } = settings;
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
     protected abstract JsonObject Payload(LlmRequest request, LlmSchema schema);
-    protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, CancellationToken ct);
+    protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct);
     protected abstract LlmCompletion Parse(JsonObject body);
 
     public async Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
@@ -33,93 +33,106 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         ct.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxOutputTokens);
         if (!Enum.IsDefined(request.Purpose)) throw new ArgumentException("未知调用用途");
+        if (request.CorrelationId == null) request = request with { CorrelationId = Guid.NewGuid().ToString("N") };
         string payload = Payload(request, schema).ToJsonString();
         var total = Stopwatch.StartNew();
-        bool router = request.Route.Provider == LlmProvider.OpenRouter;
+        var retry = new LlmRetryPlan(request.Route.Provider, Settings.Vertex);
         for (int attempt = 1; ; attempt++)
         {
-            ct.ThrowIfCancellationRequested();
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(300));
-            var endpoint = await EndpointAsync(request.Route, timeout.Token);
-            using var message = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
-            {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json")
-            };
-            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
-            DateTimeOffset started = DateTimeOffset.UtcNow;
-            var clock = Stopwatch.StartNew();
-            int? status = null;
-            string? raw = null, error = null;
-            string outcome = "失败";
-            LlmCompletion? completion = null;
-            decimal? cost = null;
-            TimeSpan? wait = null;
-            try
-            {
-                using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-                status = (int)response.StatusCode;
-                raw = await response.Content.ReadAsStringAsync(timeout.Token);
-                if (!response.IsSuccessStatusCode)
-                {
-                    error = $"LLM 返回 HTTP {status}：" + HttpDiagnostics.Summary(raw, endpoint.Token);
-                    if (attempt == 3 || !(status is 429 or 500 or 503 || router && (status == 408 || status >= 500)))
-                        throw new HttpRequestException(error, null, response.StatusCode);
-                    wait = HttpDiagnostics.RetryDelay(attempt - 1, status == 429 ? response.Headers.RetryAfter : null);
-                }
-                else
-                {
-                    try { completion = Parse(JsonNode.Parse(raw)!.AsObject()); }
-                    catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException or FormatException)
-                    {
-                        throw new LlmFormatException(HttpDiagnostics.Redact(raw, endpoint.Token));
-                    }
-
-                    cost = completion.Cost;
-                    if (cost == null && completion.Usage != null && Settings.LlmPricing.TryGetValue(request.Route.Model, out var price))
-                        cost = price.Estimate(completion.Usage, !router && Settings.Vertex.Location != "global");
-
-                    if (completion.Finish is "MAX_TOKENS" or "length") throw new LlmTruncatedException();
-                    if (completion.PromptBlocked || completion.Finish is "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT"
-                        or "BLOCKLIST" or "SPII" or "MODEL_ARMOR" or "IMAGE_SAFETY" or "IMAGE_PROHIBITED_CONTENT"
-                        or "IMAGE_RECITATION" or "content_filter")
-                        throw new LlmBlockedException(HttpDiagnostics.Summary(completion.Finish ?? "拒绝生成", endpoint.Token));
-                    if (completion.Finish is not (null or "STOP" or "stop"))
-                        throw new InvalidOperationException("模型未正常完成：" + HttpDiagnostics.Summary(completion.Finish, endpoint.Token));
-
-                    var value = Decode(completion.Text, type, schema, router, endpoint.Token);
-                    outcome = "完成";
-                    return new(value, completion.Text, completion.Usage ?? new(0, 0, 0, 0), cost,
-                        total.Elapsed, request.Route.Model, completion.Version, completion.Finish, attempt);
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                outcome = "取消";
-                error = "调用已取消";
-                throw new OperationCanceledException(ct);
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or IOException or HttpRequestException { StatusCode: null })
-            {
-                error = ex is OperationCanceledException ? "LLM 请求超时" : "LLM 网络错误";
-                if (attempt == 3) throw new IOException(error);
-                wait = HttpDiagnostics.RetryDelay(attempt - 1);
-            }
-            catch (Exception ex)
-            {
-                error = HttpDiagnostics.Summary(ex.Message, endpoint.Token);
-                throw;
-            }
-            finally
-            {
-                await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(),
-                    request.Route.Provider.ToString().ToLowerInvariant(), request.Route.Model, completion?.Version,
-                    router ? null : request.Route.ThinkingLevel?.ToUpperInvariant(), request.CorrelationId, attempt, status,
-                    clock.ElapsedMilliseconds, completion?.Usage ?? new(0, 0, 0, 0), cost, completion?.Finish,
-                    wait.HasValue ? "重试" : outcome, error, null), payload, raw, endpoint.Token);
-            }
-            await Delay(wait!.Value, ct);
+            var (value, delay) = await AttemptAsync(request, schema, type, payload, attempt, retry, total, ct);
+            if (value != null) return value;
+            await Delay(delay, ct);
         }
+    }
+
+    private async Task<(LlmResult<T>? Value, TimeSpan Delay)> AttemptAsync<T>(LlmRequest request, LlmSchema schema,
+        JsonTypeInfo<T> type, string payload, int attempt, LlmRetryPlan retry, Stopwatch total, CancellationToken ct)
+    {
+        bool router = request.Route.Provider == LlmProvider.OpenRouter;
+        string location = retry.Location;
+        using var lease = await LlmRouteLimiter.EnterAsync(request.Route, location, Settings.LlmMaxConcurrency, ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(300));
+        var endpoint = await EndpointAsync(request.Route, location, timeout.Token);
+        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        };
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
+        DateTimeOffset started = DateTimeOffset.UtcNow;
+        var clock = Stopwatch.StartNew();
+        int? status = null;
+        string? raw = null, error = null;
+        string outcome = "失败";
+        LlmCompletion? completion = null;
+        decimal? cost = null;
+        TimeSpan? wait = null;
+        try
+        {
+            using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            status = (int)response.StatusCode;
+            raw = await response.Content.ReadAsStringAsync(timeout.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                error = $"LLM 返回 HTTP {status}：" + HttpDiagnostics.Summary(raw, endpoint.Token);
+                wait = retry.Next(status, raw, response.Headers.RetryAfter);
+                if (wait == null)
+                    throw new HttpRequestException(error, null, response.StatusCode);
+            }
+            else
+            {
+                try { completion = Parse(JsonNode.Parse(raw)!.AsObject()); }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException or FormatException)
+                {
+                    throw new LlmFormatException(HttpDiagnostics.Redact(raw, endpoint.Token));
+                }
+
+                cost = completion.Cost;
+                if (cost == null && completion.Usage != null && Settings.LlmPricing.TryGetValue(request.Route.Model, out var price))
+                    cost = price.Estimate(completion.Usage, !router && location != "global");
+
+                if (completion.Finish is "MAX_TOKENS" or "length") throw new LlmTruncatedException();
+                if (completion.PromptBlocked || completion.Finish is "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT"
+                    or "BLOCKLIST" or "SPII" or "MODEL_ARMOR" or "IMAGE_SAFETY" or "IMAGE_PROHIBITED_CONTENT"
+                    or "IMAGE_RECITATION" or "content_filter")
+                    throw new LlmBlockedException(HttpDiagnostics.Summary(completion.Finish ?? "拒绝生成", endpoint.Token));
+                if (completion.Finish is not (null or "STOP" or "stop"))
+                    throw new InvalidOperationException("模型未正常完成：" + HttpDiagnostics.Summary(completion.Finish, endpoint.Token));
+
+                var value = Decode(completion.Text, type, schema, router, endpoint.Token);
+                outcome = "完成";
+                return (new(value, completion.Text, completion.Usage ?? new(0, 0, 0, 0), cost,
+                    total.Elapsed, request.Route.Model, completion.Version, completion.Finish, attempt)
+                    { Location = router ? null : location, RetryWait = retry.TotalWait }, TimeSpan.Zero);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            outcome = "取消";
+            error = "调用已取消";
+            throw new OperationCanceledException(ct);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or HttpRequestException { StatusCode: null })
+        {
+            error = ex is OperationCanceledException ? "LLM 请求超时" : "LLM 网络错误";
+            wait = retry.Next(null);
+            if (wait == null) throw new IOException(error);
+        }
+        catch (Exception ex)
+        {
+            error = HttpDiagnostics.Summary(ex.Message, endpoint.Token);
+            throw;
+        }
+        finally
+        {
+            await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(),
+                request.Route.Provider.ToString().ToLowerInvariant(), request.Route.Model, completion?.Version,
+                router ? null : request.Route.ThinkingLevel?.ToUpperInvariant(), request.CorrelationId, attempt, status,
+                clock.ElapsedMilliseconds, completion?.Usage ?? new(0, 0, 0, 0), cost, completion?.Finish,
+                wait.HasValue ? "重试" : outcome, error, null, router ? null : location, (long)(wait?.TotalMilliseconds ?? 0),
+                location == retry.Location ? null : retry.Location), payload, raw, endpoint.Token);
+        }
+        return (null, wait!.Value);
     }
 
     private static T Decode<T>(string text, JsonTypeInfo<T> type, LlmSchema schema, bool strict, string token)

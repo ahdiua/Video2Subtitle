@@ -17,7 +17,11 @@ public sealed record LlmRequest(LlmRoute Route, string System, string User, int 
 /// <summary>Input 包含 Cached，Output 与 Thoughts 分开计数。</summary>
 public sealed record LlmUsage(long Input, long Output, long Thoughts, long Cached);
 public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decimal? Cost, TimeSpan Latency,
-    string Model, string? ModelVersion, string? FinishReason, int Attempts);
+    string Model, string? ModelVersion, string? FinishReason, int Attempts)
+{
+    public string? Location { get; init; }
+    public TimeSpan RetryWait { get; init; }
+}
 
 public sealed class LlmFormatException(string rawText) : Exception("模型输出与请求的 JSON 结构不符")
 {

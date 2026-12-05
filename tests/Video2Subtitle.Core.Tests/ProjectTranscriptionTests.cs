@@ -107,6 +107,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
             file => Assert.Equal(Api.Raw, File.ReadAllText(file)));
         var lines = await File.ReadAllLinesAsync(paths.SttLog, Ct);
         Assert.Equal(before, lines.Length);
+        Assert.Contains(lines, line => line.Contains("完成", StringComparison.Ordinal));
         Assert.All(lines, line =>
         {
             Assert.DoesNotContain(Environment.GetEnvironmentVariable(env)!, line);

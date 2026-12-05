@@ -11,7 +11,7 @@ internal sealed partial class VertexCredentials(VertexSettings settings)
     private GoogleCredential? credential;
     private string? project;
 
-    internal async Task<LlmEndpoint> EndpointAsync(LlmRoute route, CancellationToken ct)
+    internal async Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct)
     {
         await loading.WaitAsync(ct);
         try
@@ -25,7 +25,7 @@ internal sealed partial class VertexCredentials(VertexSettings settings)
         }
         finally { loading.Release(); }
 
-        var uri = ModelEndpoint(settings.Location, project, route.Model);
+        var uri = ModelEndpoint(location, project, route.Model);
         string token;
         try { token = await ((ITokenAccess)credential).GetAccessTokenForRequestAsync(cancellationToken: ct); }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -41,7 +41,12 @@ internal sealed partial class VertexCredentials(VertexSettings settings)
             || string.IsNullOrWhiteSpace(project) || !Identifier().IsMatch(project)
             || string.IsNullOrWhiteSpace(model) || !Identifier().IsMatch(model))
             throw new ArgumentException("Vertex 项目、区域或模型 ID 缺失或含无效字符");
-        string host = location == "global" ? "aiplatform.googleapis.com" : $"{location}-aiplatform.googleapis.com";
+        string host = location switch
+        {
+            "global" => "aiplatform.googleapis.com",
+            "us" or "eu" => $"aiplatform.{location}.rep.googleapis.com",
+            _ => $"{location}-aiplatform.googleapis.com"
+        };
         return new($"https://{host}/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent");
     }
 

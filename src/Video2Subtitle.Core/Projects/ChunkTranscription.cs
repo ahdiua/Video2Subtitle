@@ -102,7 +102,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
         {
             var entry = new SttLogEntry(attempt.Time, index, attempt.Model, attempt.ElapsedMs, attempt.StatusCode,
                 attempt.Cost, attempt.Seconds, attempt.GenerationId, attempt.Status);
-            string line = JsonSerializer.Serialize(entry, SttJsonContext.Default.SttLogEntry) + "\n";
+            string line = JsonSerializer.Serialize(entry, LogJson.Stt.SttLogEntry) + "\n";
             // 每次尝试都记一行，包括已取消的请求。
             await logLock.WaitAsync(CancellationToken.None);
             try { await File.AppendAllTextAsync(paths.SttLog, line, CancellationToken.None); }

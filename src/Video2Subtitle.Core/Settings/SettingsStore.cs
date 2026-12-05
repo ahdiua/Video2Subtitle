@@ -27,6 +27,11 @@ public sealed class SettingsStore(string? filePath = null)
                     if (root.ContainsKey(key)) vertex[key] = root[key]?.DeepClone();
                 root["vertex"] = vertex;
             }
+            // 源生成器会为缺失的 init 属性传入类型零值。旧版和手写设置应继承当前默认值。
+            var defaults = JsonSerializer.SerializeToNode(new AppSettings(), V2sJsonContext.Default.AppSettings)!.AsObject();
+            FillMissing(root, defaults);
+            if (root["vertex"] is not JsonObject configuredVertex) throw new JsonException("vertex 设置必须为 JSON 对象");
+            FillMissing(configuredVertex, defaults["vertex"]!.AsObject());
             return root.Deserialize(V2sJsonContext.Default.AppSettings)!;
         }
         catch (FileNotFoundException) { return new(); }
@@ -35,4 +40,10 @@ public sealed class SettingsStore(string? filePath = null)
 
     public Task SaveAsync(AppSettings settings, CancellationToken ct) =>
         AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);
+
+    private static void FillMissing(JsonObject target, JsonObject defaults)
+    {
+        foreach (var (key, value) in defaults)
+            if (!target.ContainsKey(key)) target[key] = value?.DeepClone();
+    }
 }

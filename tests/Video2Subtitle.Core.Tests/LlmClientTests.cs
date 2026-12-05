@@ -38,7 +38,7 @@ public sealed class LlmClientTests : IDisposable
     }
 
     private VertexGeminiClient Vertex(HttpClient http, List<TimeSpan>? waits = null, bool bodies = true) =>
-        new(new(), new(bodies, Paths), http, (_, _) => Task.FromResult(new LlmEndpoint(new("https://example.invalid"), key)))
+        new(new(), new(bodies, Paths), http, (_, _, _) => Task.FromResult(new LlmEndpoint(new("https://example.invalid"), key)))
         {
             Delay = (wait, _) => { waits?.Add(wait); return Task.CompletedTask; }
         };
@@ -98,6 +98,8 @@ public sealed class LlmClientTests : IDisposable
 
     [Theory]
     [InlineData("global", "aiplatform.googleapis.com")]
+    [InlineData("us", "aiplatform.us.rep.googleapis.com")]
+    [InlineData("eu", "aiplatform.eu.rep.googleapis.com")]
     [InlineData("us-central1", "us-central1-aiplatform.googleapis.com")]
     public void BuildsGlobalAndRegionalModelEndpoints(string location, string host)
     {
@@ -117,6 +119,109 @@ public sealed class LlmClientTests : IDisposable
         Assert.Equal(.001981m, known.Cost);
         var unknown = await Generate(client, Request with { Route = new(LlmProvider.Vertex, "future-model") });
         Assert.Null(unknown.Cost);
+    }
+
+    [Fact]
+    public async Task ExhaustedRegionsUseCorrectHostLogAndRate()
+    {
+        var settings = new AppSettings { Vertex = new() { RateLimitMaxAttempts = 2,
+            FallbackLocations = ["global", "US", "us", "eu"] } };
+        var hosts = new List<string>();
+        using var http = new HttpClient(new Handler((msg, _) =>
+        {
+            hosts.Add(msg.RequestUri!.Host);
+            var response = hosts.Count switch
+            {
+                <= 2 => Reply("""{"error":{"status":"RESOURCE_EXHAUSTED"}}""", 503),
+                <= 4 => Reply("配额不足", 429),
+                _ => Reply()
+            };
+            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(6));
+            return Task.FromResult(response);
+        }));
+        var waits = new List<TimeSpan>();
+        var client = new VertexGeminiClient(settings, new(true, Paths), http, (route, region, _) =>
+            Task.FromResult(new LlmEndpoint(VertexCredentials.ModelEndpoint(region, "example", route.Model), key)))
+        {
+            Delay = (delay, _) => { waits.Add(delay); return Task.CompletedTask; }
+        };
+        var result = await Generate(client);
+        Assert.Equal(5, result.Attempts);
+        Assert.Equal(["aiplatform.googleapis.com", "aiplatform.googleapis.com", "aiplatform.us.rep.googleapis.com",
+            "aiplatform.us.rep.googleapis.com", "aiplatform.eu.rep.googleapis.com"], hosts);
+        Assert.Equal("eu", result.Location);
+        Assert.Equal(TimeSpan.FromSeconds(12), result.RetryWait);
+        Assert.Equal([6d, 0, 6, 0], waits.Select(w => w.TotalSeconds));
+        Assert.Equal(.000981m * 1.1m, result.Cost);
+        var lines = await File.ReadAllLinesAsync(Paths.Llm, Ct);
+        Assert.Contains("完成", lines[^1]);
+        var rows = lines.Select(s => JsonNode.Parse(s)!).ToArray();
+        Assert.Equal(["global", "global", "us", "us", "eu"], rows.Select(x => (string?)x["location"]));
+        Assert.Equal([null, "us", null, "eu", null], rows.Select(x => (string?)x["nextLocation"]));
+        string body = await File.ReadAllTextAsync(Path.Combine(directory.FullName, (string)rows[2]["bodyFile"]!), Ct);
+        Assert.Contains("系统", body);
+        Assert.Equal("配额不足", (string?)JsonNode.Parse(body)!["response"]);
+    }
+
+    [Fact]
+    public async Task NewRoutersShareOneLimitAndQueuedCancellationReleasesRegistration()
+    {
+        string env = "V2S_TEST_" + Guid.NewGuid().ToString("N");
+        Environment.SetEnvironmentVariable(env, key);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            var settings = new AppSettings { LlmMaxConcurrency = 2, OpenRouterKeyRef = new("env:" + env) };
+            var handler = new Handler(async (_, ct) =>
+            {
+                await release.Task.WaitAsync(ct);
+                return Reply("""{"choices":[{"finish_reason":"stop","message":{"content":"{\"items\":[]}"}}]}""");
+            });
+            using var http = new HttpClient(handler);
+            var request = Request with { Route = new(LlmProvider.OpenRouter, env) };
+            var pending = Enumerable.Range(0, 6).Select(_ => Generate(new LlmRouter(settings, Paths, http), request)).ToArray();
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var queued = new LlmRouter(settings, Paths, http).GenerateJsonAsync(request, LlmSchema.TranslationItems,
+                LlmTestJson.Default.JsonElement, cancel.Token);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+            Assert.Equal(2, handler.Count);
+            var other = Generate(new LlmRouter(settings, Paths, http), request with { Route = request.Route with { Model = env + "2" } });
+            Assert.Equal(3, handler.Count);
+            release.SetResult();
+            await Task.WhenAll(pending.Append(other));
+            Assert.Equal(7, handler.Count);
+        }
+        finally
+        {
+            release.TrySetResult();
+            Environment.SetEnvironmentVariable(env, null);
+        }
+    }
+
+    [Fact]
+    public async Task BackoffReleasesTheRouteSlotAndCanBeCancelled()
+    {
+        var settings = new AppSettings { LlmMaxConcurrency = 1 };
+        var sleeping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var http = new HttpClient(new Handler((msg, _) => Task.FromResult(
+            msg.Headers.Authorization!.Parameter == "throttled" ? Reply("限流", 429) : Reply())));
+        var first = new VertexGeminiClient(settings, new(false, Paths), http, (_, _, _) =>
+            Task.FromResult(new LlmEndpoint(new("https://example.invalid"), "throttled")))
+        {
+            Delay = (_, ct) => { sleeping.SetResult(); return Task.Delay(Timeout.Infinite, ct); }
+        };
+        var second = new VertexGeminiClient(settings, new(false, Paths), http, (_, _, _) =>
+            Task.FromResult(new LlmEndpoint(new("https://example.invalid"), key)));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var pending = first.GenerateJsonAsync(Request, LlmSchema.TranslationItems, LlmTestJson.Default.JsonElement, cancel.Token);
+        try
+        {
+            await sleeping.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.Equal(1, (await Generate(second).WaitAsync(TimeSpan.FromSeconds(5), Ct)).Attempts);
+        }
+        finally { cancel.Cancel(); }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
     }
 
     [Theory]

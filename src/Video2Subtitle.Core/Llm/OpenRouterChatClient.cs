@@ -6,7 +6,7 @@ namespace Video2Subtitle.Core.Llm;
 internal sealed class OpenRouterChatClient(AppSettings settings, LlmCallLog log, HttpClient? http)
     : LlmHttpClient(settings, log, http)
 {
-    protected override Task<LlmEndpoint> EndpointAsync(LlmRoute route, CancellationToken ct)
+    protected override Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct)
     {
         string? key = Settings.OpenRouterKeyRef.ResolveEnvironment();
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c <= ' ' || c > '~'))
