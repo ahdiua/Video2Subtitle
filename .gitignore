@@ -1,0 +1,26 @@
+# 构建产物
+bin/
+obj/
+[Ll]og/
+TestResults/
+*.nupkg
+packages/
+
+# IDE
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.rsuser
+
+# codex 运行日志（prompt 与结果报告提交，原始日志不提交）
+.codex-runs/*.log
+
+# 本地数据与密钥
+*.env
+*.local.json
+
+# 系统文件
+Thumbs.db
+Desktop.ini
