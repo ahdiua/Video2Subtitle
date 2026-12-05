@@ -20,7 +20,8 @@ packages/
 # 样片与实测数据（版权素材，不提交；需要的夹具单独复制到 tests/）
 samples/
 
-# 本地数据与密钥
+# 本地数据与密钥（服务账号 JSON 等放 secrets/，永不提交）
+secrets/
 *.env
 *.local.json
 
