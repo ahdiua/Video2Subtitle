@@ -17,6 +17,9 @@ packages/
 # codex 运行日志（prompt 与结果报告提交，原始日志不提交）
 .codex-runs/*.log
 
+# 样片与实测数据（版权素材，不提交；需要的夹具单独复制到 tests/）
+samples/
+
 # 本地数据与密钥
 *.env
 *.local.json
