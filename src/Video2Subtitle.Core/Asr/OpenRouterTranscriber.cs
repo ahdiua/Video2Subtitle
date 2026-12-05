@@ -2,13 +2,13 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using Video2Subtitle.Core.Diagnostics;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Asr;
 
-public sealed partial class OpenRouterTranscriber : ITranscriber
+public sealed class OpenRouterTranscriber : ITranscriber
 {
     private static readonly HttpClient SharedClient = new() { Timeout = Timeout.InfiniteTimeSpan };
     private readonly HttpClient client;
@@ -16,7 +16,7 @@ public sealed partial class OpenRouterTranscriber : ITranscriber
     private readonly Func<TimeSpan, CancellationToken, Task> delay;
 
     public OpenRouterTranscriber(AppSettings settings, HttpClient? client = null)
-        : this(settings.ApiKeyRef, client ?? SharedClient, Task.Delay) { }
+        : this(settings.OpenRouterKeyRef, client ?? SharedClient, Task.Delay) { }
 
     internal OpenRouterTranscriber(SecretRef keyRef, HttpClient client, Func<TimeSpan, CancellationToken, Task> delay) =>
         (this.keyRef, this.client, this.delay) = (keyRef, client, delay);
@@ -108,18 +108,11 @@ public sealed partial class OpenRouterTranscriber : ITranscriber
             if (timeouts >= 2) throw new ChunkSplitException("STT 连续两次超时");
             if (!timedOut && retries >= 2)
                 throw new IOException($"STT 重试后仍失败（{status?.ToString() ?? "网络错误"}）");
-            wait ??= TimeSpan.FromMilliseconds(500 * (1 << retries) + Random.Shared.Next(250));
+            wait ??= HttpDiagnostics.RetryDelay(retries);
             if (!timedOut) retries++;
             await delay(wait < TimeSpan.Zero ? TimeSpan.Zero : wait.Value, ct);
         }
     }
 
-    private static string Redact(string text, string key)
-    {
-        string safe = Credentials().Replace(text.Replace(key, "[已隐藏]", StringComparison.Ordinal), "[已隐藏]");
-        return safe.Length <= 512 ? safe : safe[..512] + "…";
-    }
-
-    [GeneratedRegex(@"(?i)bearer\s+[^\s""',}]+|sk-or-[a-z0-9_-]+|[a-zA-Z0-9+/=]{100,}")]
-    private static partial Regex Credentials();
+    private static string Redact(string text, string key) => HttpDiagnostics.Summary(text, key);
 }

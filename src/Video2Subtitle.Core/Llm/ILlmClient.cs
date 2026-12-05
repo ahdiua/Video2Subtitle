@@ -1,0 +1,55 @@
+using System.Text.Json.Serialization.Metadata;
+using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Settings;
+
+namespace Video2Subtitle.Core.Llm;
+
+public interface ILlmClient
+{
+    Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct);
+}
+
+public enum LlmPurpose { Split, Analyze, Translate, Judge, Ping }
+
+public sealed record LlmRequest(LlmRoute Route, string System, string User, int MaxOutputTokens, LlmPurpose Purpose,
+    string? CorrelationId = null);
+
+/// <summary>Input 包含 Cached，Output 与 Thoughts 分开计数。</summary>
+public sealed record LlmUsage(long Input, long Output, long Thoughts, long Cached);
+public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decimal? Cost, TimeSpan Latency,
+    string Model, string? ModelVersion, string? FinishReason, int Attempts);
+
+public sealed class LlmFormatException(string rawText) : Exception("模型输出与请求的 JSON 结构不符")
+{
+    public string RawText { get; } = rawText;
+}
+
+public sealed class LlmTruncatedException() : Exception("模型输出达到 token 上限");
+public sealed class LlmBlockedException(string reason) : Exception($"模型拒绝生成内容（{reason}）")
+{
+    public string Reason { get; } = reason;
+}
+
+public sealed class LlmRouter : ILlmClient
+{
+    private readonly VertexGeminiClient vertex;
+    private readonly OpenRouterChatClient openRouter;
+
+    public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null)
+    {
+        var log = new LlmCallLog(settings.LogLlmBodies, project);
+        vertex = new(settings, log, http);
+        openRouter = new(settings, log, http);
+    }
+
+    public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
+    {
+        ILlmClient client = request.Route.Provider switch
+        {
+            LlmProvider.Vertex => vertex,
+            LlmProvider.OpenRouter => openRouter,
+            _ => throw new ArgumentOutOfRangeException(nameof(request), "未知的 LLM 服务商")
+        };
+        return client.GenerateJsonAsync(request, schema, type, ct);
+    }
+}

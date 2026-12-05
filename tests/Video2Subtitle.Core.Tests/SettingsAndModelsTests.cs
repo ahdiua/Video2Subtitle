@@ -18,8 +18,8 @@ public sealed class SettingsAndModelsTests : IDisposable
     {
         var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
         var settings = await store.LoadAsync(Ct);
-        Assert.Equal("env:OR_API", JsonSerializer.SerializeToElement(settings, Json.AppSettings).GetProperty("apiKeyRef").GetString());
-        Assert.Equal("global", settings.Location);
+        Assert.Equal("env:OR_API", JsonSerializer.SerializeToElement(settings, Json.AppSettings).GetProperty("openRouterKeyRef").GetString());
+        Assert.Equal("global", settings.Vertex.Location);
         Assert.Equal(SubtitleLayout.TranslationAbove, settings.Layout);
         Assert.Equal(new LlmRoute(LlmProvider.Vertex, "gemini-4-argon", "MEDIUM"), settings.Translate);
         Assert.Equal(settings.Translate, settings.Analyze);
@@ -27,17 +27,22 @@ public sealed class SettingsAndModelsTests : IDisposable
         Assert.Equal("microsoft/mai-transcribe-2.5", settings.Stt.Model);
         Assert.Equal((16, 24, "verbatim"), (settings.Anime.SourceSoftLimit, settings.Anime.SourceHardLimit, settings.Anime.TranscribeStyle));
         Assert.Equal((42, 42, "clean"), (settings.Lecture.SourceSoftLimit, settings.Lecture.SourceHardLimit, settings.Lecture.TranscribeStyle));
-        await File.WriteAllTextAsync(store.FilePath, """{"newSetting":{},"location":"eu"}""", Ct);
+        await File.WriteAllTextAsync(store.FilePath, """{"newSetting":{},"location":"eu","apiKeyRef":"env:CUSTOM","projectId":"old","credentialsPath":"fake.json"}""", Ct);
         settings = (await store.LoadAsync(Ct)) with
         {
-            FfmpegPath = "ffmpeg-local", Translate = new(LlmProvider.OpenRouter, "other"),
+            FfmpegPath = "ffmpeg-local", Translate = new(LlmProvider.OpenRouter, "other", Temperature: 0.65),
+            LlmPricing = new() { ["other"] = new(1.5m, 3m) }, LogLlmBodies = false,
             Layout = SubtitleLayout.SourceOnly, Lecture = settings.Lecture with { CpsWarningThreshold = 12 }
         };
-        Assert.Equal("eu", settings.Location);
+        Assert.Equal(new VertexSettings { Location = "eu", ProjectId = "old", CredentialsPath = "fake.json" }, settings.Vertex);
+        Assert.Equal("fake.json", settings.Vertex.ResolveCredentialsPath());
+        Assert.StartsWith("env:CUSTOM", settings.OpenRouterKeyRef.ToString());
         await store.SaveAsync(settings, Ct);
         var loaded = await store.LoadAsync(Ct);
         Assert.Equal(JsonSerializer.Serialize(settings, Json.AppSettings), JsonSerializer.Serialize(loaded, Json.AppSettings));
         Assert.Equal(settings.Translate, loaded.Translate);
+        Assert.False(loaded.LogLlmBodies);
+        Assert.Equal(new LlmPricing(1.5m, 3m), loaded.LlmPricing["other"]);
         Assert.Equal(settings.Lecture, loaded.Lecture);
     }
 
@@ -58,12 +63,12 @@ public sealed class SettingsAndModelsTests : IDisposable
             Assert.Equal(value, literal.Resolve());
             Assert.Equal("字面值 (已设置)", literal.ToString());
             var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
-            await store.SaveAsync(new AppSettings { ApiKeyRef = reference }, Ct);
+            await store.SaveAsync(new AppSettings { OpenRouterKeyRef = reference }, Ct);
             var loaded = await store.LoadAsync(Ct);
-            Assert.Equal(value, loaded.ApiKeyRef.Resolve());
+            Assert.Equal(value, loaded.OpenRouterKeyRef.Resolve());
             var before = await File.ReadAllTextAsync(store.FilePath, Ct);
             Assert.DoesNotContain(value, before);
-            var unsafeSettings = loaded with { ApiKeyRef = literal };
+            var unsafeSettings = loaded with { OpenRouterKeyRef = literal };
             Assert.DoesNotContain(value, unsafeSettings.ToString());
             await Assert.ThrowsAsync<JsonException>(() => store.SaveAsync(unsafeSettings, Ct));
             Assert.Equal(before, await File.ReadAllTextAsync(store.FilePath, Ct));

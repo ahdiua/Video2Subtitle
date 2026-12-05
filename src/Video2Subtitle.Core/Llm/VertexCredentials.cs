@@ -1,0 +1,69 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Google.Apis.Auth.OAuth2;
+using Video2Subtitle.Core.Settings;
+
+namespace Video2Subtitle.Core.Llm;
+
+internal sealed partial class VertexCredentials(VertexSettings settings)
+{
+    private readonly SemaphoreSlim loading = new(1);
+    private GoogleCredential? credential;
+    private string? project;
+
+    internal async Task<LlmEndpoint> EndpointAsync(LlmRoute route, CancellationToken ct)
+    {
+        await loading.WaitAsync(ct);
+        try
+        {
+            if (credential == null)
+            {
+                var account = await LoadAccountAsync(settings, ct);
+                project = string.IsNullOrWhiteSpace(settings.ProjectId) ? account.ProjectId : settings.ProjectId;
+                credential = account.ToGoogleCredential().CreateScoped("https://www.googleapis.com/auth/cloud-platform");
+            }
+        }
+        finally { loading.Release(); }
+
+        var uri = ModelEndpoint(settings.Location, project, route.Model);
+        string token;
+        try { token = await ((ITokenAccess)credential).GetAccessTokenForRequestAsync(cancellationToken: ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new InvalidOperationException("Vertex 服务账号换取访问令牌失败，请检查网络、账号状态和系统时间");
+        }
+        return new(uri, token);
+    }
+
+    internal static Uri ModelEndpoint(string location, string? project, string model)
+    {
+        if (string.IsNullOrWhiteSpace(location) || !Identifier().IsMatch(location)
+            || string.IsNullOrWhiteSpace(project) || !Identifier().IsMatch(project)
+            || string.IsNullOrWhiteSpace(model) || !Identifier().IsMatch(model))
+            throw new ArgumentException("Vertex 项目、区域或模型 ID 缺失或含无效字符");
+        string host = location == "global" ? "aiplatform.googleapis.com" : $"{location}-aiplatform.googleapis.com";
+        return new($"https://{host}/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent");
+    }
+
+    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z")]
+    private static partial Regex Identifier();
+
+    internal static async Task<ServiceAccountCredential> LoadAccountAsync(VertexSettings settings, CancellationToken ct)
+    {
+        string? path = settings.ResolveCredentialsPath();
+        if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("未设置 Vertex 服务账号凭据");
+        try
+        {
+            string json = await File.ReadAllTextAsync(path, ct);
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("type", out var type)
+                && type.ValueKind == JsonValueKind.String && type.GetString() == "service_account")
+                return CredentialFactory.FromJson<ServiceAccountCredential>(json);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new InvalidOperationException("Vertex 服务账号凭据无法读取或格式无效");
+        }
+        throw new InvalidOperationException("Vertex 只接受 type 为 service_account 的凭据");
+    }
+}

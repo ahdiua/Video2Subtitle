@@ -28,7 +28,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         File.WriteAllBytes(video, [1]);
         Environment.SetEnvironmentVariable(env, Guid.NewGuid().ToString("N"));
         var settings = new AppSettings { ProjectsRoot = dir.FullName, FfmpegPath = video, FfprobePath = video,
-            ApiKeyRef = new("env:" + env) };
+            OpenRouterKeyRef = new("env:" + env) };
         var locator = new ToolLocator(settings);
         store = new(settings, new MediaProbe(locator, runner));
         client = new(api);

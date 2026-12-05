@@ -53,16 +53,16 @@ public sealed class ChunkTests
     }
 
     [Fact]
-    public void MergeOwnsExactBoundaryOnceAndCountsOnlyDefensiveDuplicates()
+    public void MergeOwnsExactBoundaryOnceAndPreservesRepeatedKana()
     {
         var left = new AudioChunk("0", 0, 1000, 0, 1500, CutQuality.Silence);
         var right = new AudioChunk("1", 1000, 2000, 500, 2000, CutQuality.End);
         var result = ChunkMerger.Merge([
-            new(right, [new("old", 990), new("A", 1000), new("A", 1029, PunctAfter: "！"), new("A", 1030)]),
+            new(right, [new("old", 990), new("あ", 1000), new("あ", 1025, PunctAfter: "！")]),
             new(left, [new("old", 990), new("A", 1000), new("A", 1029)])]);
-        Assert.Equal(1, result.DuplicateCount);
+        Assert.Equal(0, result.DuplicateCount);
         Assert.Collection(result.Tokens, t => Assert.Equal(new("old", 990, SegmentBreakAfter: true), t),
-            t => Assert.Equal(new("A", 1000, PunctAfter: "！"), t),
-            t => Assert.Equal(new("A", 1030, SegmentBreakAfter: true), t));
+            t => Assert.Equal(new("あ", 1000), t),
+            t => Assert.Equal(new("あ", 1025, PunctAfter: "！", SegmentBreakAfter: true), t));
     }
 }
