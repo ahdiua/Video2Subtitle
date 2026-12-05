@@ -6,6 +6,7 @@ namespace Video2Subtitle.Core.Media;
 public sealed record ProcessRequest(string FileName, IReadOnlyList<string> ArgumentList)
 {
     public Action<string>? OnOutput { get; init; }
+    public Func<Stream, CancellationToken, Task>? StdoutHandler { get; init; }
     public Action<string>? OnError { get; init; }
     public bool CollectOutput { get; init; } = true;
     public bool CollectError { get; init; } = true;
@@ -64,9 +65,27 @@ public sealed class ProcessRunner : IProcessRunner
             return buffer?.ToString() ?? "";
         }
 
+        async Task<string> ReadOutputAsync()
+        {
+            if (request.StdoutHandler is null)
+                return await DrainAsync(process.StandardOutput, request.CollectOutput, request.OnOutput);
+            try
+            {
+                var stream = process.StandardOutput.BaseStream;
+                await request.StdoutHandler(stream, timeout.Token);
+                await stream.CopyToAsync(Stream.Null, timeout.Token);
+                return "";
+            }
+            catch
+            {
+                KillTree();
+                throw;
+            }
+        }
+
         using var registration = timeout.Token.Register(KillTree);
-        var stdout = DrainAsync(process.StandardOutput, request.CollectOutput, request.OnOutput);
         var stderr = DrainAsync(process.StandardError, request.CollectError, request.OnError);
+        var stdout = ReadOutputAsync();
         try
         {
             // 等待被取消的进程真正退出，再让调用方清理临时文件。

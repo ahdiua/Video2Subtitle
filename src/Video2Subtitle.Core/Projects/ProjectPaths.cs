@@ -11,6 +11,7 @@ public sealed class ProjectPaths(string directory)
     public string Audio => Path.Combine(DirectoryPath, AudioFile);
     public string Vad => Path.Combine(DirectoryPath, VadFile);
     public string Stt => Path.Combine(DirectoryPath, SttFolder);
+    public string SttLog => Path.Combine(DirectoryPath, "stt.jsonl");
     public string Tokens => Path.Combine(DirectoryPath, TokensFile);
     public string Bible => Path.Combine(DirectoryPath, BibleFile);
     public string Cues => Path.Combine(DirectoryPath, CuesFile);

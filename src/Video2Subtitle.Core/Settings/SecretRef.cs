@@ -13,6 +13,8 @@ public sealed class SecretRef(string reference)
     public string? Resolve() => !IsEnvironment ? value : value.Length > 4
         ? Environment.GetEnvironmentVariable(value[4..]) : null;
 
+    internal string? ResolveEnvironment() => IsEnvironment ? Resolve() : null;
+
     public override string ToString()
     {
         string source = IsEnvironment ? value : "字面值";

@@ -17,6 +17,12 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = ProjectStore.Lock(paths);
         var project = await store.OpenAsync(source, paths, ct);
+        return await ExtractLockedAsync(source, project, paths, audioIndex, force, progress, ct);
+    }
+
+    internal async Task<ExtractionResult> ExtractLockedAsync(FileInfo source, Project project, ProjectPaths paths,
+        int? audioIndex, bool force, IProgress<double>? progress, CancellationToken ct)
+    {
         var index = audioIndex ?? project.Options.AudioIndex;
         var track = project.Media.AudioTracks.FirstOrDefault(t => t.AudioIndex == index)
             ?? throw new ArgumentException($"找不到音轨 {index}");

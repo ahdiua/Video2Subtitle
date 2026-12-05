@@ -11,7 +11,13 @@ internal static class AtomicJson
         return await JsonSerializer.DeserializeAsync(stream, type, ct) ?? throw new JsonException("JSON 内容为空");
     }
 
-    internal static async Task WriteAsync<T>(string path, T value, JsonTypeInfo<T> type, CancellationToken ct)
+    internal static Task WriteAsync<T>(string path, T value, JsonTypeInfo<T> type, CancellationToken ct) =>
+        WriteFileAsync(path, stream => JsonSerializer.SerializeAsync(stream, value, type, ct), ct);
+
+    internal static Task WriteRawAsync(string path, byte[] contents, CancellationToken ct) =>
+        WriteFileAsync(path, stream => stream.WriteAsync(contents, ct).AsTask(), ct);
+
+    private static async Task WriteFileAsync(string path, Func<Stream, Task> write, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -20,7 +26,7 @@ internal static class AtomicJson
         try
         {
             await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await JsonSerializer.SerializeAsync(stream, value, type, ct);
+                await write(stream);
             ct.ThrowIfCancellationRequested();
             File.Move(temp, path, true);
         }

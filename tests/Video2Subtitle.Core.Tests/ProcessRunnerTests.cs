@@ -32,10 +32,31 @@ public sealed class ProcessRunnerTests
         Assert.Equal("error", Assert.Single(error).Trim());
     }
 
+    [Fact, Trait("Category", "Local")]
+    public async Task PassesBinaryStdoutWithoutDecodingAndDrainsStderr()
+    {
+        var shell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(shell)) Assert.Skip("本机缺少 Windows PowerShell");
+        using var bytes = new MemoryStream();
+        var request = new ProcessRequest(shell, ["-NoProfile", "-NonInteractive", "-Command",
+            "[Console]::Error.WriteLine('stderr'); [Console]::OpenStandardOutput().Write([byte[]](0,255,13,10,0),0,5)"])
+        {
+            StdoutHandler = (stream, ct) => stream.CopyToAsync(bytes, ct),
+            OnOutput = _ => throw new InvalidOperationException("二进制模式调用了文本回调")
+        };
+        var result = await new ProcessRunner().RunAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(new byte[] { 0, 255, 13, 10, 0 }, bytes.ToArray());
+        Assert.Equal("", result.StandardOutput);
+        Assert.Equal("stderr", result.StandardError.Trim());
+        Assert.Equal(0, result.ExitCode);
+    }
+
     [Theory, Trait("Category", "Local")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StopsChildTreeOnCancellationOrTimeout(bool timeout)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task StopsChildTreeOnCancellationOrTimeout(bool timeout, bool binary)
     {
         var shell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         if (!File.Exists(shell))
@@ -51,7 +72,13 @@ public sealed class ProcessRunnerTests
         var running = new ProcessRunner().RunAsync(new ProcessRequest(shell, ["-NoProfile", "-NonInteractive", "-Command", script])
         {
             Timeout = TimeSpan.FromSeconds(timeout ? 4 : 15),
-            OnOutput = line => child.TrySetResult(int.Parse(line))
+            OnOutput = line => child.TrySetResult(int.Parse(line)),
+            StdoutHandler = binary ? async (stream, token) =>
+            {
+                using var reader = new StreamReader(stream, leaveOpen: true);
+                child.TrySetResult(int.Parse((await reader.ReadLineAsync(token))!));
+                await reader.ReadToEndAsync(token);
+            } : null
         }, cancellation.Token);
         var childId = await child.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
         using var descendant = Process.GetProcessById(childId);

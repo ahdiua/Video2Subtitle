@@ -1,0 +1,384 @@
+{
+ "text": "But I guess I'm doing super great.\nAm I super great? I'm super great.\nBlinking red, my heart gets easy trained. I take it all too hard, it's ingrained.\nIt's in my vein.\nHello?\nI'm a, I'm a 1% low battery girl. Got one part left in my blow when I go around by the metro. Grab, grab a strap and wubba wubba. 1% low battery girl.",
+ "usage": {
+  "seconds": 30,
+  "cost": 0.0008333333333333334
+ },
+ "language": "en",
+ "duration": 30,
+ "segments": [
+  {
+   "id": 0,
+   "start": 0,
+   "end": 3.16,
+   "text": "But I guess I'm doing super great."
+  },
+  {
+   "id": 1,
+   "start": 3.24,
+   "end": 7.1,
+   "text": "Am I super great? I'm super great."
+  },
+  {
+   "id": 2,
+   "start": 7.48,
+   "end": 13.56,
+   "text": "Blinking red, my heart gets easy trained. I take it all too hard, it's ingrained."
+  },
+  {
+   "id": 3,
+   "start": 13.6,
+   "end": 15.359,
+   "text": "It's in my vein."
+  },
+  {
+   "id": 4,
+   "start": 15.52,
+   "end": 15.9,
+   "text": "Hello?"
+  },
+  {
+   "id": 5,
+   "start": 16.4,
+   "end": 30,
+   "text": "I'm a, I'm a 1% low battery girl. Got one part left in my blow when I go around by the metro. Grab, grab a strap and wubba wubba. 1% low battery girl."
+  }
+ ],
+ "words": [
+  {
+   "word": "But",
+   "start": 0.64,
+   "end": 0.8
+  },
+  {
+   "word": "I",
+   "start": 0.84,
+   "end": 0.9
+  },
+  {
+   "word": "guess",
+   "start": 0.96,
+   "end": 1.1
+  },
+  {
+   "word": "I'm",
+   "start": 1.12,
+   "end": 1.259
+  },
+  {
+   "word": "doing",
+   "start": 1.28,
+   "end": 1.58
+  },
+  {
+   "word": "super",
+   "start": 1.72,
+   "end": 2.08
+  },
+  {
+   "word": "great.",
+   "start": 2.44,
+   "end": 3.16
+  },
+  {
+   "word": "Am",
+   "start": 3.24,
+   "end": 3.359
+  },
+  {
+   "word": "I",
+   "start": 3.4,
+   "end": 3.48
+  },
+  {
+   "word": "super",
+   "start": 3.56,
+   "end": 3.959
+  },
+  {
+   "word": "great?",
+   "start": 4.32,
+   "end": 5.48
+  },
+  {
+   "word": "I'm",
+   "start": 5.8,
+   "end": 6
+  },
+  {
+   "word": "super",
+   "start": 6.16,
+   "end": 6.48
+  },
+  {
+   "word": "great.",
+   "start": 6.84,
+   "end": 7.1
+  },
+  {
+   "word": "Blinking",
+   "start": 7.48,
+   "end": 7.959
+  },
+  {
+   "word": "red,",
+   "start": 8.04,
+   "end": 8.419
+  },
+  {
+   "word": "my",
+   "start": 8.48,
+   "end": 8.599
+  },
+  {
+   "word": "heart",
+   "start": 8.72,
+   "end": 8.96
+  },
+  {
+   "word": "gets",
+   "start": 9.04,
+   "end": 9.319
+  },
+  {
+   "word": "easy",
+   "start": 9.44,
+   "end": 9.76
+  },
+  {
+   "word": "trained.",
+   "start": 9.96,
+   "end": 10.639
+  },
+  {
+   "word": "I",
+   "start": 10.8,
+   "end": 10.88
+  },
+  {
+   "word": "take",
+   "start": 10.96,
+   "end": 11.12
+  },
+  {
+   "word": "it",
+   "start": 11.16,
+   "end": 11.24
+  },
+  {
+   "word": "all",
+   "start": 11.3,
+   "end": 11.439
+  },
+  {
+   "word": "too",
+   "start": 11.48,
+   "end": 11.62
+  },
+  {
+   "word": "hard,",
+   "start": 11.64,
+   "end": 11.919
+  },
+  {
+   "word": "it's",
+   "start": 12.04,
+   "end": 12.219
+  },
+  {
+   "word": "ingrained.",
+   "start": 12.4,
+   "end": 13.56
+  },
+  {
+   "word": "It's",
+   "start": 13.6,
+   "end": 13.9
+  },
+  {
+   "word": "in",
+   "start": 13.96,
+   "end": 14.159
+  },
+  {
+   "word": "my",
+   "start": 14.24,
+   "end": 14.359
+  },
+  {
+   "word": "vein.",
+   "start": 14.68,
+   "end": 15.359
+  },
+  {
+   "word": "Hello?",
+   "start": 15.52,
+   "end": 15.9
+  },
+  {
+   "word": "I'm",
+   "start": 16.4,
+   "end": 16.6
+  },
+  {
+   "word": "a,",
+   "start": 16.68,
+   "end": 17
+  },
+  {
+   "word": "I'm",
+   "start": 17.08,
+   "end": 17.24
+  },
+  {
+   "word": "a",
+   "start": 17.32,
+   "end": 17.4
+  },
+  {
+   "word": "1%",
+   "start": 17.88,
+   "end": 18.32
+  },
+  {
+   "word": "low",
+   "start": 18.88,
+   "end": 19.02
+  },
+  {
+   "word": "battery",
+   "start": 19.08,
+   "end": 19.599
+  },
+  {
+   "word": "girl.",
+   "start": 19.72,
+   "end": 19.92
+  },
+  {
+   "word": "Got",
+   "start": 20.36,
+   "end": 20.559
+  },
+  {
+   "word": "one",
+   "start": 20.68,
+   "end": 20.84
+  },
+  {
+   "word": "part",
+   "start": 21,
+   "end": 21.24
+  },
+  {
+   "word": "left",
+   "start": 21.32,
+   "end": 21.559
+  },
+  {
+   "word": "in",
+   "start": 21.72,
+   "end": 21.86
+  },
+  {
+   "word": "my",
+   "start": 21.92,
+   "end": 22.039
+  },
+  {
+   "word": "blow",
+   "start": 22.24,
+   "end": 22.459
+  },
+  {
+   "word": "when",
+   "start": 22.56,
+   "end": 22.74
+  },
+  {
+   "word": "I",
+   "start": 22.76,
+   "end": 22.819
+  },
+  {
+   "word": "go",
+   "start": 23,
+   "end": 23.12
+  },
+  {
+   "word": "around",
+   "start": 23.44,
+   "end": 23.839
+  },
+  {
+   "word": "by",
+   "start": 24.12,
+   "end": 24.24
+  },
+  {
+   "word": "the",
+   "start": 24.36,
+   "end": 24.48
+  },
+  {
+   "word": "metro.",
+   "start": 24.6,
+   "end": 25.039
+  },
+  {
+   "word": "Grab,",
+   "start": 25.16,
+   "end": 25.44
+  },
+  {
+   "word": "grab",
+   "start": 25.52,
+   "end": 25.76
+  },
+  {
+   "word": "a",
+   "start": 25.84,
+   "end": 25.92
+  },
+  {
+   "word": "strap",
+   "start": 25.96,
+   "end": 26.28
+  },
+  {
+   "word": "and",
+   "start": 26.4,
+   "end": 26.56
+  },
+  {
+   "word": "wubba",
+   "start": 26.76,
+   "end": 27.08
+  },
+  {
+   "word": "wubba.",
+   "start": 27.24,
+   "end": 27.759
+  },
+  {
+   "word": "1%",
+   "start": 28.2,
+   "end": 28.64
+  },
+  {
+   "word": "low",
+   "start": 29.2,
+   "end": 29.32
+  },
+  {
+   "word": "battery",
+   "start": 29.36,
+   "end": 29.74
+  },
+  {
+   "word": "girl.",
+   "start": 29.76,
+   "end": 29.999
+  }
+ ]
+}
