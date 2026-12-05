@@ -1,0 +1,22 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Video2Subtitle.App/Video2Subtitle.App.csproj" DefaultStartup="true">
+      <Platform Project="*" />
+    </Project>
+    <Project Path="src/Video2Subtitle.Core/Video2Subtitle.Core.csproj">
+      <Platform Project="Any CPU" />
+    </Project>
+    <Project Path="src/Video2Subtitle.Cli/Video2Subtitle.Cli.csproj">
+      <Platform Project="Any CPU" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Video2Subtitle.Core.Tests/Video2Subtitle.Core.Tests.csproj">
+      <Platform Project="Any CPU" />
+    </Project>
+  </Folder>
+</Solution>

@@ -1,8 +1,5 @@
 {
   "profiles": {
-    "Video2Subtitle.App (Package)": {
-      "commandName": "MsixPackage"
-    },
     "Video2Subtitle.App (Unpackaged)": {
       "commandName": "Project"
     }
