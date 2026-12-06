@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Segmentation\Prompts\*.txt" />
+    <EmbeddedResource Include="Translation\Prompts\*.txt" />
     <PackageReference Include="Google.Apis.Auth" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <Content Include="Assets\silero_vad.*" CopyToOutputDirectory="PreserveNewest" />

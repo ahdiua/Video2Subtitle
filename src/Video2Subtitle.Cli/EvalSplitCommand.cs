@@ -32,7 +32,7 @@ internal static class EvalSplitCommand
             var combos = (from route in r.GetValue(routes)!.Split(',', StringSplitOptions.TrimEntries).Distinct()
                           where !route.Equals("dp", StringComparison.OrdinalIgnoreCase)
                           from format in r.GetValue(formats)!.Split(',', StringSplitOptions.TrimEntries).Distinct()
-                          select (Route: ParseRoute(route), Format: format.ToLowerInvariant() switch
+                          select (Route: TranslationCommands.ParseRoute(route, requireLevel: true), Format: format.ToLowerInvariant() switch
                           {
                               "pipe" => SplitFormat.Pipe,
                               "ids" => SplitFormat.Ids,
@@ -128,15 +128,6 @@ internal static class EvalSplitCommand
             }
         });
         return new Command("eval", "评测字幕流水线") { split };
-    }
-
-    private static LlmRoute ParseRoute(string value)
-    {
-        string[] parts = value.Split(':');
-        if (parts.Length != 3 || string.IsNullOrWhiteSpace(parts[1]) ||
-            !Enum.TryParse<LlmProvider>(parts[0], true, out var provider) || !Enum.IsDefined(provider))
-            throw new ArgumentException("路由格式应为 provider:model:thinking");
-        return new(provider, parts[1], parts[2]);
     }
 
     private sealed record Observation(SplitResult Result, int Hits, int Predicted, int Reference, decimal? Cost);

@@ -21,6 +21,7 @@ public sealed record BatchDecision(GroupDecision[] Groups, long LatencyMs, decim
 [JsonSerializable(typeof(SplitAnswers))]
 [JsonSerializable(typeof(BatchDecision))]
 [JsonSerializable(typeof(SplitInputs))]
+[JsonSerializable(typeof(SplitInputsV4))]
 internal partial class SplitJson : JsonSerializerContext;
 
 internal sealed class LlmSplitter(ILlmClient client, LlmRoute route, SplitFormat format, SegmentationOptions options,

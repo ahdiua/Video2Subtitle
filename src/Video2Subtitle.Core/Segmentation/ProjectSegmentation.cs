@@ -8,11 +8,19 @@ using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Translation;
 
 namespace Video2Subtitle.Core.Segmentation;
 
 internal sealed record SplitModelInputs(LlmRoute Route, SplitFormat Format, string PromptHash);
-internal sealed record SplitInputs(string Tokens, string Vad, Preset Preset, SegmentationOptions Options,
+internal sealed record SplitOptions(int SourceSoftLimit, int SourceHardLimit, long MinDurationMs, long MaxDurationMs,
+    long PreSplitPauseMs, long SentenceEndPauseMs, long StartLeadMs, int MinGapFrames, long ChainingThresholdMs, int? LlmMinLength);
+internal sealed record SplitInputs(string Tokens, string Vad, SplitOptions Options,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SplitModelInputs? Model,
+    string BoundaryHash, MediaInfo Media, int Version);
+
+// 仅读取旧指纹，避免升级时重新断句、丢失边界可能改变的人工条目。
+internal sealed record SplitInputsV4(string Tokens, string Vad, Preset Preset, SegmentationOptions Options,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SplitModelInputs? Model,
     string BoundaryHash, MediaInfo Media, int Version);
 
@@ -38,7 +46,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         var options = selected == Preset.Anime ? settings.Anime : settings.Lecture;
         if (options.SourceSoftLimit < 1 || options.SourceHardLimit < options.SourceSoftLimit ||
             options.MinDurationMs < 1 || options.MaxDurationMs < options.MinDurationMs || options.MinGapFrames < 0 ||
-            options.StartLeadMs < 0) throw new ArgumentException("断句参数无效。");
+            options.StartLeadMs < 0 || options.LlmSplitMinLength < 0) throw new ArgumentException("断句参数无效。");
         var route = routeOverride ?? project.Options.Split;
         var tokens = await store.ReadTokensAsync(project, ct);
         var vad = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
@@ -47,28 +55,45 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         var groups = PreSplitter.Groups(tokens, options).Select((s, i) => new SplitGroup(i + 1, s, tokens, breaker)).ToArray();
         string? prompt = noLlm ? null : LoadPrompt(format);
         var inputs = new SplitInputs(Hash(JsonSerializer.SerializeToUtf8Bytes(tokens, V2sJsonContext.Default.TokenArray)),
-            Hash(JsonSerializer.SerializeToUtf8Bytes(vad, SttJsonContext.Default.VadResult)), selected, options,
+            Hash(JsonSerializer.SerializeToUtf8Bytes(vad, SttJsonContext.Default.VadResult)),
+            new(options.SourceSoftLimit, options.SourceHardLimit, options.MinDurationMs, options.MaxDurationMs,
+                options.PreSplitPauseMs, options.SentenceEndPauseMs, options.StartLeadMs, options.MinGapFrames, options.ChainingThresholdMs,
+                noLlm ? null : options.LlmSplitMinLength),
             prompt == null ? null : new SplitModelInputs(route, format, Hash(Encoding.UTF8.GetBytes(prompt))),
-            BoundaryHash(groups), project.Media, 3);
+            BoundaryHash(groups), project.Media, 5);
         string hash = Hash(JsonSerializer.SerializeToUtf8Bytes(inputs, SplitJson.Default.SplitInputs));
         var state = project.Stages.GetValueOrDefault(StageName.Segment);
-        if (!evaluation && !force && state?.Status == StageStatus.Done && state.InputHash == hash && File.Exists(paths.Cues))
+        if (!evaluation && !force && state?.Status == StageStatus.Done && File.Exists(paths.Cues) &&
+            (state.InputHash == hash || MatchesV4(state.InputHash, inputs, selected, options)))
+        {
+            bool presetChanged = selected != project.Options.Preset;
+            if (presetChanged)
+            {
+                project.Options = project.Options with { Preset = selected };
+                project.InvalidateAfter(StageName.Analyze);
+            }
+            if (state.InputHash != hash || presetChanged) await SetState(StageStatus.Done, ct);
             return new(await store.ReadCuesAsync(project, ct), [], [], [], [], true);
+        }
 
         if (!evaluation)
         {
             project.Options = project.Options with { Preset = selected };
-            foreach (var later in Enum.GetValues<StageName>().Where(s => s > StageName.Segment))
-                project.Stages[later] = new(StageStatus.Pending, DateTimeOffset.UtcNow);
+            project.InvalidateAfter(StageName.Segment);
             await SetState(StageStatus.Running, ct);
         }
         try
         {
             BatchDecision[] batches = [];
+            HashSet<int> shortGroups = [];
             if (!noLlm)
             {
                 var splitter = new LlmSplitter(client ?? new LlmRouter(settings, paths), route, format, options, prompt, budget);
-                var jobs = LlmSplitter.Batches(groups).ToArray();
+                foreach (var group in groups)
+                    if (options.LlmSplitMinLength > 0 && SplitGroup.Length(group.Text) <= options.LlmSplitMinLength &&
+                        new DpSplitter(tokens, group, options).Duration(group.Span) <= options.MaxDurationMs)
+                        shortGroups.Add(group.Id);
+                var jobs = LlmSplitter.Batches(groups.Where(g => !shortGroups.Contains(g.Id))).ToArray();
                 batches = new BatchDecision[jobs.Length];
                 await Parallel.ForEachAsync(Enumerable.Range(0, jobs.Length), new ParallelOptions
                 {
@@ -107,7 +132,10 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                 {
                     var span = new TokenSpan(start, end);
                     before.Add(MakeCue(before.Count + 1, span));
-                    pieces.AddRange(dp.Split(span));
+                    if (shortGroups.Contains(group.Id) && SplitGroup.Length(group.Text) <= options.SourceHardLimit)
+                        pieces.Add(span);
+                    else
+                        pieces.AddRange(dp.Split(span));
                     start = end;
                 }
                 dp.MergeShort(pieces);
@@ -134,7 +162,19 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
             var result = new SplitResult(cues.ToArray(), before.ToArray(), batches, windows, added);
             if (!evaluation)
             {
-                await store.WriteCuesAsync(project, result.Cues, ct);
+                await store.WriteCuesAsync(project, result.Cues, latest =>
+                {
+                    var previous = latest.ToDictionary(c => (c.TokenStart, c.TokenEnd, c.Source));
+                    foreach (var cue in result.Cues)
+                    {
+                        if (!previous.TryGetValue((cue.TokenStart, cue.TokenEnd, cue.Source), out var old)) continue;
+                        cue.Translation = old.Translation;
+                        cue.SourceFix = old.SourceFix;
+                        cue.Flags |= old.Flags & (CueFlags.Edited | CueFlags.NeedsReview);
+                        Translator.UpdateFlags(cue, options);
+                    }
+                    return result.Cues;
+                }, ct);
                 await SetState(StageStatus.Done, ct);
             }
             return result;
@@ -152,6 +192,13 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         }
     }
     private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static bool MatchesV4(string? hash, SplitInputs inputs, Preset preset, SegmentationOptions options)
+    {
+        var old = new SplitInputsV4(inputs.Tokens, inputs.Vad, preset, options, inputs.Model, inputs.BoundaryHash, inputs.Media, 4);
+        bool Matches(SplitInputsV4 value) => Hash(JsonSerializer.SerializeToUtf8Bytes(value, SplitJson.Default.SplitInputsV4)) == hash;
+        return Matches(old) || Matches(old with { Options = options with { NormalizeChinesePunctuation = !options.NormalizeChinesePunctuation } });
+    }
 
     // 每个 token 边界的质量决定候选及其编号；分隔符保留强制组界。
     internal static string BoundaryHash(SplitGroup[] groups) =>

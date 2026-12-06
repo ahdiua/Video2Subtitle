@@ -52,7 +52,8 @@ extract.SetAction(async (result, ct) =>
     Console.WriteLine($"音频大小 {extracted.AudioSize} 字节，耗时 {timer.Elapsed.TotalSeconds:F2} 秒");
 });
 
-var root = new RootCommand("Video2Subtitle 字幕工具") { doctor, probe, extract, TranscribeCommand.Create(), LlmCommand.Create(), SplitCommand.Create(), EvalSplitCommand.Create() };
+var root = new RootCommand("Video2Subtitle 字幕工具") { doctor, probe, extract, TranscribeCommand.Create(), LlmCommand.Create(),
+    SplitCommand.Create(), EvalSplitCommand.Create(), TranslationCommands.Analyze(), TranslationCommands.Translate() };
 return await root.Parse(args).InvokeAsync();
 
 sealed class ConsoleProgress : IProgress<double>

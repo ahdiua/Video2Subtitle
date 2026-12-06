@@ -14,9 +14,11 @@ internal sealed class LlmRetryPlan
     private readonly TimeSpan budget;
     private int index, regionFailures, quotaFailures, transientFailures;
     internal string Location => locations[index];
+    internal string? PreferredLocation { get; }
+    internal bool SwitchedAfterQuota { get; private set; }
     internal TimeSpan TotalWait { get; private set; }
 
-    internal LlmRetryPlan(LlmProvider provider, VertexSettings settings)
+    internal LlmRetryPlan(LlmProvider provider, VertexSettings settings, string? preferredLocation = null)
     {
         vertex = provider == LlmProvider.Vertex;
         if (vertex)
@@ -29,6 +31,11 @@ internal sealed class LlmRetryPlan
         locations = vertex ? (settings.FallbackLocations ?? []).Prepend(settings.Location)
             .Select(s => !string.IsNullOrWhiteSpace(s) ? s.Trim().ToLowerInvariant() : throw new ArgumentException("Vertex 区域不能为空"))
             .Distinct(StringComparer.Ordinal).ToArray() : [""];
+        if (vertex && locations.Length > 1 && preferredLocation != null && locations.Contains(preferredLocation))
+        {
+            PreferredLocation = preferredLocation;
+            locations = [preferredLocation, .. locations.Where(s => s != preferredLocation)];
+        }
     }
 
     internal TimeSpan? Next(int? status, string? body = null, RetryConditionHeaderValue? retryAfter = null)
@@ -37,17 +44,20 @@ internal sealed class LlmRetryPlan
         if (vertex && (status == 429 || status.HasValue && ResourceExhausted(body)))
         {
             quotaFailures++;
-            if (regionFailures < quotaAttempts && TotalWait < budget)
+            bool tryingPreference = index == 0 && PreferredLocation != null;
+            if (!tryingPreference && regionFailures < quotaAttempts && TotalWait < budget)
             {
                 var wait = retryAfter?.Delta ?? (retryAfter?.Date - DateTimeOffset.UtcNow)
                     ?? FullJitter(quotaFailures, Random.Shared.NextDouble());
                 var allowed = Reserve(wait < TimeSpan.Zero ? TimeSpan.Zero : wait);
                 if (allowed.HasValue) return allowed;
             }
-            return NextLocation();
+            var next = NextLocation();
+            SwitchedAfterQuota |= next.HasValue;
+            return next;
         }
         // 后备区域不提供该模型时仍可尝试后续区域。鉴权、参数等错误立即交还调用者。
-        if (vertex && index > 0 && status == 404) return NextLocation();
+        if (vertex && (index > 0 || PreferredLocation != null) && status == 404) return NextLocation();
         bool transient = status is null or 500 or 503 or 504 || !vertex && (status is 408 or 429 || status >= 500);
         if (!transient || ++transientFailures >= 3 || quotaFailures > 0 && regionFailures >= quotaAttempts) return null;
         return Reserve(HttpDiagnostics.RetryDelay(transientFailures - 1, status == 429 ? retryAfter : null));

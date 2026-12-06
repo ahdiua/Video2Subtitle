@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Video2Subtitle.Core.Diagnostics;
+using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Llm;
@@ -19,11 +20,15 @@ internal sealed record LlmCompletion(string Text, string? Version, string? Finis
 
 internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, HttpClient? http) : ILlmClient
 {
+    private const int AnalysisOutputTokens = 12_288;
+    private const int TranslationAndJudgeOutputTokens = 4_096;
+    private const int SplitAndPingOutputTokens = 1_024;
     private static readonly HttpClient Shared = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = Timeout.InfiniteTimeSpan };
     private readonly HttpClient client = http ?? Shared;
     protected AppSettings Settings { get; } = settings;
     internal LlmCostBudget? Budget { get; init; }
+    internal LlmRegionPreferences RegionPreferences { get; init; } = LlmRegionPreferences.Shared;
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
     protected abstract JsonObject Payload(LlmRequest request, LlmSchema schema);
     protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct);
@@ -35,13 +40,20 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxOutputTokens);
         if (!Enum.IsDefined(request.Purpose)) throw new ArgumentException("未知调用用途");
         if (request.CorrelationId == null) request = request with { CorrelationId = Guid.NewGuid().ToString("N") };
-        string payload = Payload(request, schema).ToJsonString();
+        string payload = Payload(request, schema).ToJsonString(LogJson.Options);
         var total = Stopwatch.StartNew();
-        var retry = new LlmRetryPlan(request.Route.Provider, Settings.Vertex);
+        var retry = new LlmRetryPlan(request.Route.Provider, Settings.Vertex, RegionPreferences.Get(request.Route));
         for (int attempt = 1; ; attempt++)
         {
+            string location = retry.Location;
             var (value, delay) = await AttemptAsync(request, schema, type, payload, attempt, retry, total, ct);
-            if (value != null) return value;
+            if (value != null)
+            {
+                if (retry.SwitchedAfterQuota) RegionPreferences.Remember(request.Route, location);
+                return value;
+            }
+            if (location == retry.PreferredLocation && location != retry.Location)
+                RegionPreferences.Forget(request.Route, location);
             await Delay(delay, ct);
         }
     }
@@ -65,9 +77,9 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             if (!Settings.LlmPricing.TryGetValue(request.Route.Model, out var price) ||
                 price.Input <= 0 || price.Output <= 0 || price.RegionalMultiplier <= 0)
                 throw new LlmBudgetException("模型没有可用于预算控制的单价");
-            // 按完整 JSON 的 UTF-8 字节数估计输入上界，并预留协议开销。
-            long inputBound = Encoding.UTF8.GetByteCount(payload) + 1024L;
-            reservation = price.Estimate(new(inputBound, request.MaxOutputTokens, 0, 0), !router && location != "global");
+            // 软预算按完整载荷每 3 个 UTF-8 字节约 1 token 估算，另留协议余量。
+            long inputEstimate = (Encoding.UTF8.GetByteCount(payload) + 2L) / 3 + 1024;
+            reservation = price.Estimate(new(inputEstimate, ExpectedOutputTokens(request), 0, 0), !router && location != "global");
             await budget.ReserveAsync(reservation, ct);
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -153,9 +165,24 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 router ? null : request.Route.ThinkingLevel?.ToUpperInvariant(), request.CorrelationId, attempt, status,
                 clock.ElapsedMilliseconds, completion?.Usage ?? new(0, 0, 0, 0), cost, completion?.Finish,
                 wait.HasValue ? "重试" : outcome, error, null, router ? null : location, (long)(wait?.TotalMilliseconds ?? 0),
-                location == retry.Location ? null : retry.Location), payload, raw, endpoint.Token);
+                location == retry.Location ? null : retry.Location, retry.PreferredLocation), payload, raw, endpoint.Token);
         }
         return (null, wait!.Value);
+    }
+
+    // 预留包括思考和正文；发送给模型的硬上限独立于软预算。
+    internal static int ExpectedOutputTokens(LlmRequest request)
+    {
+        int expected = request.Purpose switch
+        {
+            LlmPurpose.Analyze => AnalysisOutputTokens,
+            LlmPurpose.Translate or LlmPurpose.Judge => TranslationAndJudgeOutputTokens,
+            LlmPurpose.Split or LlmPurpose.Ping => SplitAndPingOutputTokens,
+            _ => throw new ArgumentOutOfRangeException(nameof(request))
+        };
+        if (request.Route.Provider == LlmProvider.Vertex && request.Route.ThinkingLevel?.ToUpperInvariant() is "HIGH" or "XHIGH")
+            expected *= 2;
+        return Math.Min(request.MaxOutputTokens, expected);
     }
 
     private static T Decode<T>(string text, JsonTypeInfo<T> type, LlmSchema schema, bool strict, string token)

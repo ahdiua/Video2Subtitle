@@ -25,7 +25,7 @@ public sealed class ProjectSegmentationTests : IAsyncLifetime
 
     public ProjectSegmentationTests()
     {
-        settings = new() { ProjectsRoot = directory.FullName, LlmMaxConcurrency = 1 };
+        settings = new() { ProjectsRoot = directory.FullName, LlmMaxConcurrency = 1, Anime = new() { LlmSplitMinLength = 0 } };
         store = new(settings, new MediaProbe(new(settings), new ProcessRunner()));
     }
 
@@ -119,6 +119,61 @@ public sealed class ProjectSegmentationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpgradeAndPunctuationToggleReuseCompletedV4Split()
+    {
+        var original = (await new ProjectSegmentation(store, settings).RunAsync(Video, null, true, SplitFormat.Ids, false, Ct)).Cues;
+        original[0].Translation = "人工";
+        original[0].Flags |= CueFlags.Edited;
+        await store.WriteCuesAsync(project, original, Ct);
+        var bytes = await File.ReadAllBytesAsync(Paths.Cues, Ct);
+        static string Hash(byte[] b) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(b));
+        var groups = PreSplitter.Groups(tokens, settings.Anime).Select((span, i) => new SplitGroup(i + 1, span, tokens, new WordBreaker())).ToArray();
+        var vad = await AtomicJson.ReadAsync(Paths.Vad, SttJsonContext.Default.VadResult, Ct);
+        var old = new SplitInputsV4(Hash(JsonSerializer.SerializeToUtf8Bytes(tokens, V2sJsonContext.Default.TokenArray)),
+            Hash(JsonSerializer.SerializeToUtf8Bytes(vad, SttJsonContext.Default.VadResult)), Preset.Anime, settings.Anime, null,
+            ProjectSegmentation.BoundaryHash(groups), project.Media, 4);
+        project = await store.OpenOrCreateAsync(Video, Ct);
+        string v4 = Hash(JsonSerializer.SerializeToUtf8Bytes(old, SplitJson.Default.SplitInputsV4));
+        project.Stages[StageName.Segment] = new(StageStatus.Done, DateTimeOffset.UtcNow, v4);
+        project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        await store.SaveAsync(project, Ct);
+        var changed = settings with { Anime = settings.Anime with { NormalizeChinesePunctuation = false } };
+        var result = await new ProjectSegmentation(store, changed).RunAsync(Video, null, true, SplitFormat.Ids, false, Ct);
+        Assert.True(result.Skipped);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(Paths.Cues, Ct));
+        project = await store.OpenOrCreateAsync(Video, Ct);
+        Assert.NotEqual(v4, project.Stages[StageName.Segment].InputHash);
+        Assert.Equal(StageStatus.Done, project.Stages[StageName.Translate].Status);
+    }
+
+    [Fact]
+    public async Task TranslationOptionsPreserveSplitCacheAndRecutMigratesExactTokenSpans()
+    {
+        Task<SplitResult> Split(AppSettings s, bool force = false) =>
+            new ProjectSegmentation(store, s).RunAsync(Video, null, true, SplitFormat.Ids, force, Ct);
+        var initial = (await Split(settings)).Cues;
+        initial[0].Translation = "保留";
+        initial[0].SourceFix = "修正";
+        initial[0].Flags |= CueFlags.Edited;
+        initial[1].Translation = "原文不同";
+        initial[1].Source += "改";
+        initial[2].Translation = "区间不同";
+        initial[2].TokenEnd--;
+        await store.WriteCuesAsync(project, initial, Ct);
+        var bytes = await File.ReadAllBytesAsync(Paths.Cues, Ct);
+        var changed = settings with { Anime = settings.Anime with
+            { NormalizeChinesePunctuation = false, TranslationLimit = 10, CpsWarningThreshold = 5 } };
+        Assert.True((await Split(changed)).Skipped);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(Paths.Cues, Ct));
+        var recut = await Split(changed with { Anime = changed.Anime with { StartLeadMs = 120 } });
+        Assert.False(recut.Skipped);
+        Assert.Equal(("保留", "修正"), (recut.Cues[0].Translation, recut.Cues[0].SourceFix));
+        Assert.True(recut.Cues[0].Flags.HasFlag(CueFlags.Edited | CueFlags.NeedsReview));
+        Assert.Null(recut.Cues[1].Translation);
+        Assert.Null(recut.Cues[2].Translation);
+    }
+
+    [Fact]
     public async Task ZeroBudgetReachesInjectedHttpClientBeforeSend()
     {
         var handler = new CountingHandler();
@@ -192,6 +247,28 @@ public sealed class ProjectSegmentationTests : IAsyncLifetime
         Assert.Equal(4, fake.Requests.Count);
         Assert.All(fake.Requests.Skip(2), request => Assert.Equal(prompt, request.System));
         Assert.True((await Run()).Skipped);
+    }
+
+    [Fact]
+    public async Task ThresholdKeepsShortGroupsWholeAndInvalidatesStageAndBatchFingerprint()
+    {
+        var fake = new LlmSplitterTests.Fake(AnswerAll);
+        await store.WriteTokensAsync(project, tokens[..10], Ct);
+        Task<SplitResult> Run(int min, long maxMs = 7000) =>
+            new ProjectSegmentation(store, settings with { Anime = new() { LlmSplitMinLength = min, MaxDurationMs = maxMs,
+                MinDurationMs = 1 } }, fake).RunAsync(Video, null, false, SplitFormat.Ids, false, Ct);
+        Assert.Single((await Run(9)).Batches);
+        string? first = (await store.OpenOrCreateAsync(Video, Ct)).Stages[StageName.Segment].InputHash;
+        var kept = await Run(10);
+        Assert.Empty(kept.Batches);
+        Assert.Equal(new string('は', 10), Assert.Single(kept.Cues).Source);
+        Assert.Single(fake.Requests);
+        Assert.NotEqual(first, (await store.OpenOrCreateAsync(Video, Ct)).Stages[StageName.Segment].InputHash);
+        Assert.True((await Run(10)).Skipped);
+        Assert.Single((await Run(10, 300)).Batches);
+        Assert.Single((await Run(0)).Batches);
+        Assert.Equal(3, fake.Requests.Count);
+        Assert.Equal(3, Directory.GetDirectories(Path.Combine(Paths.DirectoryPath, "split")).Length);
     }
 
     public ValueTask DisposeAsync()

@@ -51,6 +51,22 @@ public sealed class SettingsAndModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task LegacyPresetsInheritShortGroupThresholdAndPunctuationDefaults()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, """{"anime":{"sourceSoftLimit":18},"lecture":{"sourceSoftLimit":45,"llmSplitMinLength":0}}""", Ct);
+        var settings = await store.LoadAsync(Ct);
+        Assert.Equal(18, settings.Anime.LlmSplitMinLength);
+        Assert.Equal(0, settings.Lecture.LlmSplitMinLength);
+        Assert.True(settings.Anime.NormalizeChinesePunctuation);
+        Assert.False(settings.Lecture.NormalizeChinesePunctuation);
+        await store.SaveAsync(settings, Ct);
+        var loaded = await store.LoadAsync(Ct);
+        Assert.Equal(settings.Anime, loaded.Anime);
+        Assert.Equal(settings.Lecture, loaded.Lecture);
+    }
+
+    [Fact]
     public async Task SecretsResolveWithoutLeakingIntoLogsOrSettings()
     {
         string name = "V2S_TEST_" + Guid.NewGuid().ToString("N");

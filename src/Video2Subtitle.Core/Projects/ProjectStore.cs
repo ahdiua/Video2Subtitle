@@ -102,18 +102,77 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     }
 
     internal Task SaveLockedAsync(Project project, CancellationToken ct) =>
-        AtomicJson.WriteAsync(GetPaths(project).Manifest, project, V2sJsonContext.Default.Project, ct);
+        AtomicJson.WriteAsync(GetPaths(project).Manifest, project, V2sJsonContext.Readable.Project, ct);
+
+    internal static async Task<Project> ReadSegmentedAsync(FileInfo video, ProjectPaths paths, CancellationToken ct)
+    {
+        if (File.Exists(paths.Manifest))
+        {
+            var project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
+            if (string.Equals(video.FullName, project.VideoPath, StringComparison.OrdinalIgnoreCase) &&
+                video.Length == project.VideoSize && video.LastWriteTimeUtc == project.VideoMtimeUtc &&
+                project.Stages.GetValueOrDefault(StageName.Segment)?.Status == StageStatus.Done)
+                return project;
+        }
+        throw new InvalidOperationException("请先为当前视频完成断句。");
+    }
+
+    internal async Task<T> RunStageAsync<T>(Project project, StageName stage, string inputHash,
+        Func<CancellationToken, Task<T>> run, CancellationToken ct)
+    {
+        project.InvalidateAfter(stage);
+        project.Stages[stage] = new(StageStatus.Running, DateTimeOffset.UtcNow, inputHash);
+        await SaveLockedAsync(project, ct);
+        try
+        {
+            T result = await run(ct);
+            project.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow, inputHash);
+            await SaveLockedAsync(project, CancellationToken.None);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            bool canceled = ex is OperationCanceledException;
+            project.Stages[stage] = new(canceled ? StageStatus.Pending : StageStatus.Failed, DateTimeOffset.UtcNow,
+                inputHash, canceled ? null : ex.GetType().Name);
+            await SaveLockedAsync(project, CancellationToken.None);
+            throw;
+        }
+    }
 
     public Task<Cue[]> ReadCuesAsync(Project project, CancellationToken ct) =>
         AtomicJson.ReadAsync(GetPaths(project).Cues, V2sJsonContext.Default.CueArray, ct);
     public Task WriteCuesAsync(Project project, Cue[] cues, CancellationToken ct) =>
-        AtomicJson.WriteAsync(GetPaths(project).Cues, cues, V2sJsonContext.Default.CueArray, ct);
+        WriteCuesAsync(project, cues, null, ct);
+
+    // 编辑器可在模型运行时保存。只在读回最新字幕、合并和原子替换时串行化写入。
+    internal async Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, CancellationToken ct)
+    {
+        var paths = GetPaths(project);
+        Directory.CreateDirectory(paths.DirectoryPath);
+        using var lease = await LockCueFileAsync(paths, ct);
+        if (merge != null) cues = merge(File.Exists(paths.Cues) ? await ReadCuesAsync(project, ct) : []);
+        await AtomicJson.WriteAsync(paths.Cues, cues, V2sJsonContext.Readable.CueArray, ct);
+        return cues;
+    }
+
+    private static async Task<FileStream> LockCueFileAsync(ProjectPaths paths, CancellationToken ct)
+    {
+        string path = Path.Combine(paths.DirectoryPath, ".cues.lock");
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            try { return new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+            catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33) { await Task.Delay(20, ct); }
+        }
+    }
+
     public Task<Token[]> ReadTokensAsync(Project project, CancellationToken ct) =>
         AtomicJson.ReadAsync(GetPaths(project).Tokens, V2sJsonContext.Default.TokenArray, ct);
     public Task WriteTokensAsync(Project project, Token[] tokens, CancellationToken ct) =>
-        AtomicJson.WriteAsync(GetPaths(project).Tokens, tokens, V2sJsonContext.Default.TokenArray, ct);
+        AtomicJson.WriteAsync(GetPaths(project).Tokens, tokens, V2sJsonContext.Readable.TokenArray, ct);
     public Task<FilmBible> ReadBibleAsync(Project project, CancellationToken ct) =>
         AtomicJson.ReadAsync(GetPaths(project).Bible, V2sJsonContext.Default.FilmBible, ct);
     public Task WriteBibleAsync(Project project, FilmBible bible, CancellationToken ct) =>
-        AtomicJson.WriteAsync(GetPaths(project).Bible, bible, V2sJsonContext.Default.FilmBible, ct);
+        AtomicJson.WriteAsync(GetPaths(project).Bible, bible, V2sJsonContext.Readable.FilmBible, ct);
 }

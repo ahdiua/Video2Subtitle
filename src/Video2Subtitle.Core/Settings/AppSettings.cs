@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Video2Subtitle.Core.Settings;
 
 public enum LlmProvider { Vertex, OpenRouter }
@@ -16,8 +18,13 @@ public sealed record SegmentationOptions
 {
     public long StartLeadMs { get; init; } = 160;
     public int SourceSoftLimit { get; init; } = 16;
+    [JsonPropertyName("llmSplitMinLength")]
+    public int? SplitMinLengthOverride { get; init; }
+    [JsonIgnore]
+    public int LlmSplitMinLength { get => SplitMinLengthOverride ?? SourceSoftLimit; init => SplitMinLengthOverride = value; }
     public int SourceHardLimit { get; init; } = 24;
     public int TranslationLimit { get; init; } = 20;
+    public bool NormalizeChinesePunctuation { get; init; } = true;
     public long MinDurationMs { get; init; } = 1000;
     public long MaxDurationMs { get; init; } = 7000;
     public int MinGapFrames { get; init; } = 2;
@@ -44,7 +51,8 @@ public sealed record AppSettings
     public LlmRoute Split { get; init; } = LlmRoute.SplitDefault;
     public SttRoute Stt { get; init; } = new();
     public SegmentationOptions Anime { get; init; } = new();
-    public SegmentationOptions Lecture { get; init; } = new() { SourceSoftLimit = 42, SourceHardLimit = 42, TranscribeStyle = "clean" };
+    public SegmentationOptions Lecture { get; init; } = new() { SourceSoftLimit = 42, SourceHardLimit = 42,
+        TranscribeStyle = "clean", NormalizeChinesePunctuation = false };
     public SubtitleLayout Layout { get; init; } = SubtitleLayout.TranslationAbove;
     public string StylePreset { get; init; } = "ass-anime";
 }

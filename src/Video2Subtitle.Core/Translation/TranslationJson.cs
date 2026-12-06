@@ -1,0 +1,58 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Settings;
+
+namespace Video2Subtitle.Core.Translation;
+
+internal sealed record AnalysisCharacter(string Src, string Zh, string Gender, string Notes);
+internal sealed record AnalysisTerm(string Src, string Zh, string Note);
+internal sealed record AnalysisAnswer(string Synopsis, string Tone, AnalysisCharacter[] Characters, AnalysisTerm[] Terms);
+internal sealed record AnalysisInputs(string Transcript, LlmRoute Route, string PromptHash, int Limit, int Version);
+internal sealed record TranslationCueInput(int Id, string Source, long StartMs, long EndMs, bool Edited, string? Translation, string? SourceFix);
+internal sealed record TranslationInputs(TranslationCueInput[] Cues, LlmRoute Route, string PromptHash,
+    int TranslationLimit, double CpsWarningThreshold, bool NormalizePunctuation, int Version);
+internal sealed record SourceLine(int Id, string Src, decimal Dur);
+internal sealed record TranslatedLine(int Id, string Src, string? Zh);
+internal sealed record BatchInput(TranslatedLine[] Previous, SourceLine[] Items, SourceLine[] Following,
+    TranslatedLine[] Edited, string? Feedback = null);
+internal sealed record TranslationItem(int? Id, string? Zh, [property: JsonPropertyName("src_fix")] string? SourceFix = null);
+internal sealed record TranslationAnswer(TranslationItem[]? Items);
+internal sealed record SavedLine(int Id, string Translation, string? SourceFix, bool NeedsReview);
+internal sealed record CachedTranslation(string InputHash, SavedLine[] Lines, bool FirstPassValid);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(AnalysisAnswer))]
+[JsonSerializable(typeof(AnalysisInputs))]
+[JsonSerializable(typeof(TranslationInputs))]
+[JsonSerializable(typeof(TranslationAnswer))]
+[JsonSerializable(typeof(BatchInput))]
+[JsonSerializable(typeof(CachedTranslation))]
+internal partial class TranslationJson : JsonSerializerContext;
+
+internal static class TranslationText
+{
+    internal static readonly TranslationJson Json = new(new JsonSerializerOptions(TranslationJson.Default.Options)
+        { Encoder = LogJson.Options.Encoder });
+
+    internal static string Prompt(string name)
+    {
+        using var stream = typeof(TranslationText).Assembly.GetManifestResourceStream($"Video2Subtitle.Core.Translation.Prompts.{name}.txt")
+            ?? throw new InvalidDataException($"找不到提示词 {name}");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    internal static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    internal static string Hash<T>(T value, JsonTypeInfo<T> type) =>
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, type)));
+
+    internal static void CheckBudget(LlmCostBudget? budget)
+    {
+        if (budget?.Limit == 0) throw new LlmBudgetException("预算为零，无法发送模型请求。");
+    }
+}

@@ -1,10 +1,23 @@
 using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Settings;
 using Xunit;
 
 namespace Video2Subtitle.Core.Tests;
 
 public sealed class LlmCostBudgetTests
 {
+    [Theory]
+    [InlineData(LlmPurpose.Split, "MINIMAL", 8192, 1024)]
+    [InlineData(LlmPurpose.Analyze, "MEDIUM", 32768, 12288)]
+    [InlineData(LlmPurpose.Translate, "HIGH", 32768, 8192)]
+    [InlineData(LlmPurpose.Translate, "XHIGH", 1000, 1000)]
+    [InlineData(LlmPurpose.Judge, "MEDIUM", 2048, 2048)]
+    public void ReservationUsesPurposeThinkingAndOutputCeiling(LlmPurpose purpose, string level, int ceiling, int expected)
+    {
+        var request = new LlmRequest(new(LlmProvider.Vertex, "test", level), "", "", ceiling, purpose);
+        Assert.Equal(expected, LlmHttpClient.ExpectedOutputTokens(request));
+    }
+
     [Fact]
     public async Task ConcurrentReservationsSettleBeforeAnotherAttemptCanStart()
     {

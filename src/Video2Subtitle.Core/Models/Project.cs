@@ -28,6 +28,9 @@ public sealed class Project
     public DateTimeOffset VideoMtimeUtc { get; set; }
     public MediaInfo Media { get; set; } = new();
     public ProjectOptions Options { get; set; } = new();
+    public string? GeneratedBibleHash { get; set; }
+    public string? PendingBibleHash { get; set; }
+    public Guid TranslationCacheGeneration { get; set; }
     public Dictionary<StageName, StageState> Stages { get; init; } = [];
 
     public void ResetStages()
@@ -35,5 +38,11 @@ public sealed class Project
         var pending = new StageState(StageStatus.Pending, DateTimeOffset.UtcNow);
         foreach (var stage in Enum.GetValues<StageName>())
             Stages[stage] = pending;
+    }
+
+    internal void InvalidateAfter(StageName completed)
+    {
+        foreach (var stage in Enum.GetValues<StageName>().Where(stage => stage > completed))
+            Stages[stage] = new(StageStatus.Pending, DateTimeOffset.UtcNow);
     }
 }

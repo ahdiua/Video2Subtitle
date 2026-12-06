@@ -82,7 +82,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         var merged = await RunStageAsync(StageName.Transcribe, hash, !IsDone(StageName.Transcribe, hash) || !File.Exists(paths.Tokens), async () =>
         {
             var result = await worker.RunAsync(plan, ct);
-            if (worker.CachedCount < worker.ChunkCount) ResetFollowing(StageName.Transcribe);
+            if (worker.CachedCount < worker.ChunkCount) project.InvalidateAfter(StageName.Transcribe);
             await store.WriteTokensAsync(project, result.Tokens, ct);
             return result;
         });
@@ -92,15 +92,9 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         bool IsDone(StageName stage, string input) => !options.Force && project.Stages.TryGetValue(stage, out var state)
             && state.Status == StageStatus.Done && state.InputHash == input;
 
-        void ResetFollowing(StageName stage)
-        {
-            foreach (var later in Enum.GetValues<StageName>().Where(s => s > stage))
-                project.Stages[later] = new(StageStatus.Pending, DateTimeOffset.UtcNow);
-        }
-
         async Task<T> RunStageAsync<T>(StageName stage, string input, bool reset, Func<Task<T>> work)
         {
-            if (reset) ResetFollowing(stage);
+            if (reset) project.InvalidateAfter(stage);
             try
             {
                 project.Stages[stage] = new(StageStatus.Running, DateTimeOffset.UtcNow, input);
@@ -115,7 +109,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
                 bool cancelled = ex is OperationCanceledException;
                 project.Stages[stage] = new(cancelled ? StageStatus.Pending : StageStatus.Failed,
                     DateTimeOffset.UtcNow, input, cancelled ? null : ex.Message);
-                ResetFollowing(stage);
+                project.InvalidateAfter(stage);
                 await store.SaveLockedAsync(project, CancellationToken.None);
                 throw;
             }

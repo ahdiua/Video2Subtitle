@@ -11,8 +11,17 @@ public sealed record Cue
     public long EndMs { get; set; }
     public required string Source { get; set; }
     public string? Translation { get; set; }
+    public string? SourceFix { get; set; }
     public int TokenStart { get; set; }
     public int TokenEnd { get; set; }
     public string? Speaker { get; set; }
     public CueFlags Flags { get; set; }
+
+    /// <summary>显式交还给翻译器，调用者负责保存修改。</summary>
+    public void ReleaseForRetranslation()
+    {
+        Flags &= ~(CueFlags.Edited | CueFlags.NeedsReview | CueFlags.TooLong | CueFlags.TooFast);
+        Translation = null;
+        SourceFix = null;
+    }
 }

@@ -160,6 +160,7 @@ public sealed class LlmClientTests : IDisposable
         var client = new VertexGeminiClient(settings, new(true, Paths), http, (route, region, _) =>
             Task.FromResult(new LlmEndpoint(VertexCredentials.ModelEndpoint(region, "example", route.Model), key)))
         {
+            RegionPreferences = new(TimeProvider.System),
             Delay = (delay, _) => { waits.Add(delay); return Task.CompletedTask; }
         };
         var result = await Generate(client);
@@ -178,6 +179,51 @@ public sealed class LlmClientTests : IDisposable
         string body = await File.ReadAllTextAsync(Path.Combine(directory.FullName, (string)rows[2]["bodyFile"]!), Ct);
         Assert.Contains("系统", body);
         Assert.Equal("配额不足", (string?)JsonNode.Parse(body)!["response"]);
+    }
+
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Theory]
+    [InlineData("命中")]
+    [InlineData("过期")]
+    [InlineData("回退")]
+    public async Task LearnedRegionIsSharedExpiresAndFallsBackInConfiguredOrder(string scenario)
+    {
+        var settings = new AppSettings { Vertex = new() { RateLimitMaxAttempts = 2, FallbackLocations = ["us", "eu"] } };
+        var clock = new Clock();
+        var preferences = new LlmRegionPreferences(clock);
+        var locations = new List<string>();
+        string phase = "学习";
+        using var http = new HttpClient(new Handler((msg, _) =>
+        {
+            string loc = msg.RequestUri!.Segments[^1];
+            locations.Add(loc);
+            bool limited = phase == "学习" ? loc != "eu" : phase == "回退" && loc != "us";
+            return Task.FromResult(limited ? Reply("配额不足", 429) : Reply());
+        }));
+        VertexGeminiClient Client() => new(settings, new(false, Paths), http,
+            (_, region, _) => Task.FromResult(new LlmEndpoint(new($"https://example.invalid/{region}"), key)))
+        {
+            RegionPreferences = preferences, Delay = (_, _) => Task.CompletedTask
+        };
+        await Generate(Client());
+        Assert.Equal(["global", "global", "us", "us", "eu"], locations);
+        Assert.Null(preferences.Get(Request.Route with { Model = "other" }));
+        Assert.Null(preferences.Get(Request.Route with { Provider = LlmProvider.OpenRouter }));
+        locations.Clear();
+        phase = scenario;
+        clock.Now += scenario == "过期" ? TimeSpan.FromMinutes(10) : TimeSpan.FromMinutes(9);
+        await Generate(Client(), Request with { CorrelationId = "再次调用" });
+        string[] expected = scenario switch { "过期" => ["global"], "回退" => ["eu", "global", "global", "us"], _ => ["eu"] };
+        Assert.Equal(expected, locations);
+        var last = JsonNode.Parse((await File.ReadAllLinesAsync(Paths.Llm, Ct))[^1])!;
+        Assert.Equal(scenario == "过期" ? null : "eu", (string?)last["preferredLocation"]);
+        Assert.Equal(expected[^1], (string?)last["location"]);
     }
 
     [Fact]

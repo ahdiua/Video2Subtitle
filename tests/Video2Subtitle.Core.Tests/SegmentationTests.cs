@@ -113,7 +113,12 @@ public sealed class SegmentationTests
             new() { FrameRateNum = 25 }, new() { StartLeadMs = 100 });
         Assert.Equal((100L, 1500L), (cues[0].StartMs, cues[0].EndMs));
         Assert.Equal(3720, cues[1].EndMs);
-        Assert.True(cues[3].Flags.HasFlag(CueFlags.TooFast | CueFlags.TooShort));
+        Assert.True(cues[3].Flags.HasFlag(CueFlags.TooShort));
+        Assert.DoesNotContain(cues, c => c.Flags.HasFlag(CueFlags.TooFast));
+        cues[3].Translation = "这句译文需要更多阅读时间";
+        TimingPolisher.Polish(cues, tokens, new(8000, 32, [], [new SpeechInterval(100, 1500)]),
+            new() { FrameRateNum = 25 }, new() { StartLeadMs = 100 });
+        Assert.True(cues[3].Flags.HasFlag(CueFlags.TooFast));
         Assert.Equal(5600, cues[4].EndMs);
     }
 

@@ -16,4 +16,5 @@ public sealed class ProjectPaths(string directory)
     public string Bible => Path.Combine(DirectoryPath, BibleFile);
     public string Cues => Path.Combine(DirectoryPath, CuesFile);
     public string Llm => Path.Combine(DirectoryPath, LlmFile);
+    public ProjectPaths Evaluation => new(Path.Combine(DirectoryPath, "evaluation"));
 }
