@@ -17,6 +17,13 @@ packages/
 # codex 任务记录（prompt、报告、日志）只留本地，不进仓库
 .codex-runs/
 
+# 开发流程文档（设计计划、UI 契约、给 AI 助手的指令）只留本地，不进仓库
+AGENTS.md
+CLAUDE.md
+docs/PLAN.md
+docs/UI.md
+docs/spike-stt.md
+
 # 样片与实测数据（版权素材，不提交；需要的夹具单独复制到 tests/）
 samples/
 

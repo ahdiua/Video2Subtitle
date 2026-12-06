@@ -7,7 +7,7 @@ using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.App.ViewModels;
 
-// 绑定契约：属性名由 Claude 的 XAML 使用，逻辑由 codex 实现。改名前先同步 docs/UI.md。
+// 绑定契约：页面 XAML 按名字绑定这些属性和命令，改名时要同步修改对应页面。
 
 public sealed partial class CueRowViewModel : ObservableObject
 {
@@ -38,7 +38,7 @@ public sealed partial class CueRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasIssue))]
     public partial string? Issue { get; set; }
 
-    /// <summary>翻译模型给出的原文修正建议（src_fix），例如「三馬身差で…」。</summary>
+    /// <summary>翻译模型给出的原文修正建议（src_fix），例如把「明けて確かめる」改成「開けて確かめる」。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSourceFix))]
     public partial string? SourceFix { get; set; }

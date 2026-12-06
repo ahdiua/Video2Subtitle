@@ -24,7 +24,8 @@ internal static class EvalSplitCommand
             var service = SplitCommand.Service(settings);
             string path = r.GetValue(video)!;
             var file = new FileInfo(path);
-            string log = Path.Combine(settings.ProjectsRoot, ProjectStore.DirectoryName(file.FullName, file.Length), ProjectPaths.LlmFile);
+            var paths = new ProjectPaths(Path.Combine(settings.ProjectsRoot, ProjectStore.DirectoryName(file.FullName, file.Length)));
+            string log = Path.Combine(paths.DirectoryPath, ProjectPaths.LlmFile);
             var ass = SplitReference.Parse(await File.ReadAllLinesAsync(r.GetValue(reference)!, ct));
             if (ass.Dialogue.Length == 0) throw new InvalidDataException("参考 ASS 中没有 Default 对白。");
             int repeats = r.GetValue(rounds);
@@ -40,7 +41,8 @@ internal static class EvalSplitCommand
                           })).ToArray();
             var results = combos.ToDictionary(k => k, _ => new List<Observation>());
             var baseline = Observe(await service.RunAsync(path, null, true, SplitFormat.Ids, true, ct, evaluation: true), ass, 0);
-            string output = Path.Combine(".codex-runs", $"eval-split-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.md");
+            // 评测报告写在项目的 evaluation 目录里，和评测用的中间文件放在一起
+            string output = Path.Combine(paths.Evaluation.DirectoryPath, $"eval-split-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.md");
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
             List<string> errors = [];
             var budget = r.GetValue(maxCost) is decimal limit ? new LlmCostBudget(limit) : null;

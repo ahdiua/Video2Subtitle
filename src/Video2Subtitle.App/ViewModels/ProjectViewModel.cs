@@ -5,7 +5,7 @@ using Video2Subtitle.App.Controls;
 
 namespace Video2Subtitle.App.ViewModels;
 
-// 绑定契约：属性名由 Claude 的 XAML 使用，逻辑由 codex 实现。改名前先同步 docs/UI.md。
+// 绑定契约：页面 XAML 按名字绑定这些属性和命令，改名时要同步修改对应页面。
 
 public enum StageVisualState
 {

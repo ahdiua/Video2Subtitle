@@ -1,0 +1,124 @@
+# 开发指南
+
+## 环境
+
+- Windows 10 或 11。
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) 或更新版本。
+- PATH 里有 `ffmpeg` 和 `ffprobe`。部分测试会用 ffmpeg 合成音频。
+- 可选：Visual Studio，装「WinUI 应用程序开发」工作负载，用来调试 XAML。命令行构建不需要它。
+
+## 构建和测试
+
+```powershell
+dotnet build Video2Subtitle.slnx -c Debug -p:Platform=x64
+dotnet test Video2Subtitle.slnx -p:Platform=x64
+```
+
+- App 的调试版在 `src/Video2Subtitle.App/bin/unpackaged/Debug/net10.0-windows10.0.26100.0/win-x64/`。这是 unpackaged、自包含的程序，不需要安装 MSIX。
+- 发布用 `dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64`，发布配置在 `src/Video2Subtitle.App/Properties/PublishProfiles/`。
+- 项目使用中央包管理（`Directory.Packages.props`），所有包的版本都固定写死。
+
+**付费的实测**
+- 需要调用真实 API 的测试标记为 `[Trait("Category", "Live")]`，默认跳过。
+- 设置 `V2S_LIVE=1`，并准备好对应的凭据，这些测试才会运行。它们会产生费用。
+- 凭据都从环境变量读取：`OR_API`、`GEMINI_API_KEY`，以及指向服务账号 JSON 的 `GOOGLE_APPLICATION_CREDENTIALS`。
+
+## 解决方案结构
+
+```text
+src/
+  Video2Subtitle.Core/      业务逻辑，不依赖 UI（net10.0）
+  Video2Subtitle.Cli/       命令行 v2s（net10.0）
+  Video2Subtitle.App/       WinUI 3 桌面应用（Windows App SDK）
+tests/
+  Video2Subtitle.Core.Tests/  xUnit 测试，含真实 API 响应夹具
+scripts/dev/                界面自查用的 PowerShell 脚本
+```
+
+App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core 里，所以两边的行为一致。
+
+## 流水线
+
+`PipelineRunner` 依次执行七个阶段。
+
+| 阶段 | 主要代码 | 产物 |
+|---|---|---|
+| Extract 抽音 | `Media/AudioExtractor` | `audio.flac`（16 kHz 单声道） |
+| Vad 人声检测 | `Audio/SileroVad` | `vad.json` |
+| Transcribe 转写 | `Audio/ChunkPlanner`、`Asr/OpenRouterTranscriber`、`Asr/ChunkMerger` | `stt/`、`tokens.json` |
+| Segment 断句 | `Segmentation/*` | `cues.json` |
+| Analyze 全片分析 | `Translation/FilmAnalyzer` | `bible.json` |
+| Translate 翻译 | `Translation/Translator` | `cues.json`（填入译文） |
+| Export 导出 | `Export/AssWriter`、`Export/SrtWriter` | 视频旁的 `.ass` / `.srt` |
+
+**续跑与缓存**
+- 每个阶段在 `project.json` 里记录输入指纹（哈希）。指纹没变就跳过这个阶段。
+- STT 每块的响应、翻译的每一批都单独缓存。中断后只补做没完成的部分。
+- 同一个项目同时只允许一次运行，由 `.pipeline.lock` 保证。
+
+**转写**
+- 在静音处把音频切成约 5 分钟的块，两侧各多送 2 秒音频，并行请求。
+- 合并时，每个词只归属于它起点所在的块，所以交界处不会重复或遗漏。
+- 中文、日文的识别结果里，每个字的结束时间往往固定为起点加 80 ms，并不可信。检测到这种情况时，结束时间记为未知，之后由断句阶段结合人声区间推断。
+
+**断句**
+1. `PreSplitter`：在长停顿、说话人变化、句末标点加停顿处强制切开。
+2. `LlmSplitter`：让大模型在每组台词里插入断点。返回结果去掉断点后必须与原文逐字相同，否则这一组改用规则。
+3. `DpSplitter`：用动态规划在候选切点里选代价最小的切法，保证长度和时长的硬上限。
+4. `TimingPolisher`：规整起止时间，包括提前量、最短和最长显示、最小间隔，以及间隔很小时延长到下一条之前。
+
+**翻译**
+- 先由 `FilmAnalyzer` 通读全片，生成概要、角色和术语。
+- `Translator` 把全片分成 4 段并发翻译，段内每批 25 条串行。
+- 每批都带上前 6 条的原文和已译中文、后 4 条原文作为只读上下文。
+- 输出用 JSON Schema 约束，逐条按 id 对应。id 不全、重复或为空时重试，最后单独补译缺的条目。
+
+## 代码约定
+
+- **时间**：内部统一用整数毫秒（`long`），只在导出时量化。
+- **异步**：异步方法全链路传 `CancellationToken`，放在最后一个参数。
+- **外部进程**：ffmpeg、mpv 等外部进程统一走 `ProcessRunner`。参数用 `ArgumentList` 传，stdout 和 stderr 异步读完，取消时结束整个进程树。
+- **JSON**：用 System.Text.Json 源生成（`V2sJsonContext`）。项目文件用 `AtomicJson` 原子写入。
+- **HTTP**：`HttpClient` 复用。Vertex、AI Studio 和 OpenRouter 都直接用 HTTP 调用，不依赖各家的 SDK；服务账号认证用 Google.Apis.Auth。
+- **密钥**：
+  - 只从环境变量、设置里的 `env:` 引用或 DPAPI 密文读取。
+  - 不要写进代码、日志、测试夹具或提交内容。
+  - 日志中的请求和错误信息由 `Diagnostics/HttpDiagnostics` 脱敏。
+- **文案**：标识符用英文，注释用中文、保持简洁，用户可见的文案用中文。
+- **测试**：Core 的每个功能都要有 xUnit 测试。保存真实 API 响应作夹具前，确认里面没有密钥。
+- **仓库**：代码、文档和夹具里不要写本机路径，也不要放大段影视台词。
+
+## App 的结构
+
+- **MVVM**：使用 CommunityToolkit.Mvvm。四个页面（项目、校对、术语、设置）的 ViewModel 都是单例，页面切换时状态保留。
+- **服务**：Core 的 `Workspace/ProjectSession` 和 `PipelineHost` 管理当前项目和正在进行的运行；`Editing/EditorStore` 和 `EditorAutosave` 负责字幕的读写和自动保存。
+- **播放器**：
+  - `Players/` 里有两种实现，都实现 `IPreviewPlayer`：
+    - `EmbeddedMpvPlayer`：通过 `LibMpv` 加载 libmpv，在专用线程里驱动，画面渲染到 App 窗口的 Win32 子窗口里（`Services/VideoSurface`、`Controls/VideoHost`）。
+    - `MpvController`：启动外部的 mpv 或 mpv.net，通过命名管道 IPC 控制。
+  - 预览字幕由 `PreviewSubtitles` 用导出时的同一套参数渲染。
+- **弹层与视频**：内嵌视频是一个原生子窗口，会盖住 XAML 内容。因此提示框和弹层如果与画面重叠，`VideoHost` 会暂时隐藏画面。靠近画面的控件，要把提示框放在远离画面的一侧。
+
+## 界面自查脚本
+
+`scripts/dev/` 里的脚本用来在不碰鼠标键盘的情况下检查界面：
+
+| 脚本 | 作用 |
+|---|---|
+| `Shoot-App.ps1` | 构建并按指定主题、样例数据、页面启动 App，截图后关闭 |
+| `Capture-Window.ps1` | 用 PrintWindow 截取指定进程的窗口，窗口被遮挡也能截到 |
+| `Invoke-AppUi.ps1` | 通过 UI Automation 列出、点击控件，填写文本，选择表格行 |
+| `Invoke-AppButton.ps1` | 按名字点击按钮 |
+| `Build-AppIcon.ps1` | 生成应用图标 |
+
+App 启动时会读取这些开发用的环境变量：
+
+| 变量 | 作用 |
+|---|---|
+| `V2S_DEMO` | `sample` 载入内置样例数据，不读写任何项目；`empty` 显示空状态；`batch` 在设置页预选批量翻译 |
+| `V2S_OPEN` | 启动后直接打开这个视频 |
+| `V2S_PAGE` | 初始页面：`editor`、`bible` 或 `settings` |
+| `V2S_THEME` | `Light` 或 `Dark` |
+| `V2S_SECTION` | 设置页初始滚动到第几个分区 |
+
+用真实项目做实测时，建议把 `LOCALAPPDATA` 指向一个临时目录，并复制一份项目过去，避免改动正在用的数据。注意：从副本导出时，字幕仍会写到原视频旁边。
