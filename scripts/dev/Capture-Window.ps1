@@ -1,9 +1,13 @@
 # 截取指定进程主窗口为 PNG（UI 自查用）。
-# 用 PrintWindow + PW_RENDERFULLCONTENT，窗口被遮挡也能截到 WinUI/DirectComposition 内容。
+# 默认用 PrintWindow + PW_RENDERFULLCONTENT，窗口被遮挡也能截到 WinUI/DirectComposition 内容。
+# -Screen 改为从屏幕抓取：内嵌 mpv 的 D3D 子窗口只有这样才截得到，要求窗口在最前且屏幕未锁定。
+[CmdletBinding(DefaultParameterSetName = 'Name')]
 param(
-    [Parameter(Mandatory)] [string] $ProcessName,
-    [Parameter(Mandatory)] [string] $OutFile,
-    [int] $TimeoutSeconds = 15
+    [Parameter(Mandatory, Position = 0, ParameterSetName = 'Name')] [string] $ProcessName,
+    [Parameter(Mandatory, ParameterSetName = 'Id')] [int] $ProcessId,
+    [Parameter(Mandatory, Position = 1)] [string] $OutFile,
+    [int] $TimeoutSeconds = 15,
+    [switch] $Screen
 )
 $ErrorActionPreference = 'Stop'
 $OutFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile)
@@ -15,6 +19,7 @@ if (-not ('V2s.Win32' -as [type])) {
 [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT rect, int size);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
 [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 '@
 }
@@ -23,10 +28,14 @@ if (-not ('V2s.Win32' -as [type])) {
 
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 do {
-    $p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    $p = if ($PSCmdlet.ParameterSetName -eq 'Id') {
+        Get-Process -Id $ProcessId -ErrorAction Stop | Where-Object MainWindowHandle -ne 0
+    } else {
+        Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    }
     if (-not $p) { Start-Sleep -Milliseconds 300 }
 } while (-not $p -and (Get-Date) -lt $deadline)
-if (-not $p) { throw "找不到进程 $ProcessName 的主窗口" }
+if (-not $p) { throw "找不到指定进程的主窗口（$ProcessName $ProcessId）" }
 
 $hwnd = $p.MainWindowHandle
 $rect = New-Object V2s.Win32+RECT
@@ -34,9 +43,17 @@ $rect = New-Object V2s.Win32+RECT
 $w = $rect.Right - $rect.Left; $h = $rect.Bottom - $rect.Top
 $bmp = [Drawing.Bitmap]::new($w, $h)
 $g = [Drawing.Graphics]::FromImage($bmp)
-$hdc = $g.GetHdc()
-$ok = [V2s.Win32]::PrintWindow($hwnd, $hdc, 2)  # PW_RENDERFULLCONTENT
-$g.ReleaseHdc($hdc); $g.Dispose()
+if ($Screen) {
+    [void][V2s.Win32]::SetForegroundWindow($hwnd)
+    Start-Sleep -Milliseconds 400
+    $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, [Drawing.Size]::new($w, $h))
+    $ok = 'Screen'
+} else {
+    $hdc = $g.GetHdc()
+    $ok = [V2s.Win32]::PrintWindow($hwnd, $hdc, 2)  # PW_RENDERFULLCONTENT
+    $g.ReleaseHdc($hdc)
+}
+$g.Dispose()
 
 # 裁掉不可见的缩放边框：DWMWA_EXTENDED_FRAME_BOUNDS = 9
 $frame = New-Object V2s.Win32+RECT

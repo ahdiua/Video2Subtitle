@@ -110,10 +110,13 @@ public sealed partial class EditorViewModel : ObservableObject
     public partial string IssueCountText { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVideoLoaded))]
     public partial bool IsMpvConnected { get; set; }
 
     [ObservableProperty]
-    public partial string MpvStatusText { get; set; } = "mpv 未启动";
+    [NotifyPropertyChangedFor(nameof(MpvStatusText))]
+    public partial string PlayerStatusText { get; set; } = "示例数据不载入视频";
+    public string MpvStatusText => PlayerStatusText;
 
     [ObservableProperty]
     public partial string SavedText { get; set; } = "";

@@ -8,6 +8,7 @@ using Video2Subtitle.App.Views;
 using Video2Subtitle.App.Services;
 using Video2Subtitle.App.ViewModels;
 using Video2Subtitle.Core.Workspace;
+using Video2Subtitle.Core.Players;
 using Windows.UI;
 using WinRT.Interop;
 
@@ -23,6 +24,7 @@ public sealed partial class MainWindow : Window
     ];
 
     private int _navIndex = -1;
+    internal VideoSurface Surface { get; }
 
     public MainWindow()
     {
@@ -51,6 +53,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => Application.Current.Exit();
 
         SizeWindow(1440, 900, minWidth: 1024, minHeight: 680);
+        Surface = new(WindowNative.GetWindowHandle(this));
         // 开发期可用 V2S_PAGE 指定初始页面，便于截图自查
         switch (Environment.GetEnvironmentVariable("V2S_PAGE"))
         {
@@ -65,8 +68,8 @@ public sealed partial class MainWindow : Window
 
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (readyToClose || !closing && App.Get<PipelineHost>().Active == null && !App.Get<WorkspaceSettings>().HasPendingSave &&
-            !App.Get<EditorViewModel>().HasPendingSave && !App.Get<BibleViewModel>().HasPendingSave && !App.Get<EditorViewModel>().HasPlayer) return;
+        if (readyToClose) return;
+        Surface.Suspend(true);
         args.Cancel = true;
         if (closing) return;
         closing = true;
@@ -82,7 +85,18 @@ public sealed partial class MainWindow : Window
                 catch (TimeoutException) { throw new InvalidOperationException("任务正在取消，请等待写入结束后再关闭窗口。"); }
             }
             await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
-            await App.Get<EditorViewModel>().ClosePlayerAsync();
+            async Task StopPlayersAsync()
+            {
+                await App.Get<EditorViewModel>().ClosePlayerAsync();
+                await Surface.WaitForRetiredAsync();
+            }
+            if (!await VideoSurfaceLifetime.WaitForExitAsync(StopPlayersAsync(), VideoSurfaceLifetime.ShutdownTimeout))
+            {
+                // 常规 Close 会级联销毁子 HWND。已保存数据，直接结束进程交由系统统一回收。
+                Environment.Exit(0);
+                return;
+            }
+            Surface.Dispose();
             readyToClose = true;
             DispatcherQueue.TryEnqueue(Close);
         }
@@ -92,7 +106,11 @@ public sealed partial class MainWindow : Window
             settings.SetClosing(false);
             await DesktopDialogs.ShowAsync("未能关闭窗口", SettingsChecks.Redact(ex.Message, settings.Current));
         }
-        finally { closing = false; }
+        finally
+        {
+            closing = false;
+            if (!readyToClose) Surface.Suspend(false);
+        }
     }
 
     public void ApplyTheme(ElementTheme theme)

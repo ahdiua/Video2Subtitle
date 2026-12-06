@@ -1,19 +1,19 @@
 # 构建 App（可选）、按指定主题/样例/页面启动并截图，用于 UI 自查。
-# 用法：.\scripts\dev\Shoot-App.ps1 -Out project-dark [-Theme Light] [-Demo empty|real] [-Open <视频>] [-Page editor] [-NoBuild]
+# 用法：.\scripts\dev\Shoot-App.ps1 -Out project-dark [-Theme Light] [-Demo empty|real] [-Open <视频>] [-Page editor] [-NoBuild] [-Keep]
 param(
     [Parameter(Mandatory)] [string] $Out,
     [ValidateSet('Dark', 'Light')] [string] $Theme = 'Dark',
     [ValidateSet('sample', 'empty', 'batch', 'real')] [string] $Demo = 'sample',
     [string] $Open,
     [ValidateSet('project', 'editor', 'bible', 'settings')] [string] $Page = 'project',
-    [switch] $NoBuild
+    [switch] $NoBuild,
+    [switch] $Keep
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $proj = Join-Path $root 'src\Video2Subtitle.App\Video2Subtitle.App.csproj'
 $exe = Join-Path $root 'src\Video2Subtitle.App\bin\unpackaged\Debug\net10.0-windows10.0.26100.0\win-x64\Video2Subtitle.App.exe'
 
-Get-Process Video2Subtitle.App -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process
 if (-not $NoBuild) {
     $log = dotnet build $proj -c Debug -p:Platform=x64 -nodeReuse:false -v:q -nologo 2>&1
     $errors = $log | Select-String ': error ' | ForEach-Object { $_.Line -replace '\s*\[[A-Z]:\\.*$', '' } | Select-Object -Unique
@@ -27,8 +27,25 @@ $env:V2S_THEME = $Theme; $env:V2S_PAGE = $Page
 $env:V2S_DEMO = $Demo -eq 'real' ? $null : $Demo
 $env:V2S_OPEN = $Open
 $p = Start-Process $exe -PassThru
-$deadline = (Get-Date).AddSeconds(20)
-while ((Get-Date) -lt $deadline -and ($p.Refresh(), $p.MainWindowHandle)[1] -eq 0) { Start-Sleep -Milliseconds 300 }
-Start-Sleep -Milliseconds 1800
-$file = Join-Path $root "samples\shots\$Out.png"
-& (Join-Path $PSScriptRoot 'Capture-Window.ps1') -ProcessName Video2Subtitle.App -OutFile $file
+try {
+    $deadline = (Get-Date).AddSeconds(20)
+    do {
+        $p.Refresh()
+        if ($p.HasExited) { throw "本次启动的 App（PID $($p.Id)）已退出" }
+        if ($p.MainWindowHandle -ne 0) { break }
+        Start-Sleep -Milliseconds 300
+    } while ((Get-Date) -lt $deadline)
+    Start-Sleep -Milliseconds 1800
+    $file = Join-Path $root "samples\shots\$Out.png"
+    & (Join-Path $PSScriptRoot 'Capture-Window.ps1') -ProcessId $p.Id -OutFile $file
+} finally {
+    try {
+        if (-not $Keep -and -not $p.HasExited) {
+            $p.Refresh()
+            if (-not $p.CloseMainWindow() -and -not $p.HasExited) {
+                throw "无法请求本次启动的 App（PID $($p.Id)）关闭，请检查其窗口。"
+            }
+            if (-not $p.WaitForExit(15000)) { throw "App（PID $($p.Id)）尚未退出，请检查是否有待确认的对话框。" }
+        }
+    } finally { $p.Dispose() }
+}

@@ -40,10 +40,13 @@ public sealed partial class EditorViewModel
         (this.settings, this.session, this.host, this.projectPage) = (settings, session, host, projectPage);
         session.Changed += SessionChanged;
         session.OpeningChanged += CommandsChanged;
+        session.OpeningChanged += AutoLoadVideo;
         host.RunningChanged += RunningChanged;
         settings.ClosingChanged += _ => CommandsChanged();
         settings.Changed += Render;
         settings.Changed += RefreshPreview;
+        settings.Changed += UpdatePlayerMode;
+        UpdatePlayerMode();
         projectPage.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt))
@@ -93,8 +96,12 @@ public sealed partial class EditorViewModel
 
     private void SessionChanged()
     {
-        if (session?.Project is not { } p) return;
-        if (p.Id == document?.Project.Id && session.Store == loadedStore ||
+        if (session?.Project is not { } p)
+        {
+            if (HasPlayer) _ = ClosePlayerAsync();
+            return;
+        }
+        if (p.Id == document?.Project.Id && session.Store == loadedStore && document.Project.VideoPath == p.VideoPath ||
             p.Id == loadingId && session.Store == loadingStore) return;
         _ = LoadAsync();
     }
@@ -105,7 +112,7 @@ public sealed partial class EditorViewModel
         if (!running && !exporting && !IsRetranslating && !HasPendingSave && ConflictText.Length == 0) _ = LoadAsync();
     }
 
-    private async Task LoadAsync(bool preserveHistory = false)
+    private async Task LoadAsync(bool preserveHistory = false, bool reopenVideo = false)
     {
         if (session?.Project is not { } p) return;
         int version = ++loadVersion;
@@ -116,6 +123,8 @@ public sealed partial class EditorViewModel
         var service = new EditorStore(store, () => settings!.Current);
         try
         {
+            if (IsEmbeddedPlayer && HasPlayer && (reopenVideo || document?.Project.VideoPath != p.VideoPath || !File.Exists(p.VideoPath)))
+                await ClosePlayerAsync();
             var data = await Task.Run(() => service.LoadAsync(p, CancellationToken.None));
             if (loadVersion != version || session.Project?.Id != p.Id) return;
             bool same = document?.Project.Id == p.Id;
@@ -157,7 +166,15 @@ public sealed partial class EditorViewModel
         }
         finally
         {
-            if (version == loadVersion) { loading = false; loadingId = null; loadingStore = null; CommandsChanged(); }
+            if (version == loadVersion)
+            {
+                loading = false;
+                loadingId = null;
+                loadingStore = null;
+                OnPropertyChanged(nameof(VideoAspectRatio));
+                CommandsChanged();
+                AutoLoadVideo();
+            }
         }
     }
 
@@ -465,7 +482,7 @@ public sealed partial class EditorViewModel
     {
         if (!CanReload()) return;
         if (HasPendingSave && ConflictText.Length == 0) { try { await FlushAsync(CancellationToken.None); } catch { return; } }
-        await LoadAsync();
+        await LoadAsync(reopenVideo: true);
     }
 
     [RelayCommand(CanExecute = nameof(CanRetranslate))]

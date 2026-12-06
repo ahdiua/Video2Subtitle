@@ -3,12 +3,20 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.Core.Editing;
 using Video2Subtitle.Core.Players;
+using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.App.ViewModels;
 
 public sealed partial class EditorViewModel
 {
-    private MpvController? player;
+    private IPreviewPlayer? player;
+    private nint videoHost;
+    private LibMpvInfo? library;
+    private (PlayerMode Mode, string? Dll, string? Exe)? configuration;
+    private bool choosingMode, releasingPlayer;
+    private int modeGeneration;
+    private string modeMessage = "";
+    private string? playerFailure;
     private PreviewSubtitles? preview;
     private readonly SemaphoreSlim playerGate = new(1);
     private CancellationTokenSource? starting, seekDelay;
@@ -17,14 +25,80 @@ public sealed partial class EditorViewModel
     // 时间框尚未失焦提交时，页面也可以转发用户键入，不改变时间值。
     public void NotifyEditing() => lastEdit = Stopwatch.GetTimestamp();
     private int? lastPlayerSelection;
-    public bool HasPlayer => starting != null || player != null;
+    public bool HasPlayer => starting != null || player != null || releasingPlayer;
     [ObservableProperty] public partial bool FollowPlayback { get; set; } = true;
     private long observedPosition;
     public long PlayerPositionMs => IsMpvConnected && player != null ? observedPosition : SelectedCue?.StartMs ?? -1;
     [ObservableProperty] public partial bool IsPlayerPaused { get; set; } = true;
 
-    private bool CanPreview() => DemoSelected || settings != null && !loading && session?.IsOpening != true &&
-        settings.IsClosing == false && document != null && SelectedCue != null && starting == null;
+    [ObservableProperty] public partial bool IsEmbeddedPlayer { get; set; } = true;
+    [ObservableProperty] public partial bool IsMuted { get; set; }
+    public bool IsVideoLoaded => IsMpvConnected;
+    public double VideoAspectRatio => document?.Project.Media is { Width: > 0, Height: > 0 } media
+        ? (double)media.Width / media.Height : 16d / 9;
+
+    private void SetPlayerStatus(string message) => PlayerStatusText =
+        modeMessage.Length == 0 ? message : (modeMessage + " " + message).TrimEnd();
+
+    private async void UpdatePlayerMode()
+    {
+        if (settings == null) return;
+        var s = settings.Current;
+        var next = (s.PlayerMode, s.LibMpvPath, s.MpvPath);
+        if (configuration == next) return;
+        configuration = next;
+        int generation = ++modeGeneration;
+        choosingMode = true;
+        SetPlayerStatus("正在检查播放器");
+        try
+        {
+            await ClosePlayerAsync();
+            var info = s.PlayerMode == PlayerMode.Embedded ? await Task.Run(() => LibMpv.Probe(s)) : null;
+            if (generation != modeGeneration) return;
+            var mode = PreviewMode.Select(s.PlayerMode, info);
+            library = info;
+            modeMessage = mode.Message;
+            IsEmbeddedPlayer = mode.Mode == PlayerMode.Embedded;
+            SetPlayerStatus(IsEmbeddedPlayer ? "等待载入视频" : modeMessage.Length == 0 ? "mpv 未启动" : "");
+        }
+        catch (Exception ex) { if (generation == modeGeneration) SetPlayerStatus(Safe(ex)); }
+        finally
+        {
+            if (generation == modeGeneration)
+            {
+                choosingMode = false;
+                PlayerCommandsChanged();
+                AutoLoadVideo();
+            }
+        }
+    }
+
+    internal void SetVideoHost(nint handle)
+    {
+        if (videoHost == handle) return;
+        videoHost = handle;
+        PlayerCommandsChanged();
+        if (handle != 0) AutoLoadVideo();
+        else if (IsEmbeddedPlayer && player is { } active) _ = PauseHiddenAsync(active);
+    }
+
+    private async Task PauseHiddenAsync(IPreviewPlayer active)
+    {
+        await playerGate.WaitAsync();
+        try { if (player == active && active.State.Connected) await active.PauseAsync(CancellationToken.None); }
+        catch (Exception ex) { if (player == active) SetPlayerStatus(Safe(ex)); }
+        finally { playerGate.Release(); }
+    }
+
+    private void AutoLoadVideo()
+    {
+        if (IsEmbeddedPlayer && !HasPlayer && CanOpenPlayer()) _ = WithPlayerAsync(null, false);
+    }
+
+    private bool CanOpenPlayer() => settings != null && !choosingMode && !releasingPlayer && !loading && session?.IsOpening == false &&
+        settings.IsClosing == false && document != null && loadedStore == session.Store &&
+        (!IsEmbeddedPlayer || videoHost != 0) && starting == null;
+    private bool CanPreview() => DemoSelected || CanOpenPlayer() && SelectedCue != null;
 
     [RelayCommand(CanExecute = nameof(CanPreview))]
     private Task PreviewInMpvAsync() => WithPlayerAsync((p, ct) => p.SeekAsync(SelectedCue!.StartMs, ct), false);
@@ -37,64 +111,96 @@ public sealed partial class EditorViewModel
         return WithPlayerAsync((p, ct) => p.PlayAsync(start, end, ct), true);
     }
 
-    private async Task WithPlayerAsync(Func<MpvController, CancellationToken, Task> action, bool actOnLaunch)
+    private async Task WithPlayerAsync(Func<IPreviewPlayer, CancellationToken, Task>? action, bool actOnLaunch)
     {
-        if (settings == null || !CanPreview()) return;
+        if (!CanOpenPlayer()) return;
+        var requestedDocument = document;
         CancelSeek();
         await playerGate.WaitAsync();
         using var source = new CancellationTokenSource();
+        if (!CanOpenPlayer() || !ReferenceEquals(requestedDocument, document)) { playerGate.Release(); return; }
         starting = source;
         try
         {
-            if (document == null || SelectedCue == null || session!.IsOpening || settings!.IsClosing) return;
+            if (document == null || settings == null || session == null) return;
+            string video = document.Project.VideoPath;
+            if (!File.Exists(video))
+            {
+                SetPlayerStatus($"找不到视频文件：{Path.GetFileName(video)}");
+                return;
+            }
             PlayerCommandsChanged();
             bool launched = player == null;
             if (player == null)
             {
-                var opened = player = new(settings.Current);
+                playerFailure = null;
+                var opened = player = IsEmbeddedPlayer
+                    ? new EmbeddedMpvPlayer(library!.Path!, videoHost)
+                    : new MpvController(settings.Current);
                 var progress = new Progress<PlayerState>(s => PlayerChanged(opened, s));
                 opened.Changed += ((IProgress<PlayerState>)progress).Report;
                 var errors = new Progress<string>(message =>
                 {
-                    if (player == opened && opened.State.Connected)
-                        MpvStatusText = ErrorText = Video2Subtitle.Core.Workspace.SettingsChecks.Redact(message, settings.Current);
+                    if (player != opened) return;
+                    playerFailure = Video2Subtitle.Core.Workspace.SettingsChecks.Redact(message, settings.Current);
+                    SetPlayerStatus(ErrorText = playerFailure);
                 });
                 opened.Failed += ((IProgress<string>)errors).Report;
-                preview = new(session.Paths!, ct => opened.State.Connected ? opened.ReloadAsync(ct) : Task.CompletedTask);
+                bool updatedDuringLoad = false;
+                preview = new(session.Paths!, ct =>
+                {
+                    if (opened.State.Connected) return opened.ReloadAsync(ct);
+                    updatedDuringLoad = true;
+                    return Task.CompletedTask;
+                });
                 preview.Failed += ex => { if (player == opened && opened.State.Connected) ErrorText = Safe(ex); };
                 RefreshPreview();
                 await preview.FlushAsync(source.Token);
-                MpvStatusText = "正在连接 mpv";
-                string video = document.Project.VideoPath, subtitles = preview.Path;
-                long start = SelectedCue.StartMs;
+                updatedDuringLoad = false;
+                SetPlayerStatus(IsEmbeddedPlayer ? "正在载入视频" : "正在连接 mpv");
+                string subtitles = preview.Path;
+                long start = SelectedCue?.StartMs ?? 0;
                 await Task.Run(() => opened.StartAsync(video, subtitles, start, source.Token), source.Token);
+                if (updatedDuringLoad) await opened.ReloadAsync(source.Token);
                 PlayerChanged(opened, opened.State);
             }
-            if (SelectedCue != null && (!launched || actOnLaunch)) await action(player, source.Token);
+            if (action != null && SelectedCue != null && (!launched || actOnLaunch) && (!IsEmbeddedPlayer || videoHost != 0))
+                await action(player, source.Token);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }
+        catch (EmbeddedPlayerUnavailableException ex)
+        {
+            await ReleasePlayerAsync();
+            var fallback = PreviewMode.Select(PlayerMode.Embedded, new(library?.Path, null, Safe(ex)));
+            modeMessage = fallback.Message;
+            IsEmbeddedPlayer = false;
+            SetPlayerStatus("");
+        }
         catch (Exception ex)
         {
-            bool closed = IsMpvConnected && player?.State.Connected == false;
-            await ReleasePlayerAsync();
-            MpvStatusText = closed ? "mpv 已关闭" : Safe(ex);
+            string reason = playerFailure ?? Safe(ex);
+            SetPlayerStatus(reason);
+            await ReleasePlayerAsync(ex is TimeoutException ? TimeSpan.Zero : null);
+            SetPlayerStatus(reason);
         }
         finally { starting = null; playerGate.Release(); PlayerCommandsChanged(); }
     }
 
-    private void PlayerChanged(MpvController sender, PlayerState value)
+    private void PlayerChanged(IPreviewPlayer sender, PlayerState value)
     {
         if (player != sender) return;
         if (!value.Connected)
         {
-            if (IsMpvConnected) _ = ClosePlayerAsync();
+            if (IsMpvConnected) _ = ClosePlayerAsync(sender);
             return;
         }
+        playerFailure = null;
         bool connectedNow = !IsMpvConnected;
         IsMpvConnected = true;
         observedPosition = value.PositionMs;
         IsPlayerPaused = value.Paused;
-        MpvStatusText = $"mpv 已连接 · {Timecode.Format(value.PositionMs)[..^3]}";
+        IsMuted = value.Muted;
+        SetPlayerStatus($"{Timecode.Format(value.PositionMs)} / {Timecode.Format(DurationMs)[..^3]}");
         var cue = PlaybackEditing.Follow(buffer.Cues, value, FollowPlayback && seekDelay == null && starting == null,
             lastEdit == 0 ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(lastEdit));
         if (cue != null && cue.Id != SelectedCue?.Id && rows.TryGetValue(cue.Id, out var row) && Cues.Contains(row))
@@ -119,11 +225,11 @@ public sealed partial class EditorViewModel
         int? id = SelectedCue?.Id;
         if (lastPlayerSelection == id) return;
         lastPlayerSelection = id;
-        if (!followingPlayer && (IsMpvConnected || starting != null) && SelectedCue != null) ScheduleSeek(SelectedCue.StartMs);
+        if (!followingPlayer && (IsMpvConnected || starting != null)) ScheduleSeek(SelectedCue?.StartMs);
     }
 
     private void CancelSeek() { seekDelay?.Cancel(); seekDelay = null; }
-    private async void ScheduleSeek(long ms)
+    private async void ScheduleSeek(long? ms)
     {
         CancelSeek();
         if (player is not { } active) return;
@@ -132,7 +238,12 @@ public sealed partial class EditorViewModel
         {
             await Task.Delay(100, delay.Token);
             await playerGate.WaitAsync(delay.Token);
-            try { if (active == player) await active.SeekAsync(ms, delay.Token); }
+            try
+            {
+                if (active != player) return;
+                if (ms.HasValue) await active.SeekAsync(ms.Value, delay.Token);
+                else await active.CancelIntervalAsync(delay.Token);
+            }
             finally { playerGate.Release(); }
         }
         catch (OperationCanceledException) when (delay.IsCancellationRequested) { }
@@ -140,12 +251,18 @@ public sealed partial class EditorViewModel
         finally { if (seekDelay == delay) seekDelay = null; }
     }
 
-    private bool CanControlPlayer() => IsMpvConnected && player != null;
+    private bool CanControlPlayer() => IsMpvConnected && player != null && (!IsEmbeddedPlayer || videoHost != 0);
     private bool CanSetPlayerTime() => CanControlPlayer() && CanSingle();
     [RelayCommand(CanExecute = nameof(CanControlPlayer))]
     private async Task TogglePauseAsync()
     {
         try { if (player != null) await player.TogglePauseAsync(CancellationToken.None); }
+        catch (Exception ex) { if (player?.State.Connected == true) ErrorText = Safe(ex); }
+    }
+    [RelayCommand(CanExecute = nameof(CanControlPlayer))]
+    private async Task ToggleMuteAsync()
+    {
+        try { if (player != null) await player.ToggleMuteAsync(CancellationToken.None); }
         catch (Exception ex) { if (player?.State.Connected == true) ErrorText = Safe(ex); }
     }
     [RelayCommand(CanExecute = nameof(CanSetPlayerTime))] private void SetStartFromPlayer() => SetPlayerTime(true);
@@ -168,34 +285,55 @@ public sealed partial class EditorViewModel
         PreviewInMpvCommand.NotifyCanExecuteChanged();
         PlaySelectedCommand.NotifyCanExecuteChanged();
         TogglePauseCommand.NotifyCanExecuteChanged();
+        ToggleMuteCommand.NotifyCanExecuteChanged();
         SetStartFromPlayerCommand.NotifyCanExecuteChanged();
         SetEndFromPlayerCommand.NotifyCanExecuteChanged();
     }
 
-    internal async Task ClosePlayerAsync()
+    internal Task ClosePlayerAsync() => ClosePlayerAsync(null);
+
+    private async Task ClosePlayerAsync(IPreviewPlayer? expected)
     {
+        if (expected != null && player != expected) return;
         starting?.Cancel();
+        // 在获取门之前取消正在执行的原生命令，否则 seek、暂停或预览重载也可能占住门。
+        if (player is EmbeddedMpvPlayer embedded) _ = embedded.RequestStop();
         await playerGate.WaitAsync();
-        try { await ReleasePlayerAsync(); }
+        try { if (expected == null || player == expected) await ReleasePlayerAsync(); }
         finally { playerGate.Release(); PlayerCommandsChanged(); }
     }
 
-    private async Task ReleasePlayerAsync()
+    private async Task ReleasePlayerAsync(TimeSpan? limit = null)
     {
         CancelSeek();
         var active = player;
         var subs = preview;
+        releasingPlayer = true;
         player = null;
         preview = null;
         IsMpvConnected = false;
         IsPlayerPaused = true;
+        IsMuted = false;
         OnPropertyChanged(nameof(PlayerPositionMs));
         OnPropertyChanged(nameof(PlayheadMs));
-        if (active != null)
+        try
         {
-            await active.DisposeAsync();
-            MpvStatusText = "mpv 已关闭";
+            var exit = CloseSessionAsync(active, subs);
+            if (active is EmbeddedMpvPlayer embedded &&
+                !await App.Window.Surface.ReleasePlayerAsync(embedded.WindowId, exit, limit ?? VideoSurfaceLifetime.ShutdownTimeout))
+            {
+                SetPlayerStatus("上一个视频仍在释放");
+                return;
+            }
+            await exit;
+            if (active != null) SetPlayerStatus(playerFailure ?? "mpv 已关闭");
         }
-        if (subs != null) await subs.CloseAsync();
+        finally { releasingPlayer = false; }
+    }
+
+    private static async Task CloseSessionAsync(IPreviewPlayer? active, PreviewSubtitles? subs)
+    {
+        try { if (active != null) await active.DisposeAsync(); }
+        finally { if (subs != null) await subs.CloseAsync(); }
     }
 }

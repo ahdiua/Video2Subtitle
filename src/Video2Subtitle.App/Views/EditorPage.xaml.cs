@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Video2Subtitle.App.ViewModels;
@@ -18,6 +19,7 @@ public sealed partial class EditorPage : Page
             ViewModel.SplitAtCommand.CanExecuteChanged += SplitCanExecuteChanged;
             SyncSelection();
             UpdateSplitButton();
+            ApplyVideoSize();
         };
         Unloaded += (_, _) =>
         {
@@ -35,6 +37,53 @@ public sealed partial class EditorPage : Page
         if (e.PropertyName is nameof(EditorViewModel.SelectedRows) or nameof(EditorViewModel.SelectedCue))
         {
             SyncSelection();
+        }
+        else if (e.PropertyName is nameof(EditorViewModel.IsEmbeddedPlayer))
+        {
+            ApplyVideoSize();
+        }
+        else if (e.PropertyName is nameof(EditorViewModel.VideoAspectRatio))
+        {
+            UpdateVideoHeight();
+        }
+    }
+
+    // ---- 内嵌视频：高度跟片源比例走；放大时右栏按比例分宽度，离开再回来保持 ----
+    private static bool _largeVideo;
+
+    private void Enlarge_Click(object sender, RoutedEventArgs e)
+    {
+        _largeVideo = !_largeVideo;
+        ApplyVideoSize();
+    }
+
+    private void ApplyVideoSize()
+    {
+        bool large = _largeVideo && ViewModel.IsEmbeddedPlayer;
+        InspectorColumn.Width = large ? new GridLength(0.8, GridUnitType.Star) : new GridLength(440);
+        EnlargeIcon.Glyph = large ? "" : "";
+        string label = large ? "还原画面" : "放大画面";
+        AutomationProperties.SetName(EnlargeButton, label);
+        ToolTipService.SetToolTip(EnlargeButton, label);
+    }
+
+    private void VideoFrame_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.PreviousSize.Width != e.NewSize.Width)
+        {
+            UpdateVideoHeight();
+        }
+    }
+
+    private void UpdateVideoHeight()
+    {
+        double ratio = ViewModel.VideoAspectRatio > 0 ? ViewModel.VideoAspectRatio : 16d / 9;
+        double width = VideoFrame.ActualWidth;
+        if (width > 0)
+        {
+            // 竖屏片源不能把检查器挤没：最多占右栏六成高度，多出的由 mpv 加黑边
+            double limit = ActualHeight > 0 ? ActualHeight * 0.6 : double.PositiveInfinity;
+            VideoFrame.Height = Math.Round(Math.Min(width / ratio, limit));
         }
     }
 
@@ -157,6 +206,12 @@ public sealed partial class EditorPage : Page
     private void Delete_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
         args.Handled = Run(ViewModel.DeleteCommand);
 
+    private void TogglePause_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
+        args.Handled = Run(ViewModel.TogglePauseCommand);
+
+    private void PlaySelected_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
+        args.Handled = Run(ViewModel.PlaySelectedCommand);
+
     private void NextCue_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
         args.Handled = MoveCue(1);
 
@@ -184,7 +239,7 @@ public sealed partial class EditorPage : Page
 
         int index = ViewModel.SelectedCue is { } cue ? ViewModel.Cues.IndexOf(cue) + step : 0;
         index = Math.Clamp(index, 0, ViewModel.Cues.Count - 1);
-        ViewModel.SetSelection([ViewModel.Cues[index]]);
+        ViewModel.SetSelection(new[] { ViewModel.Cues[index] });
         return true;
     }
 }

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.App.Services;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Players;
 using Video2Subtitle.Core.Workspace;
 
 namespace Video2Subtitle.App.ViewModels;
@@ -13,6 +14,11 @@ public sealed partial class SettingsViewModel
     private readonly ConnectionTester? tester;
     private CancellationTokenSource? checks;
     private int connectionVersion;
+    public string[] PlayerModes { get; } = ["内嵌到校对页", "外部 mpv 窗口"];
+    public string PlayerModeDescription => "内嵌模式会随校对页载入视频。找不到兼容的 libmpv 时，可在外部 mpv 窗口预览。";
+    [ObservableProperty] public partial int PlayerModeIndex { get; set; }
+    [ObservableProperty] public partial string LibMpvPath { get; set; } = "";
+    [ObservableProperty] public partial string LibMpvStatus { get; set; } = "";
     [ObservableProperty] public partial string FfprobePath { get; set; } = "";
     [ObservableProperty] public partial string FfprobeStatus { get; set; } = "";
     [ObservableProperty] public partial string ProjectsRootStatus { get; set; } = "";
@@ -46,6 +52,8 @@ public sealed partial class SettingsViewModel
         TranslationModeIndex = (int)s.TranslationMode;
         FfmpegPath = s.FfmpegPath ?? "";
         FfprobePath = s.FfprobePath ?? "";
+        PlayerModeIndex = (int)s.PlayerMode;
+        LibMpvPath = s.LibMpvPath ?? "";
         MpvPath = s.MpvPath ?? "";
         MpvDisableUpscale = s.MpvDisableUpscale;
         ProjectsRoot = s.ProjectsRoot;
@@ -85,7 +93,7 @@ public sealed partial class SettingsViewModel
         if (name == null || name.EndsWith("Error") || name.EndsWith("Status") || name is nameof(IsTesting) or nameof(IsBatchTranslation)) return;
         SaveFields();
         if (name is nameof(OpenRouterKeyRef) or nameof(AiStudioKeyRef) or nameof(VertexCredentialsPath) or nameof(VertexProjectId)
-            or nameof(FfmpegPath) or nameof(FfprobePath) or nameof(MpvPath) or nameof(ProjectsRoot))
+            or nameof(FfmpegPath) or nameof(FfprobePath) or nameof(MpvPath) or nameof(LibMpvPath) or nameof(ProjectsRoot))
             await RefreshChecksAsync();
     }
 
@@ -145,6 +153,8 @@ public sealed partial class SettingsViewModel
                 CpsWarningThreshold = CpsWarningError == "" ? CpsWarning : anime.CpsWarningThreshold,
                 NormalizeChinesePunctuation = UseFansubPunctuation },
             FfmpegPath = Optional(FfmpegPath), FfprobePath = Optional(FfprobePath), MpvPath = Optional(MpvPath),
+            PlayerMode = PlayerModeIndex is 0 or 1 ? (PlayerMode)PlayerModeIndex : s.PlayerMode,
+            LibMpvPath = Optional(LibMpvPath),
             MpvDisableUpscale = MpvDisableUpscale, ProjectsRoot = Optional(ProjectsRoot) ?? s.ProjectsRoot,
             MaxCostPerRun = MaxCostPerRunError == "" ? (decimal)MaxCostPerRun : s.MaxCostPerRun
         };
@@ -167,6 +177,9 @@ public sealed partial class SettingsViewModel
             OpenRouterKeyStatus = SettingsChecks.Key(s.OpenRouterKeyRef);
             AiStudioKeyStatus = SettingsChecks.Key(s.AiStudio.ApiKey);
             await Task.Delay(200, source.Token);
+            var library = await Task.Run(() => LibMpv.Probe(s), source.Token);
+            source.Token.ThrowIfCancellationRequested();
+            LibMpvStatus = library.Message;
             var account = await SettingsChecks.AccountAsync(s.Vertex, source.Token);
             var tools = await Task.Run(() => SettingsChecks.ToolsAsync(s, source.Token), source.Token);
             var root = ProjectsRoot;
@@ -219,6 +232,7 @@ public sealed partial class SettingsViewModel
     [RelayCommand] private void UseEnvOpenRouterKey() => OpenRouterKeyRef = "env:OR_API";
     [RelayCommand] private void UseEnvAiStudioKey() => AiStudioKeyRef = "env:GEMINI_API_KEY";
     [RelayCommand] private async Task BrowseCredentialsAsync() { if (service != null && await DesktopDialogs.FileAsync(".json") is { } path) VertexCredentialsPath = path; }
+    [RelayCommand] private async Task BrowseLibMpvAsync() { if (service != null && await DesktopDialogs.FileAsync(".dll", ".exe") is { } path) LibMpvPath = path; }
     [RelayCommand] private async Task BrowseMpvAsync() { if (service != null && await DesktopDialogs.FileAsync(".exe") is { } path) MpvPath = path; }
     [RelayCommand] private async Task BrowseFfmpegAsync() { if (service != null && await DesktopDialogs.FileAsync(".exe") is { } path) FfmpegPath = path; }
     [RelayCommand] private async Task BrowseFfprobeAsync() { if (service != null && await DesktopDialogs.FileAsync(".exe") is { } path) FfprobePath = path; }

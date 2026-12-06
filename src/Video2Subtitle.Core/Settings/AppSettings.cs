@@ -5,6 +5,7 @@ namespace Video2Subtitle.Core.Settings;
 public enum LlmProvider { Vertex, OpenRouter, AiStudio }
 public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch }
+public enum PlayerMode { Embedded, External }
 public enum SttProvider { OpenRouter }
 public enum SubtitleLayout { TranslationAbove, SourceAbove, TranslationOnly, SourceOnly }
 
@@ -90,6 +91,8 @@ public sealed record AppSettings
     public string? FfmpegPath { get; init; }
     public string? FfprobePath { get; init; }
     public string? MpvPath { get; init; }
+    public string? LibMpvPath { get; init; }
+    public PlayerMode PlayerMode { get; init; } = PlayerMode.Embedded;
     public string ProjectsRoot { get; init; } = Path.Combine(SettingsStore.AppDirectory, "projects");
     public SecretRef OpenRouterKeyRef { get; init; } = new("env:OR_API");
     public VertexSettings Vertex { get; init; } = new();

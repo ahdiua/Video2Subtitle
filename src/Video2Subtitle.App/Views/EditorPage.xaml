@@ -67,12 +67,15 @@
         <KeyboardAccelerator Key="F8" Modifiers="Shift" Invoked="PreviousIssue_Invoked" />
         <KeyboardAccelerator Key="Down" Modifiers="Menu" Invoked="NextCue_Invoked" />
         <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="PreviousCue_Invoked" />
+        <KeyboardAccelerator Key="F4" Invoked="TogglePause_Invoked" />
+        <KeyboardAccelerator Key="F5" Invoked="PlaySelected_Invoked" />
     </Page.KeyboardAccelerators>
 
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="400" />
+            <!-- 宽度由后置代码切换：常规 440，放大画面时按比例分 -->
+            <ColumnDefinition x:Name="InspectorColumn" Width="440" MinWidth="400" />
         </Grid.ColumnDefinitions>
 
         <!-- ============ 左：片轴 + 工具栏 + 表格 ============ -->
@@ -127,9 +130,9 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- 预览：未连接时是启动入口；连接后多出暂停和跟随 -->
+                <!-- 外部 mpv：未连接时是启动入口；连接后多出暂停和跟随。内嵌时这些在视频下方 -->
                 <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" AutomationProperties.Name="在 mpv 中预览" ToolTipService.ToolTip="用 mpv 打开视频，跳到选中的这一条">
+                    <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" AutomationProperties.Name="在 mpv 中预览" ToolTipService.ToolTip="用 mpv 打开视频，跳到选中的这一条" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE714;" FontSize="13" />
                             <TextBlock Text="mpv 预览" />
@@ -140,8 +143,8 @@
                         Padding="9,7"
                         Command="{x:Bind ViewModel.TogglePauseCommand}"
                         AutomationProperties.Name="播放或暂停"
-                        ToolTipService.ToolTip="播放 / 暂停"
-                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}">
+                        ToolTipService.ToolTip="播放 / 暂停（F4）"
+                        Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsMpvConnected, ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
                         <Grid>
                             <FontIcon Glyph="&#xE768;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsPlayerPaused), Mode=OneWay}" />
                             <FontIcon Glyph="&#xE769;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsPlayerPaused), Mode=OneWay}" />
@@ -152,7 +155,19 @@
                         Content="跟随播放"
                         ToolTipService.ToolTip="播放时自动选中正在播的那一条"
                         IsChecked="{x:Bind ViewModel.FollowPlayback, Mode=TwoWay}"
-                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}" />
+                        Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsMpvConnected, ViewModel.IsEmbeddedPlayer), Mode=OneWay}" />
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.ToggleMuteCommand}"
+                        AutomationProperties.Name="静音"
+                        ToolTipService.ToolTip="静音 / 取消静音"
+                        Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsMpvConnected, ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
+                        <Grid>
+                            <FontIcon Glyph="&#xE767;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsMuted), Mode=OneWay}" />
+                            <FontIcon Glyph="&#xE74F;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMuted), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
                 </StackPanel>
                 <TextBox
                     Grid.Column="1"
@@ -310,8 +325,8 @@
                     IsTextSelectionEnabled="True"
                     ToolTipService.ToolTip="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
                 <TextBlock Grid.Column="3" Text="{x:Bind ViewModel.SavedText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                    <!-- 实心 = 已连接，空心 = 未连接 -->
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
+                    <!-- 外部 mpv 的连接状态：实心 = 已连接，空心 = 未连接 -->
                     <Grid Width="7" Height="7" VerticalAlignment="Center">
                         <Ellipse Stroke="{ThemeResource V2sInkSecondaryBrush}" StrokeThickness="1" />
                         <Ellipse Fill="{ThemeResource V2sInkSecondaryBrush}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}" />
@@ -321,9 +336,109 @@
             </Grid>
         </Grid>
 
-        <!-- ============ 右：当前这一条（或多选） ============ -->
+        <!-- ============ 右：视频（内嵌时）+ 当前这一条（或多选） ============ -->
         <Grid Grid.Column="1" Background="{ThemeResource V2sLayer1Brush}">
-            <ScrollViewer Visibility="{x:Bind app:Ui.Show(ViewModel.HasSelection), Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- 内嵌视频。VideoHost 只占位置，画面由 mpv 子窗口盖在上面，所以不能放进滚动容器。
+                 载入前、或被对话框等弹出层挡住时，露出下面的黑底和状态文字 -->
+            <StackPanel Visibility="{x:Bind app:Ui.Show(ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
+                <Grid x:Name="VideoFrame" Background="Black" SizeChanged="VideoFrame_SizeChanged">
+                    <TextBlock
+                        Margin="24,0"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap"
+                        Style="{StaticResource V2sCaptionTextStyle}"
+                        Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                        Text="{x:Bind ViewModel.PlayerStatusText, Mode=OneWay}"
+                        Visibility="{x:Bind app:Ui.Hide(ViewModel.IsVideoLoaded), Mode=OneWay}" />
+                    <controls:VideoHost />
+                </Grid>
+
+                <!-- 走带栏。提示一律放下方：压到视频上会让视频暂时隐藏 -->
+                <Grid Padding="14,6,14,6" ColumnSpacing="2" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1">
+                    <Grid.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </Grid.Resources>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.TogglePauseCommand}"
+                        AutomationProperties.Name="播放或暂停"
+                        ToolTipService.Placement="Bottom"
+                        ToolTipService.ToolTip="播放 / 暂停（F4）。也可以直接点画面">
+                        <Grid>
+                            <FontIcon Glyph="&#xE768;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsPlayerPaused), Mode=OneWay}" />
+                            <FontIcon Glyph="&#xE769;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsPlayerPaused), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                    <TextBlock
+                        Grid.Column="1"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        Text="{x:Bind ViewModel.PlayerStatusText, Mode=OneWay}"
+                        Style="{StaticResource V2sTimecodeTextStyle}"
+                        FontSize="12"
+                        TextTrimming="CharacterEllipsis"
+                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsVideoLoaded), Mode=OneWay}" />
+                    <ToggleButton
+                        Grid.Column="2"
+                        Style="{StaticResource V2sFilterToggleStyle}"
+                        Content="跟随播放"
+                        ToolTipService.Placement="Bottom"
+                        ToolTipService.ToolTip="播放时自动选中正在播的那一条"
+                        IsChecked="{x:Bind ViewModel.FollowPlayback, Mode=TwoWay}" />
+                    <Button
+                        Grid.Column="3"
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.ToggleMuteCommand}"
+                        AutomationProperties.Name="静音"
+                        ToolTipService.Placement="Bottom"
+                        ToolTipService.ToolTip="静音 / 取消静音">
+                        <Grid>
+                            <FontIcon Glyph="&#xE767;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsMuted), Mode=OneWay}" />
+                            <FontIcon Glyph="&#xE74F;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMuted), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                    <Button
+                        x:Name="EnlargeButton"
+                        Grid.Column="4"
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Click="Enlarge_Click"
+                        AutomationProperties.Name="放大画面"
+                        ToolTipService.Placement="Bottom"
+                        ToolTipService.ToolTip="放大画面">
+                        <FontIcon x:Name="EnlargeIcon" Glyph="&#xE740;" FontSize="13" />
+                    </Button>
+                </Grid>
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="1" Visibility="{x:Bind app:Ui.Show(ViewModel.HasSelection), Mode=OneWay}">
                 <StackPanel Padding="28,28,28,24" Spacing="0">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <TextBlock Text="{x:Bind ViewModel.SelectionTitle, Mode=OneWay}" Style="{StaticResource V2sSectionTextStyle}" />
@@ -383,7 +498,7 @@
 
                         <!-- 播放器联动：逐句播放、用播放位置定起止 -->
                         <StackPanel Margin="-10,8,0,0" Orientation="Horizontal" Spacing="2" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}">
-                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PlaySelectedCommand}" AutomationProperties.Name="播放这一条" ToolTipService.ToolTip="从这一条开头播放，到结尾自动暂停">
+                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PlaySelectedCommand}" AutomationProperties.Name="播放这一条" ToolTipService.ToolTip="从这一条开头播放，到结尾自动暂停（F5）">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon Glyph="&#xE768;" FontSize="12" />
                                     <TextBlock Text="播放这一条" />

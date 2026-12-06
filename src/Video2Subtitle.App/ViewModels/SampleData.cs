@@ -111,8 +111,6 @@ internal static class SampleData
         vm.EditEndText = vm.SelectedCue.EndText;
         vm.CountText = "412 条";
         vm.IssueCountText = "7 条待处理";
-        vm.IsMpvConnected = true;
-        vm.MpvStatusText = "mpv 已连接";
         vm.SavedText = "已自动保存";
         return vm;
     }

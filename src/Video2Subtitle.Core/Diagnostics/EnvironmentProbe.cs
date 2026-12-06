@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Settings;
 
@@ -39,6 +40,14 @@ public static class EnvironmentProbe
             return new(name, path, null, "未找到可执行文件");
         try
         {
+            if (name == "mpv" && ToolLocator.IsMpvNetConsole(path)) return new(name, path, null, ToolLocator.ConsolePathError);
+            if (name == "mpv" && ToolLocator.IsMpvNet(path))
+            {
+                // 设置页检查不启动 GUI，也不会把参数转交给已有的 mpv.net 实例。
+                var versionInfo = FileVersionInfo.GetVersionInfo(path).FileVersion;
+                return string.IsNullOrWhiteSpace(versionInfo) ? new(name, path, null, "未识别 mpv.net 文件版本") :
+                    new(name, path, versionInfo, null);
+            }
             var request = new ProcessRequest(path, [name == "mpv" ? "--version" : "-version"])
             {
                 Timeout = TimeSpan.FromSeconds(10)
@@ -52,6 +61,10 @@ public static class EnvironmentProbe
         catch (TimeoutException)
         {
             return new(name, path, null, "版本检测超时");
+        }
+        catch (IOException)
+        {
+            return new(name, path, null, "无法读取播放器或工具文件");
         }
         catch (Win32Exception)
         {

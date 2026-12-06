@@ -460,9 +460,32 @@
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,12,0,0">
+                            <TextBlock Text="预览方式" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="校对时看画面和字幕，点一条字幕就跳到对应位置" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <RadioButtons Grid.Column="1" MaxColumns="1" SelectedIndex="{x:Bind ViewModel.PlayerModeIndex, Mode=TwoWay}">
+                            <StackPanel Margin="0,0,0,4" Spacing="3">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="嵌在校对页" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock Text="默认" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="打开校对页就载入视频，画面在右上角。需要 libmpv，装了 mpv.net 就有；找不到时自动改用外部窗口。" />
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="外部 mpv 窗口" Style="{StaticResource RowLabelStyle}" />
+                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="点「mpv 预览」时另开窗口，可以全屏，沿用你自己的播放器配置。mpv 和 mpv.net 都可以。" />
+                            </StackPanel>
+                        </RadioButtons>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="mpv" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="校对时用来预览，点一条字幕就跳到对应位置" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock Text="外部播放器" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="外部窗口用它播放，可以选 mpv.exe 或 mpvnet.exe；留空时自动查找" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8">
@@ -470,7 +493,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="mpv.exe" Text="{x:Bind ViewModel.MpvPath, Mode=TwoWay}" />
+                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="自动查找" Text="{x:Bind ViewModel.MpvPath, Mode=TwoWay}" />
                                 <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseMpvCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.MpvStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
@@ -482,8 +505,29 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="预览时关闭超分" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="跳转更跟手；只影响从这里打开的 mpv" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock Text="libmpv" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="内嵌播放用的 libmpv-2.dll。装了 mpv.net 会自动找到；也可以选 DLL、mpv.net 的目录或 mpvnet.exe" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="自动查找" Text="{x:Bind ViewModel.LibMpvPath, Mode=TwoWay}" />
+                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseLibMpvCommand}" />
+                            </Grid>
+                            <TextBlock Text="{x:Bind ViewModel.LibMpvStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="外部窗口关闭超分" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="跳转更跟手。内嵌播放不读你的 mpv 配置，不受影响" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" VerticalAlignment="Top" OnContent="开" OffContent="关" IsOn="{x:Bind ViewModel.MpvDisableUpscale, Mode=TwoWay}" />
                     </Grid>

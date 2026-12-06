@@ -62,6 +62,7 @@ public sealed class MpvTests : IDisposable
     {
         public int Probes;
         public List<string[]> Launches { get; } = [];
+        public List<string> Executables { get; } = [];
         public FakeMpvPipe? Endpoint;
         public ConcurrentQueue<string> Commands { get; } = new();
         public TaskCompletionSource Paused { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -76,6 +77,7 @@ public sealed class MpvTests : IDisposable
             }
             var args = request.ArgumentList.ToArray();
             Launches.Add(args);
+            Executables.Add(request.FileName);
             string pipe = args.Single(a => a.StartsWith("--input-ipc-server=")).Split('\\')[^1];
             using var endpoint = Endpoint = new FakeMpvPipe(pipe);
             using var server = await endpoint.AcceptAsync(ct);
@@ -90,7 +92,9 @@ public sealed class MpvTests : IDisposable
                 Commands.Enqueue(command.ToJsonString());
                 JsonNode? data = null;
                 string? op = (string?)command[0];
-                if (op == "get_property")
+                if (op == "get_property" && (string?)command[1] == "profile-list")
+                    data = new JsonArray(new JsonObject { ["name"] = profile ? "upscale-off" : "upscale-off-extra" });
+                else if (op == "get_property")
                 {
                     if (!loaded)
                     {
@@ -107,6 +111,8 @@ public sealed class MpvTests : IDisposable
                     await ReleasePause!.Task.WaitAsync(ct);
                 await output.WriteLineAsync(Reply(req, data));
                 if (op == "quit") break;
+                if (op == "cycle" && (string?)command[1] == "mute")
+                    await output.WriteLineAsync("""{"event":"property-change","name":"mute","data":true}""");
                 if (op == "cycle" && CloseOnToggle)
                 {
                     await output.WriteLineAsync("""{"event":"end-file","reason":"quit"}""");
@@ -211,6 +217,10 @@ public sealed class MpvTests : IDisposable
                 { Runner = fake, ConnectPipe = (name, ct) => fake.Endpoint!.ConnectAsync(name, ct) };
             await player.StartAsync("some video.mkv", preview, 1250, Ct);
             Assert.True(player.State.Connected);
+            var muted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            player.Changed += state => { if (state.Muted) muted.TrySetResult(); };
+            await player.ToggleMuteAsync(Ct);
+            await muted.Task.WaitAsync(TimeSpan.FromSeconds(2), Ct);
             await player.ReloadAsync(Ct);
             if (i == 0)
             {
@@ -230,9 +240,55 @@ public sealed class MpvTests : IDisposable
         Assert.NotEqual(fake.Launches[0][0], fake.Launches[1][0]);
         Assert.Contains("""["observe_property",1,"time-pos"]""", fake.Commands);
         Assert.Contains("""["observe_property",2,"pause"]""", fake.Commands);
+        Assert.Contains("""["observe_property",3,"mute"]""", fake.Commands);
         Assert.Contains("""["set_property","sid",9]""", fake.Commands);
         Assert.Contains("""["sub-reload",9]""", fake.Commands);
         Assert.Contains("""["quit"]""", fake.Commands);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task MpvNetOwnsNewInstanceAndUsesItsIpcProfiles(bool disableUpscale, bool hasProfile)
+    {
+        string exe = Path.Combine(directory.FullName, "mpvnet.exe");
+        string preview = Path.Combine(directory.FullName, "本轮; preview.ass");
+        string video = Path.Combine(directory.FullName, "测试 video.mkv");
+        await File.WriteAllBytesAsync(exe, [], Ct);
+        var fake = new FakeProcess(hasProfile, preview);
+        await using (var player = new MpvController(new() { MpvPath = exe, MpvDisableUpscale = disableUpscale })
+            { Runner = fake, ConnectPipe = (name, ct) => fake.Endpoint!.ConnectAsync(name, ct) })
+        {
+            await player.StartAsync(video, preview, 1250, Ct);
+            Assert.True(player.State.Connected);
+        }
+        Assert.Equal(exe, Assert.Single(fake.Executables));
+        var args = Assert.Single(fake.Launches);
+        Assert.Contains("--process-instance=multi", args);
+        Assert.Contains(args, a => a.StartsWith(@"--input-ipc-server=\\.\pipe\v2s-mpv-"));
+        Assert.Contains("--sub-files-append=" + preview, args);
+        Assert.Contains("--sub-auto=no", args);
+        Assert.Contains("--start=1.25", args);
+        Assert.Equal(video, args[^1]);
+        Assert.Equal(0, fake.Probes);
+        Assert.Equal(disableUpscale, fake.Commands.Contains("""["get_property","profile-list"]"""));
+        Assert.Equal(disableUpscale && hasProfile, fake.Commands.Contains("""["apply-profile","upscale-off"]"""));
+        Assert.Contains("""["set_property","sid",9]""", fake.Commands);
+        Assert.Contains("""["quit"]""", fake.Commands);
+    }
+
+    [Fact]
+    public async Task MpvNetConsolePathSuggestsGuiExecutableWithoutLaunch()
+    {
+        string path = Path.Combine(directory.FullName, "mpvnet.com");
+        await File.WriteAllBytesAsync(path, [], Ct);
+        var fake = new FakeProcess(false, "preview.ass");
+        await using var player = new MpvController(new() { MpvPath = path }) { Runner = fake };
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => player.StartAsync("film", "preview.ass", 0, Ct));
+        Assert.Contains("mpvnet.exe", error.Message);
+        Assert.Equal(0, fake.Probes);
+        Assert.Empty(fake.Launches);
     }
 
     [Fact]

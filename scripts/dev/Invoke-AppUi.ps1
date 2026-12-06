@@ -6,6 +6,7 @@
 #   .\scripts\dev\Invoke-AppUi.ps1 get -Name 原文
 #   .\scripts\dev\Invoke-AppUi.ps1 row -List CueList -Index 3 [-Add]   # 选中列表第 N 行（从 0 起），-Add 追加多选
 #   .\scripts\dev\Invoke-AppUi.ps1 texts                      # 列出窗口里所有可见文字，便于核对状态
+# 同时开着多个实例时，用 -ProcessId 指定操作哪一个；不指定时取第一个。
 param(
     [Parameter(Mandatory, Position = 0)] [ValidateSet('list', 'click', 'set', 'get', 'row', 'texts')] [string] $Action,
     [string] $Name,
@@ -14,6 +15,7 @@ param(
     [string] $List = 'CueList',
     [int] $Index = 0,
     [switch] $Add,
+    [int] $ProcessId,
     [int] $TimeoutSeconds = 20
 )
 $ErrorActionPreference = 'Stop'
@@ -21,7 +23,8 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $AE = [System.Windows.Automation.AutomationElement]
 $Scope = [System.Windows.Automation.TreeScope]
 
-$proc = Get-Process Video2Subtitle.App -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+$proc = if ($ProcessId) { Get-Process -Id $ProcessId -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 }
+else { Get-Process Video2Subtitle.App -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1 }
 if (-not $proc) { throw 'App 没有在运行' }
 $root = $AE::FromHandle($proc.MainWindowHandle)
 

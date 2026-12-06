@@ -86,8 +86,12 @@ public static class SettingsChecks
     public static Task<EnvironmentReport> ToolsAsync(AppSettings settings, CancellationToken ct) =>
         EnvironmentProbe.CheckAsync(new ToolLocator(settings), new ProcessRunner(), false, ct);
 
-    public static string Tool(ToolStatus tool) => tool.Error == null ? $"已找到 {tool.Name} {tool.Version}，路径为 {tool.Path}。" :
-        $"{tool.Name} 检查失败（{tool.Error}），请检查{(tool.Path == null ? " PATH" : $"路径 {tool.Path}")}。";
+    public static string Tool(ToolStatus tool)
+    {
+        var name = tool.Name == "mpv" && tool.Path != null && ToolLocator.IsMpvNet(tool.Path) ? "mpv.net" : tool.Name;
+        return tool.Error == null ? $"已找到 {name} {tool.Version}，路径为 {tool.Path}。" :
+            $"{name} 检查失败（{tool.Error}），请检查{(tool.Path == null ? " PATH" : $"路径 {tool.Path}")}。";
+    }
 
     public static string ProjectsDirectory(string path)
     {

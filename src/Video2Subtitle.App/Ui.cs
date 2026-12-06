@@ -24,6 +24,10 @@ public static class Ui
     public static Visibility ShowSingle(bool hasSelection, bool multiple) =>
         hasSelection && !multiple ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>条件成立、且排除条件不成立时显示。</summary>
+    public static Visibility ShowUnless(bool value, bool exclude) =>
+        value && !exclude ? Visibility.Visible : Visibility.Collapsed;
+
     public static bool Not(bool value) => !value;
 
     /// <summary>失效的条目（如视频已移走的最近项目）压暗显示。</summary>

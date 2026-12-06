@@ -8,7 +8,7 @@ namespace Video2Subtitle.Core.Tests;
 public sealed class EnvironmentProbeTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-probe-");
-    private string DefaultMpv => Path.Combine(directory.FullName, "AnimeJaNai", "mpv.exe");
+    private string DefaultMpv => Path.Combine(directory.FullName, "Programs", "mpv-AnimeJaNai", "mpv.exe");
 
     [Fact]
     public async Task FindsToolsOnPathAndReadsVersionFromEitherStream()
@@ -27,7 +27,7 @@ public sealed class EnvironmentProbeTests : IDisposable
             return Task.FromResult(new ProcessResult(0, "mpv v0.41.0 Copyright", ""));
         }
 
-        var report = await CheckAsync(null, DefaultMpv, _ => $"\"{directory.FullName}\"", Run,
+        var report = await CheckAsync(null, _ => $"\"{directory.FullName}\"", Run,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(new ToolStatus("ffmpeg", ffmpeg, "n9.0", null), report.Tools[0]);
@@ -36,9 +36,9 @@ public sealed class EnvironmentProbeTests : IDisposable
     }
 
     [Fact]
-    public async Task MpvUsesExplicitPathThenDefaultThenPath()
+    public async Task MpvUsesExplicitPathThenPathThenInstalledCopy()
     {
-        CreatePathTool("mpv");
+        var onPath = CreatePathTool("mpv");
         Directory.CreateDirectory(Path.GetDirectoryName(DefaultMpv)!);
         File.WriteAllText(DefaultMpv, "");
         var custom = Path.Combine(directory.FullName, "my player.exe");
@@ -46,15 +46,36 @@ public sealed class EnvironmentProbeTests : IDisposable
 
         async Task<ToolStatus> CheckMpv(string? requested)
         {
-            var report = await CheckAsync(requested, DefaultMpv, _ => directory.FullName,
+            var report = await CheckAsync(requested, _ => directory.FullName,
                 (_, _, _) => Task.FromResult(new ProcessResult(0, "mpv v1.0", "")), TestContext.Current.CancellationToken);
             return Assert.Single(report.Tools, tool => tool.Name == "mpv");
         }
 
-        Assert.Equal(custom, (await CheckMpv(custom)).Path);
+        Assert.Equal(custom, (await CheckMpv($"\"{custom}\"")).Path);
+        Assert.Equal(onPath, (await CheckMpv(null)).Path);
+        File.Delete(onPath);
         Assert.Equal(DefaultMpv, (await CheckMpv(null)).Path);
         var missing = custom + ".missing";
         Assert.Equal(new ToolStatus("mpv", missing, null, "未找到可执行文件"), await CheckMpv(missing));
+    }
+
+    [Theory]
+    [InlineData("mpvnet.exe", true)]
+    [InlineData("mpvnet.com", false)]
+    public async Task MpvNetSettingsCheckDoesNotLaunchPlayer(string file, bool supported)
+    {
+        string player = Path.Combine(directory.FullName, file);
+        File.Copy(typeof(EnvironmentProbeTests).Assembly.Location, player);
+        var report = await CheckAsync(player, _ => null, (_, _, _) => throw new InvalidOperationException("不应启动进程"),
+            TestContext.Current.CancellationToken);
+        var tool = Assert.Single(report.Tools, t => t.Name == "mpv");
+        if (supported)
+        {
+            Assert.Null(tool.Error);
+            Assert.False(string.IsNullOrWhiteSpace(tool.Version));
+            Assert.StartsWith("已找到 mpv.net ", Video2Subtitle.Core.Workspace.SettingsChecks.Tool(tool));
+        }
+        else Assert.Contains("mpvnet.exe", tool.Error);
     }
 
     [Theory]
@@ -63,7 +84,7 @@ public sealed class EnvironmentProbeTests : IDisposable
     [InlineData("present", true)]
     public async Task ReportsMissingToolsAndOnlyApiKeyPresence(string? environmentValue, bool expected)
     {
-        var report = await CheckAsync(null, DefaultMpv, name => name == "OR_API" ? environmentValue : null,
+        var report = await CheckAsync(null, name => name == "OR_API" ? environmentValue : null,
             (_, _, _) => throw new InvalidOperationException(), TestContext.Current.CancellationToken);
         Assert.Equal(expected, report.IsApiKeySet);
         Assert.Equal(3, report.Tools.Count);
@@ -77,7 +98,7 @@ public sealed class EnvironmentProbeTests : IDisposable
     public async Task ReportsFailedOrUnrecognizedVersion(int exitCode, string stdout, string expected)
     {
         var path = CreatePathTool("ffmpeg");
-        var report = await CheckAsync(null, DefaultMpv, _ => directory.FullName,
+        var report = await CheckAsync(null, _ => directory.FullName,
             (_, _, _) => Task.FromResult(new ProcessResult(exitCode, stdout, "")), TestContext.Current.CancellationToken);
         Assert.Equal(new ToolStatus("ffmpeg", path, null, expected), report.Tools[0]);
     }
@@ -93,13 +114,16 @@ public sealed class EnvironmentProbeTests : IDisposable
             return Task.FromCanceled<ProcessResult>(token);
         }
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CheckAsync(null, DefaultMpv, _ => directory.FullName, Cancel, cancellation.Token));
+            CheckAsync(null, _ => directory.FullName, Cancel, cancellation.Token));
     }
 
-    private static Task<EnvironmentReport> CheckAsync(string? mpvPath, string defaultMpv,
+    private Task<EnvironmentReport> CheckAsync(string? mpvPath,
         Func<string, string?> variable, Func<string, string, CancellationToken, Task<ProcessResult>> run, CancellationToken ct)
     {
-        var locator = new ToolLocator(new AppSettings { MpvPath = mpvPath }, defaultMpv, variable("PATH"));
+        var env = new TestPlayerEnvironment();
+        env.Variables["PATH"] = variable("PATH");
+        env.Variables["LOCALAPPDATA"] = directory.FullName;
+        var locator = new ToolLocator(new AppSettings { MpvPath = mpvPath }, new PlayerLocations(env));
         return EnvironmentProbe.CheckAsync(locator, new FakeRunner(run), !string.IsNullOrWhiteSpace(variable("OR_API")), ct);
     }
 

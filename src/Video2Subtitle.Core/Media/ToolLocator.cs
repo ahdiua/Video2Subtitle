@@ -5,15 +5,20 @@ namespace Video2Subtitle.Core.Media;
 public sealed class ToolLocator
 {
     private readonly AppSettings settings;
-    private readonly string defaultMpv;
-    private readonly string? searchPath;
+    private readonly PlayerLocations locations;
 
-    public ToolLocator(AppSettings settings) : this(settings,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs", "mpv-AnimeJaNai", "mpv.exe"), Environment.GetEnvironmentVariable("PATH")) { }
+    public ToolLocator(AppSettings settings) : this(settings, PlayerLocations.SystemLocations) { }
 
-    internal ToolLocator(AppSettings settings, string defaultMpv, string? searchPath) =>
-        (this.settings, this.defaultMpv, this.searchPath) = (settings, defaultMpv, searchPath);
+    internal ToolLocator(AppSettings settings, PlayerLocations locations) =>
+        (this.settings, this.locations) = (settings, locations);
+
+    internal static bool IsMpvNet(string path) =>
+        Path.GetFileName(path).Equals("mpvnet.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsMpvNetConsole(string path) =>
+        Path.GetFileName(path).Equals("mpvnet.com", StringComparison.OrdinalIgnoreCase);
+
+    internal const string ConsolePathError = "外部预览请指定 mpvnet.exe。mpvnet.com 是控制台启动器。";
 
     public string? Find(string name)
     {
@@ -25,13 +30,17 @@ public sealed class ToolLocator
             _ => throw new ArgumentException("未知工具", nameof(name))
         };
         if (!string.IsNullOrWhiteSpace(configured))
-            return Path.GetFullPath(configured);
-        if (name == "mpv" && File.Exists(defaultMpv))
-            return defaultMpv;
+            return Path.GetFullPath(configured.Trim().Trim('"'));
+        return FindInstalled(name);
+    }
 
-        var file = OperatingSystem.IsWindows() ? name + ".exe" : name;
-        return (searchPath ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(dir => Path.Combine(dir.Trim('"'), file)).Where(File.Exists).Select(Path.GetFullPath).FirstOrDefault();
+    internal string? FindInstalled(string name)
+    {
+        string file = OperatingSystem.IsWindows() ? name + ".exe" : name;
+        var candidates = locations.PathDirectories.Select(dir => Path.Combine(dir, file));
+        if (name == "mpv")
+            candidates = candidates.Concat(locations.MpvInstallDirectories().Select(dir => Path.Combine(dir, "mpv.exe")));
+        return candidates.Where(File.Exists).Select(Path.GetFullPath).FirstOrDefault();
     }
 
     internal string Require(string name)

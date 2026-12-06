@@ -33,11 +33,13 @@
             </SelectorBar>
 
             <TitleBar.RightHeader>
+                <!-- 提示放左边：正下方是校对页的内嵌视频，弹出层压到视频上会让视频暂时隐藏 -->
                 <Button
                     x:Name="SettingsButton"
                     Style="{StaticResource V2sTitleBarIconButtonStyle}"
                     Click="SettingsButton_Click"
                     ToolTipService.ToolTip="设置"
+                    ToolTipService.Placement="Left"
                     AutomationProperties.Name="设置">
                     <FontIcon Glyph="&#xE713;" FontSize="15" />
                 </Button>
