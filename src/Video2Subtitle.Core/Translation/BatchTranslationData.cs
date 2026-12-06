@@ -21,6 +21,10 @@ internal sealed class TranslationBatchRun
     public string? CloudHash { get; set; }
     public string? WriteHash { get; set; }
     public string? ContinuedFrom { get; init; }
+    public int? ReplacementRound { get; init; }
+    public TranslatedLine[]? InitialEdits { get; init; }
+    public string? AppliedCloudHash { get; set; }
+    public string[] ConfirmedLegacyFiles { get; set; } = [];
     public decimal PriorKnownCost { get; init; }
     public decimal PriorUnknownReserve { get; init; }
     public int PriorUnknownRows { get; init; }
@@ -36,6 +40,7 @@ internal sealed class TranslationBatchRun
     public decimal? Limit { get; set; }
     public decimal AnalysisCost { get; init; }
     public bool Committed { get; set; }
+    public bool StoppedLocally { get; set; }
     public List<TranslationBatchRound> Rounds { get; init; } = [];
     public Dictionary<int, SavedLine> Accepted { get; init; } = [];
     public int Discarded { get; set; }
@@ -65,9 +70,12 @@ internal sealed class TranslationBatchRound
     public int UnknownCostRows { get; set; }
     public int RequestCount { get; set; }
     public string? InputGeneration { get; set; }
+    public long? InputBytes { get; set; }
     public GcsObject[]? Products { get; set; }
+    // 仅用于核实 1e.3 留存的本地副本数，绝不作为云端删除清单。
+    [JsonPropertyName("objects"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? LegacyObjects { get; init; }
     public bool Abandoned { get; set; }
-    public string[]? Objects { get; set; }
 
     internal decimal KnownSpend => KnownCost ?? Cost ?? 0;
     internal decimal UnknownReserve => KnownCost == null ? (Cost == null ? Estimate ?? 0 : 0) :
@@ -90,8 +98,11 @@ internal static class BatchTranslationData
     internal static LlmRequest Request(LlmRoute route, string system, string user, string? key = null) =>
         new(route, system, user, 32768, LlmPurpose.Translate, key);
 
+    internal static IndependentBatch ReadUserBatch(string line) => JsonSerializer.Deserialize(
+        (string)JsonNode.Parse(line)!["request"]!["contents"]![0]!["parts"]![0]!["text"]!, Json.IndependentBatch)!;
+
     internal static IEnumerable<BatchRequest> Requests(Cue[] cues, string system, LlmRoute route, int round,
-        Dictionary<int, SavedLine>? accepted = null)
+        Dictionary<int, SavedLine>? accepted = null, string? runId = null)
     {
         var edited = cues.Where(Translator.HasEditedTranslation).Select(c => new TranslatedLine(c.Id, c.Source, c.Translation)).ToArray();
         int segments = Math.Min(Translator.SegmentCount, cues.Length);
@@ -106,7 +117,7 @@ internal static class BatchTranslationData
                 if (items.Length == 0) continue;
                 var payload = new IndependentBatch(cues[Math.Max(start, offset - 6)..offset].Select(Translator.Source).ToArray(),
                     items, cues[next..Math.Min(end, next + 4)].Select(Translator.Source).ToArray(), edited);
-                string key = $"r{round}-{offset:D6}";
+                string key = runId == null ? $"r{round}-{offset:D6}" : $"r{round}-{runId}-{offset:D6}";
                 var request = Request(route, system, JsonSerializer.Serialize(payload, Json.IndependentBatch), key);
                 var body = VertexGeminiClient.RenderRequest(request, LlmSchema.TranslationItems);
                 body["labels"] = new JsonObject { ["v2s_key"] = key };

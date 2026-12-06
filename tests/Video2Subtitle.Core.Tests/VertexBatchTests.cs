@@ -38,6 +38,12 @@ internal sealed class BatchHandler : HttpMessageHandler
     internal int PollsBeforeFinish = 2;
     internal int PageSize = 1;
     internal Action<Job>? AfterExport;
+    internal Action<Job, JsonObject>? ChangeStatus;
+    internal Func<CancellationToken, Task>? Downloading;
+    internal bool LoseUploadResponse;
+    internal long? MetadataSize;
+    internal Func<string, CancellationToken, Task>? Uploaded;
+    internal int AnalysisCalls;
     internal bool DenyList, InterruptBeforeCreate;
     internal readonly Dictionary<string, long> Generations = [];
     internal Action<string>? BeforeDelete;
@@ -77,6 +83,11 @@ internal sealed class BatchHandler : HttpMessageHandler
         Assert.Equal("offline-access", message.Headers.Authorization?.Parameter);
         var uri = message.RequestUri!;
         Sent.Add((message.Method.Method, uri.AbsoluteUri));
+        if (uri.AbsolutePath == "/offline-analysis")
+        {
+            AnalysisCalls++;
+            return Reply("""{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"synopsis\":\"概要\",\"tone\":\"平静\",\"characters\":[],\"terms\":[]}"}]}}]}""");
+        }
         if (Deny) return Reply("permission denied", HttpStatusCode.Forbidden);
         var query = HttpUtility.ParseQueryString(uri.Query);
         if (uri.Host == "storage.googleapis.com")
@@ -86,7 +97,10 @@ internal sealed class BatchHandler : HttpMessageHandler
                 Assert.Equal("/upload/storage/v1/b/test-bucket/o", uri.AbsolutePath);
                 Assert.Equal("media", query["uploadType"]);
                 string objectName = query["name"]!;
+                if (query["ifGenerationMatch"] == "0" && Objects.ContainsKey(objectName)) return Reply("exists", HttpStatusCode.PreconditionFailed);
                 Put(objectName, await message.Content!.ReadAsStringAsync(ct));
+                if (Uploaded != null) await Uploaded(objectName, ct);
+                if (LoseUploadResponse) { LoseUploadResponse = false; throw new HttpRequestException("模拟上传确认丢失"); }
                 return Reply(new JsonObject { ["name"] = objectName, ["generation"] = Generations[objectName].ToString() }.ToJsonString());
             }
             const string collection = "/storage/v1/b/test-bucket/o";
@@ -108,6 +122,11 @@ internal sealed class BatchHandler : HttpMessageHandler
                     return Reply("generation changed", HttpStatusCode.PreconditionFailed);
                 return Reply("", Objects.Remove(name) ? HttpStatusCode.NoContent : HttpStatusCode.NotFound);
             }
+            if (query["alt"] == null)
+                return Objects.TryGetValue(name, out var data) ? Reply(new JsonObject { ["name"] = name,
+                    ["generation"] = Generations.GetValueOrDefault(name, 1).ToString(),
+                    ["size"] = (MetadataSize ?? Encoding.UTF8.GetByteCount(data)).ToString() }.ToJsonString()) : Reply("", HttpStatusCode.NotFound);
+            if (Downloading != null) await Downloading(ct);
             Assert.Equal("media", query["alt"]);
             return Reply(Objects[name]);
         }
@@ -131,7 +150,7 @@ internal sealed class BatchHandler : HttpMessageHandler
             var job = new Job(body, group + "/" + (Jobs.Count + 1), rows);
             Jobs.Add(job);
             if (LoseCreateResponse) { LoseCreateResponse = false; throw new HttpRequestException("模拟创建响应丢失"); }
-            return Reply(job.Status().ToJsonString());
+            return Status(job);
         }
         var current = Jobs.Single(j => uri.AbsolutePath == "/v1/" + j.Name || uri.AbsolutePath == "/v1/" + j.Name + ":cancel");
         if (message.Method == HttpMethod.Post)
@@ -152,7 +171,14 @@ internal sealed class BatchHandler : HttpMessageHandler
                 AfterExport?.Invoke(current);
             }
         }
-        return Reply(current.Status().ToJsonString());
+        return Status(current);
+    }
+
+    private HttpResponseMessage Status(Job job)
+    {
+        var json = job.Status();
+        ChangeStatus?.Invoke(job, json);
+        return Reply(json.ToJsonString());
     }
 
     private static HttpResponseMessage Reply(string body, HttpStatusCode code = HttpStatusCode.OK) =>

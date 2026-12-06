@@ -30,6 +30,8 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         Task Save() => AtomicJson.WriteAsync(stateFile, run, BatchTranslationData.Json.TranslationBatchRun, CancellationToken.None);
         if (!round.Collected)
         {
+            if (!job.HasCompletionStats || job.StatsRegressed)
+                throw new BatchOutputGapException("任务完成统计缺失或计数回退，已保留对象并暂停清理和续译。");
             if (directory == null && (job.Successful || job.Succeeded + job.Failed > 0))
                 throw new BatchOutputGapException("缺少 outputInfo.gcsOutputDirectory，无法核对分片缺口；保留对象，暂停补译。");
             var products = directory == null ? [] : (await gcs.ListAsync(directory.Child(""), ct))
@@ -44,7 +46,6 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             }
             var verified = await ReadShardsAsync(dir, shards, run, round, correlation, ct);
             round.Products = products.Where((_, i) => verified.Contains(shards[i])).ToArray();
-            if (run.FormatVersion == 0) round.Objects = [];
             round.Collected = true;
             await Save();
         }
@@ -54,7 +55,6 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             if (directory == null || !IsProduct(directory, obj)) throw new InvalidDataException("归档对象不属于 Vertex 返回的产物目录。");
             await gcs.DeleteAsync(new(prefix.Bucket, obj.Name), obj.Generation, ct);
         }
-        // 1e.3 没有记录上传代次，不能根据现在同名对象的代次推断所有权。
         if (round.InputGeneration != null) await gcs.DeleteAsync(GcsPath.Parse(round.InputUri), round.InputGeneration, ct);
         round.Cleaned = true;
         await Save();
@@ -90,7 +90,11 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             string? hash = BatchTranslationData.UserPayloadHash(echo);
             var named = label == null ? null : byKey.GetValueOrDefault(label);
             var payload = hash == null ? null : byPayload.GetValueOrDefault(hash);
-            return named != null && payload != null && named != payload ? null : named ?? payload;
+            if (label != null && hash != null && (named == null || payload == null || named != payload))
+                throw new BatchOutputGapException("回显标签与用户载荷不一致，保留对象并暂停收集。");
+            if (hash != null) return payload;
+            // 老 v2 标签没有运行标识，单凭标签不能证明分片归属。
+            return label?.StartsWith($"r{round.Number}-{run.RunId}-", StringComparison.Ordinal) == true ? named : null;
         }
         foreach (string shard in shards)
         {
@@ -111,10 +115,17 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         }
         var job = round.Job!;
         long reported = checked(job.Succeeded + job.Failed);
-        if (outputs.Count != reported || unmatched != 0 || job.Successful && !job.HasCompletionStats)
+        if (outputs.Count != reported || unmatched != 0)
             throw new BatchOutputGapException($"输出分片缺口：云端报告 {reported} 个请求，本地唯一匹配 {outputs.Count} 个，未匹配 {unmatched} 行。保留云端对象及本地副本，暂停补译，请重跑收集。");
 
-        var logged = await BatchReceiptCompatibility.LoggedEntriesAsync(paths.Llm, dir, run, round, r => Match(r)?.Key, ct);
+        HashSet<string> logged = [];
+        if (File.Exists(paths.Llm))
+            await foreach (string line in File.ReadLinesAsync(paths.Llm, ct))
+            {
+                using var doc = JsonDocument.Parse(line);
+                if (doc.RootElement.TryGetProperty("jobName", out var name) && name.GetString() == job.Name &&
+                    doc.RootElement.TryGetProperty("batchEntry", out var id) && id.GetString() is string value) logged.Add(value);
+            }
         var log = new LlmCallLog(false, paths);
         decimal known = 0;
         int unknown = 0, discarded = 0;

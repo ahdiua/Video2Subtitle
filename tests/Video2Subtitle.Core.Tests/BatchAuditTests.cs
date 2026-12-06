@@ -181,24 +181,6 @@ public sealed partial class ProjectTranslationTests
         Assert.Equal("翻译3", result.Cues![2].Translation);
     }
 
-    [Fact]
-    public async Task OldNullTotalRecoversKnownCostsAndUnknownReserveFromJournal()
-    {
-        var run = new TranslationBatchRun { RunId = Guid.NewGuid().ToString("N"), Hash = "old", Bucket = "gs://test-bucket",
-            Location = "global", Route = BatchSettings.Translate, Price = new(4, 20, .20m) };
-        var round = new TranslationBatchRound { Number = 1, Display = "test", InputUri = "in", OutputUri = "out",
-            Job = new("job1", "JOB_STATE_FAILED", 2, 1), Collected = true, Cleaned = true, Estimate = .9m };
-        run.Rounds.Add(round);
-        await File.WriteAllLinesAsync(Paths.Llm, [
-            """{"jobName":"job1","batchEntry":"a","result":"完成","usage":{"input":100,"output":8,"thoughts":2,"cached":20},"cost":0.000262}""",
-            """{"jobName":"job1","batchEntry":"b","result":"完成","cost":null}""",
-            """{"jobName":"job1","batchEntry":"c","result":"失败行","cost":null}"""
-        ], Ct);
-        await BatchReceiptCompatibility.RestoreCostsAsync(run, Paths.Llm, Ct);
-        Assert.Equal(.000264m, round.KnownSpend);
-        Assert.Equal(1, round.UnknownCostRows);
-        Assert.Equal(.3m, round.UnknownReserve);
-    }
 
     [Fact]
     public async Task CleanupRequiresOutputDirectoryKnownProductAndMatchingGeneration()
@@ -289,14 +271,19 @@ public sealed partial class ProjectTranslationTests
         var cues = await store.ReadCuesAsync(project, Ct);
         cues[0].Source += "改";
         await store.WriteCuesAsync(project, cues, Ct);
-        var error = await Record.ExceptionAsync(() => service.RunBatchAsync(Video, noWait: true, force: true, ct: Ct));
+        var error = await Record.ExceptionAsync(() => service.RunBatchAsync(Video, noWait: true, ct: Ct));
         Assert.Contains("1e.3", error!.Message);
         Assert.Single(h.Jobs);
+        var replacement = await service.RunBatchAsync(Video, noWait: true, force: true, ct: Ct);
+        Assert.NotNull(replacement.Job);
+        Assert.NotNull((await service.RunBatchAsync(Video, ct: Ct)).Cues);
+        Assert.Equal(2, h.Jobs.Count);
     }
 
     private async Task<string> InstallLegacyJournal(string journal, JsonObject old)
     {
-        foreach (string key in new[] { "cloudHash", "writeHash", "formatVersion", "priorKnownCost", "priorUnknownReserve", "priorUnknownRows" })
+        foreach (string key in new[] { "cloudHash", "writeHash", "formatVersion", "priorKnownCost", "priorUnknownReserve", "priorUnknownRows",
+            "initialEdits", "appliedCloudHash", "replacementRound", "confirmedLegacyFiles" })
             old.Remove(key);
         foreach (var r in old["rounds"]!.AsArray())
         {
@@ -314,66 +301,6 @@ public sealed partial class ProjectTranslationTests
         return dest;
     }
 
-    [Fact]
-    public async Task MatchingLegacyJobReattachesByNameWithoutListOrNewCreate()
-    {
-        await BatchFixtureAsync();
-        var h = new BatchHandler { DenyList = true };
-        using var http = new HttpClient(h);
-        await BatchService(http).RunBatchAsync(Video, noWait: true, ct: Ct);
-        var journal = Journal();
-        await InstallLegacyJournal(journal, JsonNode.Parse(await File.ReadAllTextAsync(journal, Ct))!.AsObject());
-        var strict = BatchSettings with { Anime = BatchSettings.Anime with { CpsWarningThreshold = .5 } };
-        var notes = new List<string>();
-        var result = await BatchService(http, strict).RunBatchAsync(Video, progress: notes.Add, ct: Ct);
-        Assert.Contains(notes, n => n.Contains("1e.3"));
-        Assert.Single(h.Jobs);
-        Assert.DoesNotContain(h.Sent, s => s.Url.Contains("?filter="));
-        Assert.All(result.Cues!, c => Assert.True(c.Flags.HasFlag(CueFlags.TooFast)));
-        Assert.EndsWith("input.jsonl", Assert.Single(h.Objects).Key);
-    }
-
-    [Fact]
-    public async Task LegacyPartialSuccessNeedsExplicitContinuationBeforeSubmitting()
-    {
-        await BatchFixtureAsync();
-        var h = new BatchHandler { DenyList = true, Output = (round, i, req) =>
-            round == 1 && i == 3 ? new JsonObject { ["request"] = req.DeepClone(), ["status"] = "失败" } :
-                BatchHandler.Success(round, i, req) };
-        using var http = new HttpClient(h);
-        var service = BatchService(http);
-        await service.RunBatchAsync(Video, noWait: true, ct: Ct);
-        string journal = Journal();
-        await InstallLegacyJournal(journal, JsonNode.Parse(await File.ReadAllTextAsync(journal, Ct))!.AsObject());
-        var error = await Record.ExceptionAsync(() => service.RunBatchAsync(Video, force: true, ct: Ct));
-        Assert.Contains("--resume-missing", error!.Message);
-        Assert.Single(h.Jobs);
-        var result = await service.ResumeMissingBatchAsync(Video, ct: Ct);
-        Assert.Equal(2, h.Jobs.Count);
-        Assert.Equal(4, Assert.Single(BatchHandler.Payload(Assert.Single(h.Jobs[1].Input)).Items).Id);
-        Assert.All(result.Cues!, c => Assert.Equal($"翻译{c.Id}", c.Translation));
-    }
-
-    [Fact]
-    public async Task LegacyLedgerReconstructsFingerprintEvenWhenShardNumberChanges()
-    {
-        await BatchFixtureAsync();
-        var h = new BatchHandler { DenyList = true };
-        using var http = new HttpClient(h);
-        var service = BatchService(http);
-        await service.RunBatchAsync(Video, noWait: true, ct: Ct);
-        var job = Assert.Single(h.Jobs);
-        string journal = Journal();
-        var state = JsonNode.Parse(await File.ReadAllTextAsync(journal, Ct))!.AsObject();
-        string old = await InstallLegacyJournal(journal, state);
-        await File.WriteAllTextAsync(Path.Combine(Path.ChangeExtension(old, null)!, "round-1", "output-00007.jsonl"),
-            BatchHandler.Success(1, 0, job.Input[0]).ToJsonString() + "\n", Ct);
-        await File.WriteAllTextAsync(Paths.Llm, new JsonObject { ["jobName"] = job.Name,
-            ["batchEntry"] = $"{state["runId"]}/1/7/1", ["cost"] = .000262m }.ToJsonString() + "\n", Ct);
-        Assert.NotNull((await service.RunBatchAsync(Video, ct: Ct)).Cues);
-        Assert.Single(h.Jobs);
-        Assert.Equal(4, (await File.ReadAllLinesAsync(Paths.Llm, Ct)).Length);
-    }
 
     [Fact]
     public async Task ForeignIdsCannotAttachAnAnswerToADifferentRequest()

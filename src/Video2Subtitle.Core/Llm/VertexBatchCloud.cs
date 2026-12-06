@@ -58,8 +58,8 @@ internal sealed class GcsClient(BatchCloudHttp cloud)
         using var content = new StreamContent(File.OpenRead(file));
         content.Headers.ContentType = new("application/jsonl");
         using var response = await cloud.SendAsync(HttpMethod.Post, _ =>
-            $"https://storage.googleapis.com/upload/storage/v1/b/{path.Bucket}/o?uploadType=media&name={Uri.EscapeDataString(path.Name)}",
-            content, "服务账号创建或覆盖输入对象的 storage.objects.create / delete 权限", ct);
+            $"https://storage.googleapis.com/upload/storage/v1/b/{path.Bucket}/o?uploadType=media&ifGenerationMatch=0&name={Uri.EscapeDataString(path.Name)}",
+            content, "服务账号创建输入对象的 storage.objects.create 权限", ct);
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct));
         return Generation(json);
     }
@@ -67,6 +67,18 @@ internal sealed class GcsClient(BatchCloudHttp cloud)
     private static string Generation(JsonNode? json) =>
         json?["generation"]?.ToString() is { Length: > 0 } generation && generation.All(char.IsAsciiDigit)
             ? generation : throw new InvalidDataException("GCS 对象缺少有效 generation，已停止处理。");
+
+    internal async Task VerifyInputAsync(GcsPath path, string? generation, long bytes, CancellationToken ct)
+    {
+        using var response = await cloud.SendAsync(HttpMethod.Get, _ => Object(path) + "?fields=generation,size", null,
+            "服务账号读取输入对象元数据的 storage.objects.get 权限", ct, allowNotFound: true);
+        if (response.StatusCode != HttpStatusCode.NotFound)
+        {
+            var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct));
+            if (generation != null && Generation(json) == generation && long.TryParse(json?["size"]?.ToString(), out long size) && size == bytes) return;
+        }
+        throw new InvalidDataException("云端输入不存在或 generation、大小与上传记录不符，已停止创建。可取消未提交轮次，再显式续译。");
+    }
 
     internal async Task<GcsObject[]> ListAsync(GcsPath prefix, CancellationToken ct)
     {
@@ -113,6 +125,24 @@ public sealed record VertexBatchStatus(string Name, string State, long Succeeded
 {
     public string? OutputDirectory { get; init; }
     public bool HasCompletionStats { get; init; }
+    public bool StatsRegressed { get; init; }
+    internal bool MissingSucceeded { get; init; }
+    internal bool MissingFailed { get; init; }
+
+    internal VertexBatchStatus After(VertexBatchStatus prior)
+    {
+        if (Name != prior.Name) throw new InvalidDataException("查询返回了不同的 Vertex 任务名。");
+        bool lower = !MissingSucceeded && Succeeded < prior.Succeeded || !MissingFailed && Failed < prior.Failed;
+        return this with
+        {
+            Succeeded = Math.Max(Succeeded, prior.Succeeded), Failed = Math.Max(Failed, prior.Failed),
+            HasCompletionStats = HasCompletionStats || prior.HasCompletionStats &&
+                (!Terminal || prior.Terminal || prior.Succeeded > 0 || prior.Failed > 0),
+            StatsRegressed = lower || prior.StatsRegressed &&
+                (!HasCompletionStats || MissingSucceeded && prior.Succeeded > 0 || MissingFailed && prior.Failed > 0),
+            OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? prior.OutputDirectory : OutputDirectory
+        };
+    }
     internal bool Terminal => State is "JOB_STATE_SUCCEEDED" or "JOB_STATE_FAILED" or "JOB_STATE_CANCELLED" or
         "JOB_STATE_EXPIRED" or "JOB_STATE_PARTIALLY_SUCCEEDED" or "LOCAL_ABANDONED";
     internal bool Successful => State is "JOB_STATE_SUCCEEDED" or "JOB_STATE_PARTIALLY_SUCCEEDED";
@@ -186,10 +216,10 @@ internal sealed class VertexBatchClient(BatchCloudHttp cloud)
         return match;
     }
 
-    internal async Task<VertexBatchStatus> GetAsync(string name, string location, CancellationToken ct)
+    internal async Task<VertexBatchStatus> GetAsync(VertexBatchStatus previous, string location, CancellationToken ct)
     {
-        using var response = await cloud.SendAsync(HttpMethod.Get, _ => Job(name, location), null, "服务账号的 aiplatform.batchPredictionJobs.get 权限", ct);
-        return Parse(JsonNode.Parse(await response.Content.ReadAsStringAsync(ct))!);
+        using var response = await cloud.SendAsync(HttpMethod.Get, _ => Job(previous.Name, location), null, "服务账号的 aiplatform.batchPredictionJobs.get 权限", ct);
+        return Parse(JsonNode.Parse(await response.Content.ReadAsStringAsync(ct))!).After(previous);
     }
 
     internal async Task CancelAsync(string name, string location, CancellationToken ct)
@@ -207,6 +237,11 @@ internal sealed class VertexBatchClient(BatchCloudHttp cloud)
         return new((string?)json["name"] ?? throw new InvalidDataException("Vertex 响应缺少任务名称。"),
             (string?)json["state"] ?? "JOB_STATE_PENDING", Count("successfulCount"), Count("failedCount"),
             error == null ? null : HttpDiagnostics.Summary(error, ""))
-            { OutputDirectory = (string?)json["outputInfo"]?["gcsOutputDirectory"], HasCompletionStats = json["completionStats"] is JsonObject };
+            {
+                OutputDirectory = (string?)json["outputInfo"]?["gcsOutputDirectory"],
+                HasCompletionStats = json["completionStats"]?["successfulCount"] != null || json["completionStats"]?["failedCount"] != null,
+                MissingSucceeded = json["completionStats"]?["successfulCount"] == null,
+                MissingFailed = json["completionStats"]?["failedCount"] == null
+            };
     }
 }
