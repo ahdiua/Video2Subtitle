@@ -102,6 +102,21 @@
 
             <!-- 工具栏 -->
             <Grid Grid.Row="1" Padding="24,14,32,14" ColumnSpacing="8">
+                <Grid.Resources>
+                    <!-- 安静按钮不可用时只变暗，不出现底色 -->
+                    <ResourceDictionary>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Dark">
+                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Light">
+                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                            </ResourceDictionary>
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </Grid.Resources>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -112,15 +127,36 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" AutomationProperties.Name="在 mpv 中预览" ToolTipService.ToolTip="用 mpv 打开视频，点哪条跳到哪条">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE768;" FontSize="13" />
-                        <TextBlock Text="在 mpv 中预览" />
-                    </StackPanel>
-                </Button>
+                <!-- 预览：未连接时是启动入口；连接后多出暂停和跟随 -->
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" AutomationProperties.Name="在 mpv 中预览" ToolTipService.ToolTip="用 mpv 打开视频，跳到选中的这一条">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE714;" FontSize="13" />
+                            <TextBlock Text="mpv 预览" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.TogglePauseCommand}"
+                        AutomationProperties.Name="播放或暂停"
+                        ToolTipService.ToolTip="播放 / 暂停"
+                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}">
+                        <Grid>
+                            <FontIcon Glyph="&#xE768;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsPlayerPaused), Mode=OneWay}" />
+                            <FontIcon Glyph="&#xE769;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsPlayerPaused), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                    <ToggleButton
+                        Style="{StaticResource V2sFilterToggleStyle}"
+                        Content="跟随播放"
+                        ToolTipService.ToolTip="播放时自动选中正在播的那一条"
+                        IsChecked="{x:Bind ViewModel.FollowPlayback, Mode=TwoWay}"
+                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}" />
+                </StackPanel>
                 <TextBox
                     Grid.Column="1"
-                    Width="240"
+                    Width="200"
                     Margin="8,0,0,0"
                     VerticalAlignment="Center"
                     PlaceholderText="搜索原文或译文"
@@ -247,6 +283,7 @@
                 Visibility="{x:Bind app:Ui.Hide(ViewModel.HasCues), Mode=OneWay}">
                 <FontIcon Glyph="&#xE8D2;" FontSize="28" Foreground="{ThemeResource V2sInkTertiaryBrush}" HorizontalAlignment="Center" />
                 <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource V2sSecondaryTextStyle}" Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}" />
+                <Button Margin="0,12,0,0" HorizontalAlignment="Center" Content="去项目页" Command="{x:Bind ViewModel.GoToProjectCommand}" />
             </StackPanel>
 
             <!-- 状态栏 -->
@@ -343,6 +380,28 @@
                             Foreground="{ThemeResource V2sCoralBrush}"
                             TextWrapping="Wrap"
                             Visibility="{x:Bind app:Ui.ShowText(ViewModel.TimingError), Mode=OneWay}" />
+
+                        <!-- 播放器联动：逐句播放、用播放位置定起止 -->
+                        <StackPanel Margin="-10,8,0,0" Orientation="Horizontal" Spacing="2" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}">
+                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PlaySelectedCommand}" AutomationProperties.Name="播放这一条" ToolTipService.ToolTip="从这一条开头播放，到结尾自动暂停">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <FontIcon Glyph="&#xE768;" FontSize="12" />
+                                    <TextBlock Text="播放这一条" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.SetStartFromPlayerCommand}" AutomationProperties.Name="设为开始" ToolTipService.ToolTip="把播放器当前位置设为这一条的开始">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <FontIcon Glyph="&#xE892;" FontSize="12" />
+                                    <TextBlock Text="设为开始" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.SetEndFromPlayerCommand}" AutomationProperties.Name="设为结束" ToolTipService.ToolTip="把播放器当前位置设为这一条的结束">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <FontIcon Glyph="&#xE893;" FontSize="12" />
+                                    <TextBlock Text="设为结束" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
 
                         <TextBlock Margin="0,24,0,8" Text="译文" Style="{StaticResource V2sCaptionTextStyle}" />
                         <TextBox

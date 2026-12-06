@@ -27,6 +27,11 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        App.Get<PageNavigation>().Requested += (page, search) =>
+        {
+            NavBar.SelectedItem = page == "editor" ? NavEditor : NavProject;
+            if (search != null) App.Get<EditorViewModel>().SearchForSource(search);
+        };
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -61,7 +66,7 @@ public sealed partial class MainWindow : Window
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (readyToClose || !closing && App.Get<PipelineHost>().Active == null && !App.Get<WorkspaceSettings>().HasPendingSave &&
-            !App.Get<EditorViewModel>().HasPendingSave) return;
+            !App.Get<EditorViewModel>().HasPendingSave && !App.Get<BibleViewModel>().HasPendingSave && !App.Get<EditorViewModel>().HasPlayer) return;
         args.Cancel = true;
         if (closing) return;
         closing = true;
@@ -77,6 +82,7 @@ public sealed partial class MainWindow : Window
                 catch (TimeoutException) { throw new InvalidOperationException("任务正在取消，请等待写入结束后再关闭窗口。"); }
             }
             await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
+            await App.Get<EditorViewModel>().ClosePlayerAsync();
             readyToClose = true;
             DispatcherQueue.TryEnqueue(Close);
         }

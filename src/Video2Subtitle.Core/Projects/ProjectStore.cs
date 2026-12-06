@@ -121,6 +121,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         if (!string.Equals(video, project.VideoPath, StringComparison.OrdinalIgnoreCase))
             throw new IOException("目录中的项目属于其他视频");
         await Editing.EditorStore.RecoverAsync(project, paths, ct);
+        await Editing.BibleStore.RecoverAsync(project, paths, ct);
         var original = project.Options;
         var options = original ?? new ProjectOptions();
         var filled = options with

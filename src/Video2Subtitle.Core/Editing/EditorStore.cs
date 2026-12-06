@@ -103,7 +103,7 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
             {
                 string next = Analysis(after);
                 ProjectAnalysis.InspectExisting(p, bible, ref next, out _);
-                analysis = new(StageStatus.Done, DateTimeOffset.UtcNow, next);
+                analysis = p.Stages[StageName.Analyze] with { InputHash = next };
             }
             bool verified = false;
             try { verified = await ProjectTranslation.MatchesInputsAsync(p, paths, before, bible, p.Options.Translate, timing, true, ct); }
@@ -127,8 +127,32 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
             }
         }
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(after, V2sJsonContext.Readable.CueArray);
-        var edit = new EditorCommit(Hash(bytes), analysis, translation, p.EditorChangedIds.Union(changed).Order().ToArray(), ProjectExport.CuesHash(after));
+        var edit = new EditorCommit(Hash(bytes), analysis, translation, p.EditorChangedIds.Union(changed).Order().ToArray(), ProjectExport.CuesHash(after))
+        { UsedBible = translation?.InputHash is { } hash ? new(bible!, hash) : null };
+        return await InstallLockedAsync(p, bytes, edit, expectedHash, editorBaseHash, ct);
+    }
+
+    internal async Task<string> InstallLockedAsync(Project p, byte[] bytes, EditorCommit edit, string expectedHash,
+        string? editorBaseHash, CancellationToken ct)
+    {
+        var paths = store.GetPaths(p);
         var receipt = editorBaseHash == null ? null : new InstalledEdit(p.Id, editorBaseHash, edit.FileHash);
+        void VerifyBible()
+        {
+            if (edit.ReviewedBibleFileHash is not { } expected) return;
+            if (!File.Exists(paths.Bible)) throw BibleStore.Conflict();
+            using var input = File.OpenRead(paths.Bible);
+            if (Convert.ToHexStringLower(SHA256.HashData(input)) != expected) throw BibleStore.Conflict();
+        }
+        if (edit.FinishedBibleRun.HasValue && expectedHash == edit.FileHash)
+        {
+            // 字幕逐字节相同，只需原子提交清单。
+            if (await FileHashAsync(paths.Cues, ct) != expectedHash) throw new EditorConflictException();
+            VerifyBible();
+            ApplyCommit(p, edit);
+            await FinishManifestAsync(p, ct);
+            return edit.FileHash;
+        }
         p.PendingEdit = edit;
         await store.SaveLockedAsync(p, ct);
         await AtomicJson.WriteFileAsync(paths.Cues, stream => stream.WriteAsync(bytes, ct).AsTask(), temp =>
@@ -136,12 +160,15 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
             if (!File.Exists(paths.Cues)) throw new EditorConflictException();
             using (var current = new FileStream(paths.Cues, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                 if (Convert.ToHexStringLower(SHA256.HashData(current)) != expectedHash) throw new EditorConflictException();
+            VerifyBible();
             File.Move(temp, paths.Cues, true);
             // 只有实际完成换入的编辑会话能在重试时认领这个目标摘要。
             awaitingManifest = receipt;
         }, ct);
         ApplyCommit(p, edit);
-        await FinishManifestAsync(p, CancellationToken.None);
+        try { await FinishManifestAsync(p, CancellationToken.None); }
+        catch (Exception ex) when (edit.FinishedBibleRun.HasValue && ex is IOException or UnauthorizedAccessException)
+        { /* 术语提交意图及整份字幕已落盘，下次读清单会完成采纳。 */ }
         awaitingManifest = null;
         return edit.FileHash;
     }
@@ -150,6 +177,10 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
     {
         if (edit.Analysis != null) p.Stages[StageName.Analyze] = edit.Analysis;
         if (edit.Translation != null) p.Stages[StageName.Translate] = edit.Translation;
+        if (edit.UsedBible != null) p.UsedBible = edit.UsedBible;
+        if (edit.FinishedBibleRun != null && p.PendingBibleTranslation?.RunId == edit.FinishedBibleRun)
+            p.PendingBibleTranslation = null;
+        if (edit.FullLedger != null) p.LastFullTranslation = edit.FullLedger;
         p.Stages[StageName.Export] = new(StageStatus.Pending, DateTimeOffset.UtcNow);
         if (edit.Translation != null && p.ForcedRun is { NextStage: StageName.Export } checkpoint)
             p.ForcedRun = checkpoint with { TranslatedCuesHash = edit.CuesHash };

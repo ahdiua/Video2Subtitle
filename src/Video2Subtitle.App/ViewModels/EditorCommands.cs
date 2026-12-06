@@ -24,6 +24,7 @@ public sealed partial class EditorViewModel
     private EditorDocument? document;
     private EditorStore? editorStore;
     private ProjectStore? loadedStore, loadingStore;
+    private (ProjectStore Store, string Text)? pendingSearch;
     private EditorAutosave? autosave;
     private string fileHash = "";
     private bool loading, exporting, rendering, editingTime;
@@ -39,19 +40,31 @@ public sealed partial class EditorViewModel
         (this.settings, this.session, this.host, this.projectPage) = (settings, session, host, projectPage);
         session.Changed += SessionChanged;
         session.OpeningChanged += CommandsChanged;
-        session.FlushEditor = settings.FlushEditor = FlushAsync;
         host.RunningChanged += RunningChanged;
         settings.ClosingChanged += _ => CommandsChanged();
         settings.Changed += Render;
+        settings.Changed += RefreshPreview;
         projectPage.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt))
+            {
                 ExportCommand.NotifyCanExecuteChanged();
+                RefreshPreview();
+            }
         };
         SessionChanged();
     }
 
     public bool HasCues => document == null ? Cues.Count > 0 : buffer.Cues.Length > 0;
+    internal PageNavigation? Navigation { get; set; }
+    [RelayCommand] private void GoToProject() => Navigation?.Project();
+
+    internal void SearchForSource(string text)
+    {
+        if (session?.Store is { } target && target != loadedStore) pendingSearch = (target, text);
+        ShowIssuesOnly = false;
+        SearchText = text;
+    }
     public string EmptyText => HasCues ? "" : buffer.CanUndo ? "字幕已全部删除，可撤销恢复。" :
         session?.Project == null ? "请先在项目页打开视频。" : "请先在项目页完成断句。";
     public bool HasPendingSave => autosave?.Pending == true;
@@ -127,8 +140,14 @@ public sealed partial class EditorViewModel
             ConflictText = ErrorText = TimingError = "";
             if (!preserveHistory) SavedText = "";
             if (!same) StatusText = SearchText = RetranslateHint = "";
+            if (pendingSearch is { } search)
+            {
+                if (search.Store == store) SearchForSource(search.Text);
+                pendingSearch = null;
+            }
             keepVisible = null;
             Render();
+            RefreshPreview();
         }
         catch (Exception ex)
         {
@@ -197,6 +216,8 @@ public sealed partial class EditorViewModel
 
     private void Edited()
     {
+        NotifyEditing();
+        RefreshPreview();
         StatusText = "";
         SavedText = "等待自动保存";
         autosave!.Changed();
@@ -286,6 +307,7 @@ public sealed partial class EditorViewModel
                 TimingError = "";
             }
             OnPropertyChanged(nameof(PlayheadMs));
+            OnPropertyChanged(nameof(PlayerPositionMs));
             OnPropertyChanged(nameof(SelectionRange));
             OnPropertyChanged(nameof(SelectionTitle));
             OnPropertyChanged(nameof(MergeText));
@@ -294,11 +316,13 @@ public sealed partial class EditorViewModel
             OnPropertyChanged(nameof(SelectedRows));
         }
         finally { rendering = false; }
+        SelectionForPlayer();
         CommandsChanged();
     }
 
     private void CommandsChanged()
     {
+        PlayerCommandsChanged();
         OnPropertyChanged(nameof(IsEditable));
         OnPropertyChanged(nameof(ReadOnlyText));
         OnPropertyChanged(nameof(HasCues));
@@ -458,7 +482,7 @@ public sealed partial class EditorViewModel
         using var cancellation = new CancellationTokenSource();
         try
         {
-            await FlushAsync(CancellationToken.None);
+            await session!.FlushEditor!(CancellationToken.None);
             if (session!.IsOpening || session.Store != loadedStore || !ReferenceEquals(document, reviewedDocument))
                 throw new InvalidOperationException("当前项目已切换，请重新选择要重译的条目。");
             string? hint = string.IsNullOrWhiteSpace(RetranslateHint) ? null : RetranslateHint.Trim();

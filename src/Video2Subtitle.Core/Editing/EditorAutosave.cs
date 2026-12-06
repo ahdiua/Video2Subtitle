@@ -7,7 +7,8 @@ public sealed class EditorAutosave(Func<CancellationToken, Task> write, TimeSpan
     private CancellationTokenSource? debounce;
     private long revision, saved;
     public bool Pending => saved != revision;
-    public bool Conflicted { get; private set; }
+    private string? conflict;
+    public bool Conflicted => conflict != null;
     public event Action<Exception>? Failed;
 
     public void Changed()
@@ -41,7 +42,7 @@ public sealed class EditorAutosave(Func<CancellationToken, Task> write, TimeSpan
         await writer.WaitAsync(ct);
         try
         {
-            if (Conflicted) throw new EditorConflictException();
+            if (conflict != null) throw new EditorConflictException(conflict);
             while (Pending)
             {
                 long target = revision;
@@ -49,7 +50,7 @@ public sealed class EditorAutosave(Func<CancellationToken, Task> write, TimeSpan
                 saved = target;
             }
         }
-        catch (EditorConflictException) { Conflicted = true; throw; }
+        catch (EditorConflictException ex) { conflict = ex.Message; throw; }
         finally { writer.Release(); }
     }
 }

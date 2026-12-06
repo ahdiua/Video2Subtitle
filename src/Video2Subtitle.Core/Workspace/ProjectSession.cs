@@ -13,6 +13,7 @@ public sealed class ProjectSession
     public ProjectStore? Store { get; private set; }
     public event Action? Changed;
     public Func<CancellationToken, Task>? FlushEditor { get; set; }
+    public Func<Task>? BeforeSwitch { get; set; }
     public bool IsOpening { get; private set; }
     public event Action? OpeningChanged;
 
@@ -25,6 +26,7 @@ public sealed class ProjectSession
             if (FlushEditor != null) await FlushEditor(ct);
             var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
             var project = await Task.Run(() => store.OpenOrCreateAsync(video, ct), ct);
+            if (BeforeSwitch != null) await BeforeSwitch();
             Store = store;
             Paths = store.GetPaths(project);
             Refresh(project);

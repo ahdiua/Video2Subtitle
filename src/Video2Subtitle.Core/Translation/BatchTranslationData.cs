@@ -44,6 +44,8 @@ internal sealed class TranslationBatchRun
     public bool StoppedLocally { get; set; }
     public List<TranslationBatchRound> Rounds { get; init; } = [];
     public Dictionary<int, SavedLine> Accepted { get; init; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, SavedLine>? KanaCandidates { get; set; }
     public int Discarded { get; set; }
 
     internal GcsPath RoundRoot(int number)
@@ -103,7 +105,7 @@ internal static class BatchTranslationData
         (string)JsonNode.Parse(line)!["request"]!["contents"]![0]!["parts"]![0]!["text"]!, Json.IndependentBatch)!;
 
     internal static IEnumerable<BatchRequest> Requests(Cue[] cues, string system, LlmRoute route, int round,
-        Dictionary<int, SavedLine>? accepted = null, string? runId = null)
+        Dictionary<int, SavedLine>? accepted = null, string? runId = null, Dictionary<int, SavedLine>? kanaCandidates = null)
     {
         var edited = cues.Where(Translator.HasEditedTranslation).Select(c => new TranslatedLine(c.Id, c.Source, c.Translation)).ToArray();
         int segments = Math.Min(Translator.SegmentCount, cues.Length);
@@ -119,7 +121,9 @@ internal static class BatchTranslationData
                 var payload = new IndependentBatch(cues[Math.Max(start, offset - 6)..offset].Select(Translator.Source).ToArray(),
                     items, cues[next..Math.Min(end, next + 4)].Select(Translator.Source).ToArray(), edited);
                 string key = runId == null ? $"r{round}-{offset:D6}" : $"r{round}-{runId}-{offset:D6}";
-                var request = Request(route, system, JsonSerializer.Serialize(payload, Json.IndependentBatch), key);
+                string instruction = round == 2 && kanaCandidates != null && items.Any(s => kanaCandidates.ContainsKey(s.Id))
+                    ? system + "\n" + ChineseTextReview.KanaRetry : system;
+                var request = Request(route, instruction, JsonSerializer.Serialize(payload, Json.IndependentBatch), key);
                 var body = GeminiClient.RenderRequest(request, LlmSchema.TranslationItems);
                 body["labels"] = new JsonObject { ["v2s_key"] = key };
                 yield return new(request, body);

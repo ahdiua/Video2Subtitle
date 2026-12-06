@@ -7,6 +7,23 @@ namespace Video2Subtitle.Core.Translation;
 
 internal static class ChineseTextReview
 {
+    internal const string KanaNote = "译文混入日文假名，请复核";
+    internal const string KanaRetry = "上次中文译文混入日文假名。请用完整中文重译，去掉平假名、片假名并保留正确的专名译名。";
+
+    internal static bool HasKana(string? text) => text != null && text.EnumerateRunes().Any(r =>
+        (r.Value is >= 0x3041 and <= 0x30ff or >= 0x31f0 and <= 0x31ff or >= 0xff66 and <= 0xff9d or
+            >= 0x1aff0 and <= 0x1afff or >= 0x1b000 and <= 0x1b16f) &&
+        r.Value is not (0x30fc or 0xff70) && Rune.IsLetter(r));
+
+    internal static string? KanaReviewNote(string? note, bool required)
+    {
+        if (note == null) return required ? KanaNote : null;
+        var parts = note.Split('；');
+        if (parts.Contains(KanaNote) == required) return note;
+        string result = required ? (note.Length == 0 ? KanaNote : note + "；" + KanaNote) :
+            string.Join("；", parts.Where(s => s != KanaNote));
+        return result.Length == 0 ? null : result;
+    }
     // 只收录较有辨识度的音节，避开 min、long、pin 等同时是单位或常用英文的写法。
     private static readonly FrozenSet<string> Pinyin = (
         "lei fei luo ruo shuo guo kuo zhuo chuo shui zhui chui xiao xian xiang xing xiong xiu xuan xue xun " +

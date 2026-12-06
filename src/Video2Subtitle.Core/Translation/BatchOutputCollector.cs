@@ -141,9 +141,17 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             Dictionary<int, SavedLine> accepted = [];
             Translator.AcceptRows(o.Input.Items, o.Rows, run.Normalize, accepted);
             foreach (var item in o.Input.Items)
-                if (accepted.TryGetValue(item.Id, out var saved))
-                    run.Accepted.Add(item.Id, Translator.ValidateLine(new Models.Cue { Id = item.Id, Source = item.Src },
-                        saved, run.Chinese, ref discarded));
+            {
+                if (!accepted.TryGetValue(item.Id, out var saved)) continue;
+                var line = Translator.ValidateLine(new Models.Cue { Id = item.Id, Source = item.Src }, saved, run.Chinese, ref discarded);
+                if (round.Number == 1 && line.KanaReview)
+                    (run.KanaCandidates ??= [])[item.Id] = line;
+                else
+                {
+                    run.Accepted.Add(item.Id, line);
+                    run.KanaCandidates?.Remove(item.Id);
+                }
+            }
         }
         run.Discarded += discarded;
         round.KnownCost = known;

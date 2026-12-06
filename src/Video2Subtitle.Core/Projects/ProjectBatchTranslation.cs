@@ -89,7 +89,7 @@ public sealed partial class ProjectTranslation
                 throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : "缺少用于核对任务身份的全片参考，无法续译。");
             var bible = fixedBible ? await store.ReadBibleAsync(project, ct) :
                 (await new ProjectAnalysis(store, settings, client).RunLockedAsync(project, paths, cues, false, false,
-                    null, budget, correlation, progress, ct)).Bible;
+                    null, budget, correlation, progress, null, ct)).Bible;
             bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
             bool normalize = chinese && options.NormalizeChinesePunctuation;
             string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
@@ -134,6 +134,9 @@ public sealed partial class ProjectTranslation
                     project.InvalidateAfter(StageName.Translate);
                     project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, fingerprint)
                     { TranslationInputHash = CompletionHash(project, cues, bible, route, timing) };
+                    project.UsedBible = new(bible, project.Stages[StageName.Translate].TranslationInputHash!);
+                    project.PendingBibleTranslation = null;
+                    project.LastFullTranslation = BatchLedger(legacyResult, states.Select(s => s.Run));
                     await store.SaveLockedAsync(project, CancellationToken.None);
                 }
                 return new(legacyResult.Rounds[^1].Job, cues, legacyResult.Discarded, true);
@@ -169,6 +172,7 @@ public sealed partial class ProjectTranslation
                     AnalysisCost = prior?.AnalysisCost ?? 0m,
                     UpstreamSpendByRun = prior?.UpstreamSpendByRun is { } totals ? new(totals) : [],
                     ContinuedFrom = prior?.RunId, Accepted = prior == null ? [] : new(prior.Accepted), Discarded = prior?.Discarded ?? 0,
+                    KanaCandidates = prior?.KanaCandidates == null ? null : new(prior.KanaCandidates),
                     ReplacementRound = last?.Abandoned == true && inherit ? last.Number : null,
                     ConfirmedLegacyFiles = legacyNames,
                     InitialEdits = cues.Where(Translator.HasEditedTranslation).Select(c => new TranslatedLine(c.Id, c.Source, c.Translation)).ToArray(),
@@ -240,6 +244,9 @@ public sealed partial class ProjectTranslation
                 await Save();
                 project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, writeHash)
                 { TranslationInputHash = CompletionHash(project, committed, bible, route, timing) };
+                project.UsedBible = new(bible, project.Stages[StageName.Translate].TranslationInputHash!);
+                project.PendingBibleTranslation = null;
+                project.LastFullTranslation = BatchLedger(active, states.Select(s => s.Run));
                 await store.SaveLockedAsync(project, CancellationToken.None);
                 return new(job, committed, active.Discarded, false);
             }
@@ -275,6 +282,19 @@ public sealed partial class ProjectTranslation
         RenderPrompt(template, language, bible, limit, normalize)
         + "\n这是独立的批量请求。previous 和 following 仅含原文，edited 为全片人工接管条目，仅供参考。";
 
+    internal static TranslationLedger BatchLedger(TranslationBatchRun run, IEnumerable<TranslationBatchRun> history)
+    {
+        HashSet<string> visited = [], jobs = [];
+        while (visited.Add(run.RunId))
+        {
+            jobs.UnionWith(run.Rounds.Select(r => r.Job?.Name).OfType<string>());
+            if (run.ContinuedFrom == null) return new(null, jobs.ToArray());
+            if (history.FirstOrDefault(r => r.RunId == run.ContinuedFrom) is not { } parent) break;
+            run = parent;
+        }
+        return new(null, []);
+    }
+
     internal static string WriteFingerprint(string hash, string runId, Cue[] cues, SegmentationOptions options, bool chinese)
     {
         var inputs = new BatchWriteInputs(hash, runId, cues.Select(c => new TranslationCueInput(c.Id, c.Source, c.StartMs, c.EndMs,
@@ -300,8 +320,10 @@ public sealed partial class ProjectTranslation
                 if (!originals.TryGetValue(cue.Id, out var src) || Translator.HasEditedTranslation(src) ||
                     (cue.Source, cue.StartMs, cue.EndMs) != (src.Source, src.StartMs, src.EndMs))
                     throw new InvalidOperationException("字幕输入已变化，请重新运行 batch 翻译。");
-                var line = run.Accepted.GetValueOrDefault(cue.Id) ?? new(cue.Id, cue.Source, null, true, IsPlaceholder: true);
-                Translator.Apply(cue, line, options);
+                var line = run.Accepted.GetValueOrDefault(cue.Id) ?? run.KanaCandidates?.GetValueOrDefault(cue.Id) ??
+                    new(cue.Id, cue.Source, null, true, IsPlaceholder: true);
+                int discarded = 0;
+                Translator.Apply(cue, Translator.ValidateLine(cue, line, chinese, ref discarded), options);
             }
             return disk;
         }, ct);

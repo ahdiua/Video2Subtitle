@@ -240,7 +240,9 @@ public sealed partial class ProjectTranslationTests
         {
             Assert.Equal(project.Options.Translate, r.Route);
             Assert.Contains(Bible.Tone, r.System);
-            Assert.Equal("更口语一点", Input(r).Feedback);
+            Assert.Equal("用户对现有译文不满意，要求：更口语一点。请按要求给出新的译法。", Input(r).Feedback);
+            Assert.Contains("current", r.System);
+            Assert.All(Input(r).Items, item => Assert.Equal($"旧{item.Id}", item.Current));
         });
         Assert.Equal(ids, fake.Requests.SelectMany(r => Input(r).Items).Select(i => i.Id));
         var first = Input(fake.Requests[0]);

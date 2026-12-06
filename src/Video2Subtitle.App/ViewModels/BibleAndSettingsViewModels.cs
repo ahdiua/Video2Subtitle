@@ -9,6 +9,7 @@ namespace Video2Subtitle.App.ViewModels;
 
 public sealed partial class CharacterRow : ObservableObject
 {
+    internal Video2Subtitle.Core.Models.Character? Original { get; init; }
     [ObservableProperty]
     public partial string Source { get; set; } = "";
 
@@ -24,6 +25,7 @@ public sealed partial class CharacterRow : ObservableObject
 
 public sealed partial class TermRow : ObservableObject
 {
+    internal Video2Subtitle.Core.Models.Term? Original { get; init; }
     [ObservableProperty]
     public partial string Source { get; set; } = "";
 
@@ -54,28 +56,17 @@ public sealed partial class BibleViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDirty { get; set; }
 
-    [RelayCommand]
-    private void AddCharacter() => Characters.Add(new CharacterRow());
+    [RelayCommand(CanExecute = nameof(IsEditable))]
+    private void AddCharacter() { if (IsEditable) Characters.Add(new CharacterRow()); }
 
-    [RelayCommand]
-    private void RemoveCharacter(CharacterRow row) => Characters.Remove(row);
+    [RelayCommand(CanExecute = nameof(IsEditable))]
+    private void RemoveCharacter(CharacterRow row) { if (IsEditable) Characters.Remove(row); }
 
-    [RelayCommand]
-    private void AddTerm() => Terms.Add(new TermRow());
+    [RelayCommand(CanExecute = nameof(IsEditable))]
+    private void AddTerm() { if (IsEditable) Terms.Add(new TermRow()); }
 
-    [RelayCommand]
-    private void RemoveTerm(TermRow row) => Terms.Remove(row);
-
-    /// <summary>用当前术语表重新翻译全片。</summary>
-    [RelayCommand]
-    private void Retranslate()
-    {
-    }
-
-    [RelayCommand]
-    private void Reanalyze()
-    {
-    }
+    [RelayCommand(CanExecute = nameof(IsEditable))]
+    private void RemoveTerm(TermRow row) { if (IsEditable) Terms.Remove(row); }
 }
 
 public sealed partial class LlmRouteRow : ObservableObject

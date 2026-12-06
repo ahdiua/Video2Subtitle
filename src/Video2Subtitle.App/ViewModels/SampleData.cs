@@ -107,6 +107,8 @@ internal static class SampleData
         vm.Cues[5].Issue = "原文疑似识别错误";
         vm.Cues[5].SourceFix = "忘れるのも忘れられるのも どっちもクソくらえだ";
         vm.SelectedCue = vm.Cues[19];
+        vm.EditStartText = vm.SelectedCue.StartText;
+        vm.EditEndText = vm.SelectedCue.EndText;
         vm.CountText = "412 条";
         vm.IssueCountText = "7 条待处理";
         vm.IsMpvConnected = true;

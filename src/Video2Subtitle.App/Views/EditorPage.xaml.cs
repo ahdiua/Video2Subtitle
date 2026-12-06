@@ -119,6 +119,8 @@ public sealed partial class EditorPage : Page
             return;
         }
 
+        // 输入中暂停跟随播放，免得还没提交就被换到别的条目
+        ViewModel.NotifyEditing();
         if (e.Key == VirtualKey.Enter)
         {
             if (box == StartBox)

@@ -3,6 +3,7 @@ using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
+using Video2Subtitle.Core.Editing;
 
 namespace Video2Subtitle.Core.Projects;
 
@@ -24,7 +25,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         var project = await store.ReadSegmentedAsync(file, paths, ct);
         var cues = await store.ReadCuesAsync(project, ct);
         var result = await RunLockedAsync(project, paths, cues, force, evaluation, routeOverride, budget,
-            correlationPrefix ?? Guid.NewGuid().ToString("N"), null, ct);
+            correlationPrefix ?? Guid.NewGuid().ToString("N"), null, null, ct);
         return ChineseTextReview.IsChinese(project.Options.TargetLanguage)
             ? result with { SuspiciousFields = ChineseTextReview.BibleFields(result.Bible) } : result;
     }
@@ -41,7 +42,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
 
     internal async Task<AnalysisResult> RunLockedAsync(Project project, ProjectPaths paths, Cue[] cues, bool force,
         bool evaluation, LlmRoute? routeOverride, LlmCostBudget? budget, string correlationPrefix,
-        Action<string>? progress, CancellationToken ct)
+        Action<string>? progress, string? reviewedBibleHash, CancellationToken ct)
     {
         var route = routeOverride ?? project.Options.Analyze;
         var (prompt, parts, hash) = Inputs(project.Options.TargetLanguage, cues, route);
@@ -67,6 +68,8 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             progress?.Invoke(File.Exists(paths.Bible) ? "全片分析输入已更新，正在重新分析。" : "项目缺少 bible.json，正在进行全片分析。");
             var analyzer = new FilmAnalyzer(client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths), route, prompt, budget)
                 { PartProgress = PartProgress };
+            if (force && !evaluation && reviewedBibleHash == null)
+                reviewedBibleHash = File.Exists(paths.Bible) ? await EditorStore.FileHashAsync(paths.Bible, token) : "";
             var bible = await analyzer.AnalyzeAsync(parts, correlationPrefix, token);
             if (!evaluation)
             {
@@ -82,8 +85,15 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
                         return new(latest, cues, true, true);
                     }
                 }
-                await store.WriteBibleAsync(project, bible, token);
+                if (reviewedBibleHash == null) await store.WriteBibleAsync(project, bible, token);
+                else
+                {
+                    var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(bible, V2sJsonContext.Readable.FilmBible);
+                    try { await BibleStore.WriteReviewedAsync(paths.Bible, bytes, reviewedBibleHash, token); }
+                    catch (EditorConflictException) { project.PendingBibleHash = null; throw; }
+                }
                 project.GeneratedBibleHash = project.PendingBibleHash;
+                project.LastAnalysis = new(DateTimeOffset.UtcNow, route.Model);
                 project.PendingBibleHash = null;
             }
             return new(bible, cues, false, false);

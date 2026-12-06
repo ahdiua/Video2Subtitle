@@ -22,6 +22,9 @@ public sealed partial class BiblePage : Page
         }
     }
 
+    private void ShowInEditor_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.ShowInEditorCommand.Execute((sender as FrameworkElement)?.DataContext);
+
     private void RemoveTerm_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is TermRow row)

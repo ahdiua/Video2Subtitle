@@ -90,13 +90,14 @@ public sealed partial class ProjectViewModel
         (uint)SourceLanguageIndex < sourceCodes.Count && (uint)TargetLanguageIndex < targetCodes.Count &&
         (uint)PresetIndex < Presets.Length && (uint)LayoutIndex < Layouts.Length;
     internal bool HasExportOptions => (ExportAss || ExportSrt) && (uint)LayoutIndex < Layouts.Length;
+    internal ExportOptions PreviewOptions() => new((SubtitleLayout)LayoutIndex);
     internal ExportOptions CurrentExport() => HasExportOptions
-        ? new((SubtitleLayout)LayoutIndex, Format: ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt)
+        ? PreviewOptions() with { Format = ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt }
         : throw new InvalidOperationException("请先在项目页选择 ASS 或 SRT。");
     internal Task EditorSavedAsync() => RefreshPlanAsync(preserveError: true);
     internal void EditorProgress(PipelineProgress value)
     {
-        Append("翻译", value.Message);
+        Append(WorkspaceProgress.Name(value.Stage), value.Message);
         CostText = WorkspaceProgress.Cost(initialCost + value.TotalCost);
         RunCostText = WorkspaceProgress.RunCost(value.TotalCost);
     }

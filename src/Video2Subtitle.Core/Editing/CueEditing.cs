@@ -16,6 +16,7 @@ public static class CueEditing
     {
         var copy = cue with { Translation = string.IsNullOrWhiteSpace(text) ? null : text };
         copy.Flags &= ~(CueFlags.Edited | CueFlags.NeedsReview | CueFlags.IncompleteTranslation);
+        copy.ReviewNote = ChineseTextReview.KanaReviewNote(copy.ReviewNote, false);
         if (copy.Translation != null) copy.Flags |= CueFlags.Edited;
         return copy;
     }
@@ -132,6 +133,11 @@ public static class CueEditing
         Translator.UpdateFlags(c, options);
         TimingPolisher.UpdateShortFlag(c, options);
         if (chinese && ChineseTextReview.Suspicious(c.Translation, c.Source)) c.Flags |= CueFlags.NeedsReview;
+        if (chinese && ChineseTextReview.HasKana(c.Translation))
+        {
+            c.Flags |= CueFlags.NeedsReview;
+            c.ReviewNote = ChineseTextReview.KanaReviewNote(c.ReviewNote, true);
+        }
         return c;
     }
 
@@ -151,7 +157,7 @@ public static class CueEditing
         if (c.Flags.HasFlag(CueFlags.NeedsReview))
         {
             if (ChineseTextReview.Suspicious(c.Translation, c.Source)) issues.Add("译文疑似混入韩文或拼音，请复核");
-            else if (c.SourceFix == null) issues.Add("译文需要复核");
+            else if (c.SourceFix == null && c.ReviewNote?.Contains(ChineseTextReview.KanaNote, StringComparison.Ordinal) != true) issues.Add("译文需要复核");
         }
         if (c.ReviewNote != null) issues.Add(c.ReviewNote);
         return issues.Count == 0 ? null : string.Join("；", issues);

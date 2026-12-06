@@ -40,11 +40,23 @@ public partial class App : Application
             .AddSingleton(settings)
             .AddSingleton<ProjectSession>()
             .AddSingleton<PipelineHost>()
+            .AddSingleton<PageNavigation>()
             .AddSingleton(_ => new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) })
             .AddSingleton<ConnectionTester>()
-            .AddSingleton(sp => demo ? SampleData.Editor() : new EditorViewModel(settings, sp.GetRequiredService<ProjectSession>(),
-                sp.GetRequiredService<PipelineHost>(), sp.GetRequiredService<ProjectViewModel>()))
-            .AddSingleton(_ => SampleData.Bible())
+            .AddSingleton(sp =>
+            {
+                var editor = demo ? SampleData.Editor() : new EditorViewModel(settings, sp.GetRequiredService<ProjectSession>(),
+                    sp.GetRequiredService<PipelineHost>(), sp.GetRequiredService<ProjectViewModel>());
+                editor.Navigation = sp.GetRequiredService<PageNavigation>();
+                return editor;
+            })
+            .AddSingleton(sp =>
+            {
+                var bible = demo ? SampleData.Bible() : new BibleViewModel(sp.GetRequiredService<ProjectSession>(), settings,
+                    sp.GetRequiredService<PipelineHost>(), sp.GetRequiredService<ProjectViewModel>());
+                bible.Navigation = sp.GetRequiredService<PageNavigation>();
+                return bible;
+            })
             .AddSingleton(sp => demo ? SampleData.Project() :
                 new ProjectViewModel(settings, sp.GetRequiredService<ProjectSession>(), sp.GetRequiredService<PipelineHost>()))
             .AddSingleton(sp =>
@@ -57,7 +69,14 @@ public partial class App : Application
             .BuildServiceProvider();
         Window = new MainWindow();
         Window.Activate();
-        Get<EditorViewModel>();
+        var editor = Get<EditorViewModel>();
+        var bible = Get<BibleViewModel>();
+        if (!demo)
+        {
+            var session = Get<ProjectSession>();
+            session.BeforeSwitch = editor.ClosePlayerAsync;
+            session.FlushEditor = settings.FlushEditor = async ct => { await editor.FlushAsync(ct); await bible.FlushAsync(ct); };
+        }
         if (loadError != null) Report(new InvalidDataException("设置文件读取失败。本次使用临时设置，请检查 settings.json。", loadError));
         await Task.WhenAll(Get<ProjectViewModel>().InitializeAsync(), Get<SettingsViewModel>().InitializeAsync());
         // 开发期：V2S_OPEN 指定启动后直接打开的视频，便于截图自查

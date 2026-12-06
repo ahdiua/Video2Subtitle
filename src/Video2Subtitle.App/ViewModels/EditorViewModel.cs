@@ -72,12 +72,12 @@ public sealed partial class EditorViewModel : ObservableObject
     public ObservableCollection<CueRowViewModel> Cues { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(PlayheadMs), nameof(SelectionTitle), nameof(SelectionRange))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(PlayheadMs), nameof(PlayerPositionMs), nameof(SelectionTitle), nameof(SelectionRange))]
     public partial CueRowViewModel? SelectedCue { get; set; }
 
     public bool HasSelection => SelectedCue is not null;
 
-    public long PlayheadMs => SelectedCue?.StartMs ?? -1;
+    public long PlayheadMs => PlayerPositionMs;
 
     public string SelectionTitle => HasMultipleSelection ? $"已选 {buffer.Selection.Length} 条" : SelectedCue is { } c ? $"第 {c.Index} 条" : "";
 
@@ -119,16 +119,12 @@ public sealed partial class EditorViewModel : ObservableObject
     public partial string SavedText { get; set; } = "";
 
     // ---- 命令（逻辑由 codex 实现） ----
-    [RelayCommand]
-    private void PreviewInMpv()
-    {
-    }
-
     /// <summary>片轴点击/拖动：选中该时刻所在或之后最近的一条，并让 mpv 跳转。</summary>
     [RelayCommand]
     private void SeekTo(long ms)
     {
         SelectedCue = Cues.FirstOrDefault(c => c.EndMs > ms) ?? Cues.LastOrDefault();
+        if (IsMpvConnected) ScheduleSeek(ms);
     }
 
 }

@@ -69,7 +69,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         // 评测使用固定 bible。缺失时只在内存里分析，预算与翻译共享。
         FilmBible bible = evaluation && File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) :
             (await new ProjectAnalysis(store, settings, llm).RunLockedAsync(project, paths, cues, false, evaluation,
-                null, budget, correlationPrefix, progress, ct)).Bible;
+                null, budget, correlationPrefix, progress, null, ct)).Bible;
         bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
         if (chinese && progress != null && ChineseTextReview.BibleFields(bible) is { Length: > 0 } fields)
             progress($"全片参考疑有异常字符，请复核：{string.Join("、", fields)}。");
@@ -133,6 +133,10 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
                         cue.Flags |= CueFlags.NeedsReview;
                     return cue;
                 }).ToArray(), token);
+                project.UsedBible = new(bible, hash);
+                project.PendingBibleTranslation = null;
+                if (batches.Any(b => !b.Cached && b.Count > 0))
+                    project.LastFullTranslation = new(correlationPrefix + "/translate/", []);
             }
             return new(cues, batches, false);
         }

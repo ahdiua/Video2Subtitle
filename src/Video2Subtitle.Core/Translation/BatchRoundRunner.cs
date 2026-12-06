@@ -52,7 +52,7 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
         var root = run.RoundRoot(number);
         var round = new TranslationBatchRound { Number = number, Display = $"v2s-{run.RunId}-r{number}",
             InputUri = root.Child("input.jsonl").ToString(), OutputUri = root.Child("output").ToString() };
-        var (count, estimate) = await BatchTranslationData.WriteInputAsync(InputFile(round), BatchTranslationData.Requests(cues, system, run.Route, number, run.Accepted, run.RunId),
+        var (count, estimate) = await BatchTranslationData.WriteInputAsync(InputFile(round), BatchTranslationData.Requests(cues, system, run.Route, number, run.Accepted, run.RunId, run.KanaCandidates),
             run.Price, run.Location != "global", ct);
         round.RequestCount = count;
         round.Estimate = estimate;

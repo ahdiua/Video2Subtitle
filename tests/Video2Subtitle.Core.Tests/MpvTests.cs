@@ -1,0 +1,281 @@
+using System.Collections.Concurrent;
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Video2Subtitle.Core.Editing;
+using Video2Subtitle.Core.Export;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Players;
+using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Settings;
+using Xunit;
+
+namespace Video2Subtitle.Core.Tests;
+
+public sealed class MpvTests : IDisposable
+{
+    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-player-");
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    public void Dispose() => directory.Delete(true);
+    private static StreamWriter Writer(Stream stream) => new(stream, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
+    private static async Task<JsonObject> Read(StreamReader reader, CancellationToken ct) =>
+        JsonNode.Parse(await reader.ReadLineAsync(ct) ?? throw new EndOfStreamException())!.AsObject();
+    private static string Reply(JsonObject request, JsonNode? data = null) => new JsonObject
+        { ["request_id"] = request["request_id"]!.DeepClone(), ["error"] = "success", ["data"] = data }.ToJsonString();
+
+    [Fact]
+    public async Task PipeMatchesReversedRepliesEventsTimeoutAndDisconnect()
+    {
+        string name = $"v2s-test-{Guid.NewGuid():N}";
+        using var endpoint = new FakeMpvPipe(name);
+        var accept = endpoint.AcceptAsync(Ct);
+        await using var ipc = new MpvIpc(await endpoint.ConnectAsync(name, Ct), TimeSpan.FromMilliseconds(500));
+        using var server = await accept;
+        var eventSeen = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ipc.Event += e => eventSeen.TrySetResult(e.GetProperty("event").GetString()!);
+        ipc.Start();
+        using var input = new StreamReader(server, leaveOpen: true);
+        var output = Writer(server);
+        var first = ipc.CommandAsync(new("get_property", "pause"), Ct);
+        var a = await Read(input, Ct);
+        var second = ipc.CommandAsync(new("get_property", "sid"), Ct);
+        var b = await Read(input, Ct);
+        await output.WriteLineAsync(Reply(b, 17));
+        await output.WriteLineAsync("""{"event":"file-loaded"}""");
+        await output.WriteLineAsync(Reply(a, true));
+        Assert.True((await first).GetBoolean());
+        Assert.Equal(17, (await second).GetInt32());
+        Assert.Equal("file-loaded", await eventSeen.Task.WaitAsync(Ct));
+        var late = ipc.CommandAsync(new("late"), Ct);
+        var outdated = await Read(input, Ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => late);
+        await output.WriteLineAsync(Reply(outdated));
+        var abandoned = ipc.CommandAsync(new("pending"), Ct);
+        await Read(input, Ct);
+        server.Close();
+        await Assert.ThrowsAnyAsync<IOException>(() => abandoned);
+    }
+
+    private sealed class FakeProcess(bool profile, string preview) : IProcessRunner
+    {
+        public int Probes;
+        public List<string[]> Launches { get; } = [];
+        public FakeMpvPipe? Endpoint;
+        public ConcurrentQueue<string> Commands { get; } = new();
+        public TaskCompletionSource Paused { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool CloseOnToggle;
+        public TaskCompletionSource? PauseEntered, ReleasePause;
+        public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
+        {
+            if (request.ArgumentList.Contains("--profile=help"))
+            {
+                Probes++;
+                return new(0, profile ? "Available profiles:\n  upscale-off\n" : "  my-upscale-off", "");
+            }
+            var args = request.ArgumentList.ToArray();
+            Launches.Add(args);
+            string pipe = args.Single(a => a.StartsWith("--input-ipc-server=")).Split('\\')[^1];
+            using var endpoint = Endpoint = new FakeMpvPipe(pipe);
+            using var server = await endpoint.AcceptAsync(ct);
+            using var input = new StreamReader(server, leaveOpen: true);
+            using var output = Writer(server);
+            bool playing = false;
+            bool loaded = false;
+            while (true)
+            {
+                var req = await Read(input, ct);
+                var command = req["command"]!.AsArray();
+                Commands.Enqueue(command.ToJsonString());
+                JsonNode? data = null;
+                string? op = (string?)command[0];
+                if (op == "get_property")
+                {
+                    if (!loaded)
+                    {
+                        loaded = true;
+                        await output.WriteLineAsync(new JsonObject { ["request_id"] = req["request_id"]!.DeepClone(),
+                            ["error"] = "property unavailable" }.ToJsonString());
+                        continue;
+                    }
+                    data = new JsonArray(new JsonObject { ["type"] = "sub", ["id"] = 3 },
+                        new JsonObject { ["type"] = "sub", ["id"] = 4, ["external-filename"] = "other.ass" },
+                        new JsonObject { ["type"] = "sub", ["id"] = 9, ["external-filename"] = preview });
+                }
+                if (op == "set_property" && (string?)command[1] == "pause" && PauseEntered?.TrySetResult() == true)
+                    await ReleasePause!.Task.WaitAsync(ct);
+                await output.WriteLineAsync(Reply(req, data));
+                if (op == "quit") break;
+                if (op == "cycle" && CloseOnToggle)
+                {
+                    await output.WriteLineAsync("""{"event":"end-file","reason":"quit"}""");
+                    await output.WriteLineAsync("""{"event":"shutdown"}""");
+                    break;
+                }
+                if (op != "set_property" || (string?)command[1] != "pause") continue;
+                bool pause = (bool)command[2]!;
+                await output.WriteLineAsync(new JsonObject { ["event"] = "property-change", ["name"] = "pause", ["data"] = pause }.ToJsonString());
+                if (playing && pause) Paused.TrySetResult();
+                if (!pause)
+                {
+                    playing = true;
+                    await output.WriteLineAsync("""{"event":"property-change","name":"time-pos","data":1.45}""");
+                    if (PauseEntered == null) await output.WriteLineAsync("""{"event":"property-change","name":"time-pos","data":2.05}""");
+                }
+            }
+            return new(0, "", "");
+        }
+    }
+
+    [Fact]
+    public async Task SelectionDuringDelayedIntervalPlayPausesAtLatestSelectedRow()
+    {
+        string path = Path.Combine(directory.FullName, "fake.exe");
+        await File.WriteAllBytesAsync(path, [], Ct);
+        var fake = new FakeProcess(false,"preview.ass") { PauseEntered = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            ReleasePause = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        await using var player = new MpvController(new() {MpvPath=path,MpvDisableUpscale=false})
+            { Runner=fake, ConnectPipe=(n,ct)=>fake.Endpoint!.ConnectAsync(n,ct) };
+        await player.StartAsync("fixture.mkv","preview.ass",0,Ct);
+        var play = player.PlayAsync(1000,2000,Ct);
+        await fake.PauseEntered.Task.WaitAsync(TimeSpan.FromSeconds(3),Ct);
+        var select = player.SeekAsync(5000,Ct);
+        var latest = player.SeekAsync(6000,Ct);
+        fake.ReleasePause.SetResult();
+        await Task.WhenAll(play,select,latest);
+        var actions = fake.Commands.Select(x => JsonNode.Parse(x)!.AsArray())
+            .Where(c => (string?)c[0] == "seek" || (string?)c[0] == "set_property" && (string?)c[1] == "pause").ToArray();
+        string[] expected = ["""["set_property","pause",true]""","""["seek",1,"absolute+exact"]""","""["set_property","pause",false]""",
+            """["set_property","pause",true]""","""["seek",5,"absolute+exact"]""","""["seek",6,"absolute+exact"]"""];
+        Assert.Equal(expected.Length, actions.Length);
+        for (int i = 0; i < expected.Length; i++) Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected[i]), actions[i]), actions[i].ToString());
+    }
+
+    [Fact]
+    public async Task UserClosesPlayerAndShutdownClearsConnection()
+    {
+        string path = Path.Combine(directory.FullName, "fake.exe");
+        await File.WriteAllBytesAsync(path, [], Ct);
+        var fake = new FakeProcess(false, "preview.ass") { CloseOnToggle = true };
+        await using var player = new MpvController(new() { MpvPath = path, MpvDisableUpscale = false })
+            { Runner = fake, ConnectPipe = (n, ct) => fake.Endpoint!.ConnectAsync(n, ct) };
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        player.Changed += s => { if (!s.Connected) closed.TrySetResult(); };
+        await player.StartAsync("fixture.mkv", "preview.ass", 0, Ct);
+        await player.TogglePauseAsync(Ct);
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(2), Ct);
+        Assert.False(player.State.Connected);
+        Assert.True(player.State.Paused);
+        Assert.Equal(0, fake.Probes);
+    }
+
+    private sealed class StartupProcess(bool exit) : IProcessRunner
+    {
+        public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
+        {
+            if (!exit) await Task.Delay(System.Threading.Timeout.Infinite, ct);
+            request.OnError?.Invoke("测试配置无法载入");
+            return new(3, "", "");
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StartupReportsEarlyStderrOrPipeTimeout(bool exit)
+    {
+        string path = Path.Combine(directory.FullName, "stub.exe");
+        await File.WriteAllBytesAsync(path, [], Ct);
+        await using var player = new MpvController(new() { MpvPath = path, MpvDisableUpscale = false })
+        {
+            Runner = new StartupProcess(exit), Timeout = TimeSpan.FromMilliseconds(150),
+            ConnectPipe = async (_, ct) => { await Task.Delay(System.Threading.Timeout.Infinite, ct); return Stream.Null; }
+        };
+        var error = await Record.ExceptionAsync(() => player.StartAsync("video", "temp.ass", 0, Ct));
+        Assert.Contains(exit ? "测试配置无法载入" : "超时", error!.Message);
+        Assert.False(player.State.Connected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LaunchUsesOwnPipeExternalSidAndPausesAtEnd(bool profile)
+    {
+        string exe = Path.Combine(directory.FullName, "fake mpv.exe"), preview = Path.Combine(directory.FullName, "preview file.ass");
+        await File.WriteAllBytesAsync(exe, [], Ct);
+        var fake = new FakeProcess(profile, preview);
+        for (int i = 0; i < 2; i++)
+        {
+            await using var player = new MpvController(new() { MpvPath = exe, MpvDisableUpscale = true })
+                { Runner = fake, ConnectPipe = (name, ct) => fake.Endpoint!.ConnectAsync(name, ct) };
+            await player.StartAsync("some video.mkv", preview, 1250, Ct);
+            Assert.True(player.State.Connected);
+            await player.ReloadAsync(Ct);
+            if (i == 0)
+            {
+                await player.PlayAsync(1000, 2000, Ct);
+                await fake.Paused.Task.WaitAsync(TimeSpan.FromSeconds(3), Ct);
+                Assert.Equal(2050, player.State.PositionMs);
+            }
+        }
+        Assert.Equal(1, fake.Probes);
+        var args = fake.Launches[0];
+        Assert.Contains("--sub-file=" + preview, args);
+        Assert.Contains("--sub-auto=no", args);
+        Assert.Contains("--start=1.25", args);
+        Assert.Contains("--keep-open=yes", args);
+        Assert.Contains("some video.mkv", args);
+        Assert.Equal(profile, args.Contains("--profile=upscale-off"));
+        Assert.NotEqual(fake.Launches[0][0], fake.Launches[1][0]);
+        Assert.Contains("""["observe_property",1,"time-pos"]""", fake.Commands);
+        Assert.Contains("""["observe_property",2,"pause"]""", fake.Commands);
+        Assert.Contains("""["set_property","sid",9]""", fake.Commands);
+        Assert.Contains("""["sub-reload",9]""", fake.Commands);
+        Assert.Contains("""["quit"]""", fake.Commands);
+    }
+
+    [Fact]
+    public async Task PreviewDebouncesAndUsesExportStyleLayoutAndLatestCues()
+    {
+        var paths = new ProjectPaths(directory.FullName);
+        int reloads = 0;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var subs = new PreviewSubtitles(paths, _ => { reloads++; done.TrySetResult(); return Task.CompletedTask; });
+        var p = new Project { Id = "film", VideoPath = Path.Combine(directory.FullName, "film.mkv") };
+        var cue = new Cue { Id = 10, Source = "原文", StartMs = 100, EndMs = 2000, Translation = "初稿" };
+        var options = new ExportOptions(SubtitleLayout.TranslationOnly, Style: "ass-default");
+        var latest = cue with { Translation = "校对定稿" };
+        subs.Update(p, new(), options, [cue]);
+        subs.Update(p, new(), options, [latest]);
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(3), Ct);
+        var content = await File.ReadAllTextAsync(subs.Path, Ct);
+        Assert.Contains("校对定稿", content);
+        Assert.DoesNotContain("初稿", content);
+        Assert.DoesNotContain("原文", content);
+        Assert.Equal(1, reloads);
+        Assert.Equal(AssWriter.Write([latest], p.Media, SubtitleLayout.TranslationOnly, AssStyle.Load("ass-default"),
+            new AppSettings().Anime.TranslationLimit, p.Options.SourceLanguage, p.Options.TargetLanguage, Ct), content);
+        await subs.CloseAsync();
+        Assert.False(File.Exists(subs.Path));
+    }
+
+    [Fact]
+    public void PlaybackFollowsOnlyActiveCueAndEditorTimeUsesUndoableMillisecondBoundaries()
+    {
+        Cue[] cues = [new() { Id = 9, Source = "a", StartMs = 200, EndMs = 1200 }];
+        var state = new PlayerState(true, 777, false);
+        Assert.Same(cues[0], PlaybackEditing.Follow(cues, state, true, TimeSpan.FromSeconds(2)));
+        Assert.Null(PlaybackEditing.Follow(cues, state, true, TimeSpan.FromMilliseconds(1999)));
+        Assert.Null(PlaybackEditing.Follow(cues, state with { Paused = true }, true, TimeSpan.MaxValue));
+        Assert.Null(PlaybackEditing.Follow(cues, state, false, TimeSpan.MaxValue));
+        Assert.Null(PlaybackEditing.Follow(cues, state with { PositionMs = 1200 }, true, TimeSpan.MaxValue));
+        var buffer = new EditorBuffer(cues);
+        buffer.Edit([PlaybackEditing.SetBoundary(cues[0], 777, true, 2000)], [9]);
+        Assert.Equal(777, buffer.Cues[0].StartMs);
+        buffer.Undo();
+        Assert.Equal(200, buffer.Cues[0].StartMs);
+        Assert.Equal(999, PlaybackEditing.SetBoundary(cues[0], 999, false, 2000).EndMs);
+        Assert.Throws<ArgumentException>(() => PlaybackEditing.SetBoundary(cues[0], 1800, true, 2000));
+    }
+}

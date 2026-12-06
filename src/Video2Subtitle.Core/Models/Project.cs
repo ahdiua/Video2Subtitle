@@ -13,7 +13,22 @@ public sealed record StageState(StageStatus Status, DateTimeOffset UpdatedUtc, s
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool EditorFinalized { get; init; }
 }
-public sealed record EditorCommit(string FileHash, StageState? Analysis, StageState? Translation, int[] ChangedIds, string CuesHash);
+public sealed record BibleReference(FilmBible Bible, string TranslationHash);
+public sealed record TranslationLedger(string? Prefix, string[] Jobs);
+public sealed record AnalysisStamp(DateTimeOffset Time, string Model);
+public sealed record BibleEditCommit(string FileHash, StageState Analysis);
+public sealed record BibleTranslationRun(string InputHash, Guid RunId);
+public sealed record EditorCommit(string FileHash, StageState? Analysis, StageState? Translation, int[] ChangedIds, string CuesHash)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BibleReference? UsedBible { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? FinishedBibleRun { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReviewedBibleFileHash { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TranslationLedger? FullLedger { get; init; }
+}
 public sealed record EditorCacheFallback(string DestinationHash, string[] SourceHashes);
 public sealed record ForcedRunCheckpoint(string OptionsHash, StageName NextStage, bool Started = false,
     StageState? Before = null, string? TranslatedCuesHash = null);
@@ -41,7 +56,17 @@ public sealed class Project
     public MediaInfo Media { get; set; } = new();
     public ProjectOptions Options { get; set; } = new();
     public string? GeneratedBibleHash { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BibleReference? UsedBible { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TranslationLedger? LastFullTranslation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AnalysisStamp? LastAnalysis { get; set; }
     public string? PendingBibleHash { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BibleEditCommit? PendingBibleEdit { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BibleTranslationRun? PendingBibleTranslation { get; set; }
     public Guid TranslationCacheGeneration { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public EditorCacheFallback? EditorCacheFallback { get; set; }
@@ -58,6 +83,11 @@ public sealed class Project
     public void ResetStages()
     {
         EditorCacheFallback = null;
+        UsedBible = null;
+        LastFullTranslation = null;
+        LastAnalysis = null;
+        PendingBibleEdit = null;
+        PendingBibleTranslation = null;
         PendingEdit = null;
         PendingPipelineBatchFrom = null;
         ExportContentHashes = null;

@@ -16,20 +16,27 @@ internal sealed record AnalysisInputs(string Transcript, LlmRoute Route, string 
 internal sealed record TranslationCueInput(int Id, string Source, long StartMs, long EndMs, bool Edited, string? Translation, string? SourceFix);
 internal sealed record TranslationInputs(TranslationCueInput[] Cues, LlmRoute Route, string PromptHash,
     int TranslationLimit, double CpsWarningThreshold, bool NormalizePunctuation, int Version);
-internal sealed record SourceLine(int Id, string Src, decimal Dur);
+internal sealed record BibleRevisionInputs(string Cues, string Bible, string? Used, string Completion, string Instructions, string Feedback, bool All);
+internal sealed record SourceLine(int Id, string Src, decimal Dur)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Current { get; init; }
+}
 internal sealed record TranslatedLine(int Id, string Src, string? Zh);
 internal sealed record BatchInput(TranslatedLine[] Previous, SourceLine[] Items, SourceLine[] Following,
     TranslatedLine[] Edited, string? Feedback = null);
 internal sealed record TranslationItem(int? Id, string? Zh, [property: JsonPropertyName("src_fix")] string? SourceFix = null);
 internal sealed record TranslationAnswer(TranslationItem[]? Items);
 internal sealed record SavedLine(int Id, string Translation, string? SourceFix, bool NeedsReview,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsPlaceholder = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsPlaceholder = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KanaReview = false);
 internal sealed record CachedTranslation(string InputHash, SavedLine[] Lines, bool FirstPassValid, int DiscardedSourceFixes = 0);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(AnalysisAnswer))]
 [JsonSerializable(typeof(AnalysisInputs))]
 [JsonSerializable(typeof(TranslationInputs))]
+[JsonSerializable(typeof(BibleRevisionInputs))]
 [JsonSerializable(typeof(TranslationAnswer))]
 [JsonSerializable(typeof(BatchInput))]
 [JsonSerializable(typeof(CachedTranslation))]

@@ -4,12 +4,15 @@ using Video2Subtitle.Core.Export;
 using Video2Subtitle.Core.Models;
 using System.Diagnostics;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Editing;
+using Video2Subtitle.Core.Llm;
 
 namespace Video2Subtitle.Core.Workspace;
 
 public sealed class PipelineHost(WorkspaceSettings? workspace = null)
 {
     internal Func<ProjectStore, AppSettings, ProjectTranslation> CreateTranslation { get; init; } = (store, settings) => new(store, settings);
+    internal Func<ProjectStore, AppSettings, ProjectAnalysis> CreateAnalysis { get; init; } = (store, settings) => new(store, settings);
     internal Func<ProjectStore, AppSettings, RunPlan, PipelineRunner> CreateRunner { get; init; } =
         (store, settings, reviewed) => new(settings, new ProjectStages(store, settings) { Reviewed = reviewed });
     private readonly object gate = new();
@@ -17,6 +20,59 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
     private Task<PipelineResult>? active;
     public Task<PipelineResult>? Active { get { lock (gate) return active; } }
     public event Action<bool>? RunningChanged;
+
+    public Task<BibleTranslationResult?> TranslateBibleAsync(ProjectSession session, AppSettings settings, BibleDocument reviewed,
+        bool all, Func<string, Task<bool>> confirm, IProgress<PipelineProgress> progress, CancellationToken ct) =>
+        TranslateBibleAsync(session, settings, reviewed, all, null, confirm, progress, ct);
+
+    public async Task<BibleTranslationResult?> TranslateBibleAsync(ProjectSession session, AppSettings settings, BibleDocument reviewed,
+        bool all, string? hint, Func<string, Task<bool>> confirm, IProgress<PipelineProgress> progress, CancellationToken ct)
+    {
+        var service = CreateTranslation(session.Store!, settings);
+        BibleTranslationResult? result = null;
+        await RunExclusiveAsync(async token =>
+        {
+            var timer = Stopwatch.StartNew();
+            string estimate = reviewed.Estimate is decimal amount ? $"预计费用 ${amount:0.####}" : "无法估算";
+            if (!all || await confirm($"将重译全片并保留人工译文。{estimate}。"))
+                result = await Task.Run(() => service.TranslateBibleAsync(reviewed, all, hint, progress, token), token);
+            return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus>(), result?.Cost ?? 0, 0, timer.Elapsed, []);
+        }, ct);
+        return result;
+    }
+
+    public async Task<bool> ReanalyzeAsync(ProjectSession session, AppSettings settings, BibleDocument reviewed,
+        Func<string, Task<bool>> confirm, IProgress<PipelineProgress> progress, CancellationToken ct)
+    {
+        var store = session.Store!;
+        bool ran = false;
+        await RunExclusiveAsync(async token =>
+        {
+            var timer = Stopwatch.StartNew();
+            var budget = settings.MaxCostPerRun > 0 ? new LlmCostBudget(settings.MaxCostPerRun) : new LlmCostBudget();
+            if (await confirm("重新分析会覆盖当前概要、人物和术语的手工改动，并产生模型费用。"))
+                await Task.Run(async () =>
+                {
+                    var file = ProjectStore.SourceFile(reviewed.Project.VideoPath);
+                    var paths = store.GetPaths(reviewed.Project);
+                    using var run = ProjectStore.Lock(paths, ".pipeline.lock");
+                    using var manifest = ProjectStore.Lock(paths);
+                    var p = await store.ReadSegmentedAsync(file, paths, token);
+                    var cues = await store.ReadCuesAsync(p, token);
+                    string hash = File.Exists(paths.Bible) ? await EditorStore.FileHashAsync(paths.Bible, token) : "";
+                    if (p.Id != reviewed.Project.Id || p.Options != reviewed.Project.Options || hash != reviewed.FileHash ||
+                        ProjectExport.CuesHash(cues) != reviewed.CuesHash) throw BibleStore.Conflict();
+                    progress.Report(new(StageName.Analyze, PipelineEvent.Started, 0, 1, 0, "正在重新分析全片"));
+                    if (p.UsedBible == null && reviewed.Used != null) p.UsedBible = reviewed.Used;
+                    await CreateAnalysis(store, settings).RunLockedAsync(p, paths, cues, true, false, null, budget,
+                        Guid.NewGuid().ToString("N"), null, reviewed.FileHash, token);
+                    progress.Report(new(StageName.Analyze, PipelineEvent.Ended, 1, 1, budget.KnownCost, "全片分析完成"));
+                    ran = true;
+                }, token);
+            return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus>(), budget.KnownCost, 0, timer.Elapsed, []);
+        }, ct);
+        return ran;
+    }
 
     public async Task<RetranslationResult> RetranslateAsync(ProjectSession session, AppSettings settings, int[] ids,
         string? hint, IProgress<PipelineProgress> progress, string reviewedHash, CancellationToken ct)

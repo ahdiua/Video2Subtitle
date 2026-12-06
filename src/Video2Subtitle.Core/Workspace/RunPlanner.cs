@@ -109,11 +109,22 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         if (force == StageName.Analyze || !File.Exists(paths.Bible)) return From(StageName.Analyze);
         var bible = await store.ReadBibleAsync(p, ct);
         var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
-        if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out _)) return From(StageName.Analyze);
+        bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
+        RunPlan BibleHint(RunPlan result) => changedBible ? result with
+        {
+            RerunReason = "术语表已修改。" + result.RerunReason + "。也可以在术语页只重译受影响的条目",
+            PaidReruns = p.UsedBible != null ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns
+        } : result;
+        if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
+        {
+            if (manual && p.UsedBible == null) changedBible = true;
+            // 旧版清单可能尚未采纳人工参考；实际 Analyze 在这种情况下只做本地收尾。
+            return BibleHint(From(manual ? StageName.Translate : StageName.Analyze));
+        }
 
         if (force == StageName.Translate || waiting || !await ProjectTranslation.MatchesInputsAsync(p, paths, cues, bible, updated.Translate, timing,
             mode == TranslationMode.Batch, ct))
-            return From(StageName.Translate);
+            return BibleHint(From(StageName.Translate));
 
         int[] missing = cues.Where(ProjectTranslation.IsMissing).Select(c => c.Id).ToArray();
         if (missing.Length > 0)

@@ -400,6 +400,68 @@ public sealed class ProjectTranscriptionTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task BibleAcceptanceTouchesOnlyAffectedMachineRowsAndCancellationKeepsTranslationStale(bool batch, bool cancel)
+    {
+        var config = settings with { Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var cloud = new BatchHandler();
+        using var http = new HttpClient(cloud);
+        var options = new PipelineOptions(Batch: batch);
+        var real = OfflineRunner(config, OfflineLlm(), http);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, options, ct: Ct)).Outcome);
+        var p = await store.OpenOrCreateAsync(video, Ct);
+        Assert.NotNull(p.UsedBible);
+        var editor = new EditorStore(store, config);
+        var doc = await editor.LoadAsync(p, Ct);
+        var rows = Enumerable.Range(1, 4).Select(i => doc.Cues[0] with { Id=i, StartMs=i*2000, EndMs=i*2000+1500,
+            Source=i==2 ? "白天" : "港", Translation="旧译", Flags=i==4 ? CueFlags.Edited : CueFlags.None }).ToArray();
+        await editor.SaveAsync(p, doc.FileHash, rows, Ct);
+        var bible = new BibleStore(store, config);
+        var before = await bible.LoadAsync(p, Ct);
+        var edited = before.Bible! with { Terms=[new("港","港口")] };
+        await bible.SaveAsync(before, before.FileHash, edited, Ct);
+        var reviewed = await bible.LoadAsync(p, Ct);
+        var planner = new RunPlanner(store, config);
+        var plan = await planner.PlanAsync(video, options, Ct);
+        Assert.Equal([StageName.Translate, StageName.Export], plan.Stages);
+        Assert.Equal([StageName.Translate], plan.PaidReruns);
+        Assert.Equal("从翻译继续", plan.StartText);
+        Assert.Contains("术语表已修改", plan.RerunReason);
+        Assert.Contains("术语页", plan.RerunReason);
+        var impact = reviewed.Impact(edited);
+        Assert.Equal([1,3,4], impact.Ids);
+        Assert.Equal(1, impact.Edited);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        List<int> sent = [];
+        var fake = new LlmSplitterTests.Fake(r =>
+        {
+            var id = JsonNode.Parse(r.User)!["items"]![0]!["id"]!.GetValue<int>();
+            sent.Add(id);
+            if (cancel && id == 3) stop.Cancel();
+            return new JsonObject { ["items"] = new JsonArray(new JsonObject { ["id"] = id, ["zh"] = "新译" }) }.ToJsonString();
+        });
+        var work = new ProjectTranslation(store, config, fake);
+        var run = work.TranslateBibleAsync(reviewed, false, null, stop.Token);
+        if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        else
+        {
+            var result = await run;
+            Assert.Equal((2,1), (result.Translated, result.SkippedEdited));
+        }
+        Assert.Equal([1,3], sent);
+        var latest = await bible.LoadAsync(p, Ct);
+        Assert.Equal(cancel, latest.Impact(latest.Bible!).Dirty);
+        Assert.Equal(rows[1], latest.Cues[1]);
+        Assert.Equal(rows[3], latest.Cues[3]);
+        Assert.Equal(cancel ? rows[0].Translation : "新译", latest.Cues[0].Translation);
+        var after = await planner.PlanAsync(video, options, Ct);
+        if (cancel) Assert.Contains(StageName.Translate, after.Stages);
+        else Assert.Equal([StageName.Export], after.Stages);
+    }
+
     [Theory, MemberData(nameof(FinalizationCases))]
     public async Task EveryEditorOperationAdoptsVerifiedRealtimeOrLegacyBatchReceipt(bool batch, string edit)
     {
@@ -452,6 +514,26 @@ public sealed class ProjectTranscriptionTests : IDisposable
         var replay = await real.RunAsync(video, options, ct: Ct);
         Assert.True(replay.Outcome == PipelineOutcome.Completed, replay.Error);
         Assert.Equal(before, (api.Calls, llm.Requests.Count, cloud.Sent.Count));
+    }
+
+    [Fact]
+    public async Task LegacyManualBibleAlreadyOnDiskStartsAtTranslation()
+    {
+        using var http = new HttpClient(new BatchHandler());
+        var llm = OfflineLlm();
+        var pipeline = OfflineRunner(settings, llm, http);
+        Assert.Equal(PipelineOutcome.Completed, (await pipeline.RunAsync(video, new(), ct: Ct)).Outcome);
+        var p = await store.OpenOrCreateAsync(video, Ct);
+        var old = await store.ReadBibleAsync(p, Ct);
+        await store.WriteBibleAsync(p, old with { Terms = [new("朝", "晨间")] }, Ct);
+        int analysisCalls = llm.Requests.Count(r => r.Purpose == LlmPurpose.Analyze);
+        var plan = await new RunPlanner(store, settings).PlanAsync(video, new(), Ct);
+        Assert.Equal([StageName.Translate, StageName.Export], plan.Stages);
+        Assert.Equal([StageName.Translate], plan.PaidReruns);
+        var history = new StageHistory();
+        Assert.Equal(PipelineOutcome.Completed, (await pipeline.RunAsync(video, new(), history, Ct)).Outcome);
+        Assert.Equal(plan.Stages, history.Executed);
+        Assert.Equal(analysisCalls, llm.Requests.Count(r => r.Purpose == LlmPurpose.Analyze));
     }
 
     [Theory]

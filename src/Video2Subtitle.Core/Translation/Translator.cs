@@ -40,20 +40,34 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 ? await cache.ReadAsync(offset, inputHash, pending, ct) : (null, null);
             var lines = saved?.Lines;
             bool firstPass = saved?.FirstPassValid ?? true;
-            if (lines == null)
+            int discarded = saved?.DiscardedSourceFixes ?? 0;
+            string correlation = $"{correlationPrefix}/translate/{offset}";
+            try
             {
-                try
+                if (lines == null)
+                    (lines, firstPass) = await TranslateBatchAsync(input, cues, start, end, offset, correlation, null, ct);
+                else if (chineseTarget)
                 {
-                    (lines, firstPass) = await TranslateBatchAsync(input, cues, start, end, offset, $"{correlationPrefix}/translate/{offset}", ct);
-                }
-                catch (Exception ex) when (!ct.IsCancellationRequested && IsTransient(ex))
-                {
-                    // 后续批依赖本批译文，留给下次续跑；其他段没有此依赖。
-                    return new(batches.ToArray(), (end - offset + BatchSize - 1) / BatchSize, ex);
+                    var unreviewed = lines.Where(l => !l.KanaReview && !l.IsPlaceholder && ChineseTextReview.HasKana(l.Translation)).ToDictionary(l => l.Id);
+                    if (unreviewed.Count > 0)
+                    {
+                        var retained = input.Items.Zip(lines).Where(pair => !unreviewed.ContainsKey(pair.First.Id))
+                            .Select(pair => new TranslatedLine(pair.First.Id, pair.First.Src, pair.Second.Translation));
+                        var repair = input with { Items = input.Items.Where(s => unreviewed.ContainsKey(s.Id)).ToArray(), Edited = [.. input.Edited, .. retained] };
+                        var patched = await TranslateBatchAsync(repair, cues, start, end, offset, correlation, unreviewed, ct);
+                        var fixes = patched.Lines.ToDictionary(l => l.Id);
+                        lines = lines.Select(l => fixes.GetValueOrDefault(l.Id, l)).ToArray();
+                        saved = null;
+                        firstPass = false;
+                    }
                 }
             }
-            bool changed = false;
-            int discarded = saved?.DiscardedSourceFixes ?? 0;
+            catch (Exception ex) when (!ct.IsCancellationRequested && IsTransient(ex))
+            {
+                // 后续批依赖本批译文，留给下次续跑；其他段没有此依赖。
+                return new(batches.ToArray(), (end - offset + BatchSize - 1) / BatchSize, ex);
+            }
+            bool changed = saved == null;
             for (int i = 0; i < pending.Length; i++)
             {
                 var cue = pending[i];
@@ -86,23 +100,36 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     private static TranslatedLine Context(Cue cue) => new(cue.Id, cue.Source, cue.Translation);
 
     internal async Task<TranslationBatchResult> TranslateSelectionAsync(Cue[] cues, int offset, int end, string? hint,
-        string correlation, CancellationToken ct)
+        string correlation, TranslationBatchCache? staging, CancellationToken ct)
     {
         var timer = Stopwatch.StartNew();
         var items = cues[offset..end];
         var input = new BatchInput(cues[Math.Max(0, offset - 6)..offset].Select(Context).ToArray(),
-            items.Select(Source).ToArray(), cues[end..Math.Min(end + 4, cues.Length)].Select(Source).ToArray(), [], hint);
-        var (lines, firstPass) = await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, ct);
-        int discarded = 0;
+            items.Select(c => Source(c) with { Current = c.Translation }).ToArray(),
+            cues[end..Math.Min(end + 4, cues.Length)].Select(Source).ToArray(), [],
+            hint);
+        string hash = TranslationText.Hash(input, TranslationText.Json.BatchInput);
+        var saved = staging == null ? null : (await staging.ReadAsync(offset, hash, items, ct)).Batch;
+        if (saved?.Lines.Any(line => line.IsPlaceholder) == true) saved = null;
+        var (lines, firstPass) = saved != null ? (saved.Lines, saved.FirstPassValid) :
+            await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, null, ct);
+        if (staging != null && lines.Any(line => line.IsPlaceholder)) throw new InvalidOperationException("部分条目没有取得有效译文，术语改动尚未定稿。");
+        int discarded = saved?.DiscardedSourceFixes ?? 0;
         for (int i = 0; i < items.Length; i++)
-            Apply(items[i], ValidateLine(items[i], lines[i], chineseTarget, ref discarded), options);
-        return new(items[0].Id, items.Length, false, firstPass, timer.ElapsedMilliseconds) { DiscardedSourceFixes = discarded };
+        {
+            lines[i] = ValidateLine(items[i], lines[i], chineseTarget, ref discarded);
+            Apply(items[i], lines[i], options);
+        }
+        if (saved == null && staging != null)
+            await AtomicJson.WriteAsync(staging.PathFor(offset), new(hash, lines, firstPass, discarded), TranslationText.Json.CachedTranslation, CancellationToken.None);
+        return new(items[0].Id, items.Length, saved != null, firstPass, timer.ElapsedMilliseconds) { DiscardedSourceFixes = discarded };
     }
 
     private async Task<(SavedLine[] Lines, bool FirstPass)> TranslateBatchAsync(BatchInput input, Cue[] cues, int start,
-        int end, int offset, string correlation, CancellationToken ct)
+        int end, int offset, string correlation, Dictionary<int, SavedLine>? previousKana, CancellationToken ct)
     {
         Dictionary<int, SavedLine> accepted = [];
+        var kana = previousKana ?? new Dictionary<int, SavedLine>();
         string? feedback = null;
         bool firstPass = true;
         SourceLine[] Pending() => input.Items.Where(i => !accepted.ContainsKey(i.Id)).ToArray();
@@ -129,7 +156,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                     if (!string.IsNullOrWhiteSpace(zh)) previous.Add(new(before.Id, before.Source, zh));
                 }
                 var following = cues[(i + 1)..Math.Min(end, i + 5)].Select(Source).ToArray();
-                await Request(new(previous.ToArray(), [Source(cue)], following, [], Feedback($"请单独补译 id {cue.Id}，返回一条有效译文。")));
+                await Request(new(previous.ToArray(), [input.Items.Single(item => item.Id == cue.Id)], following, [], Feedback($"请单独补译 id {cue.Id}，返回一条有效译文。")));
             }
         }
         catch (LlmBlockedException)
@@ -137,7 +164,8 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             firstPass = false;
             // 前几次成功的译文继续使用，本批剩余条目进入人工复核。
         }
-        return (input.Items.Select(i => accepted.GetValueOrDefault(i.Id) ?? new(i.Id, i.Src, null, true, IsPlaceholder: true)).ToArray(), firstPass);
+        return (input.Items.Select(i => accepted.GetValueOrDefault(i.Id) ?? kana.GetValueOrDefault(i.Id) ??
+            new(i.Id, i.Src, null, true, IsPlaceholder: true)).ToArray(), firstPass);
 
         string? Feedback(string? retry) => input.Feedback == null ? retry :
             retry == null ? input.Feedback : input.Feedback + "\n" + retry;
@@ -145,6 +173,9 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         async Task<bool> Request(BatchInput payload)
         {
             ct.ThrowIfCancellationRequested();
+            if (payload.Items.Any(s => kana.ContainsKey(s.Id)))
+                payload = payload with { Feedback = string.IsNullOrEmpty(payload.Feedback) ? ChineseTextReview.KanaRetry :
+                    payload.Feedback + "\n" + ChineseTextReview.KanaRetry };
             TranslationText.CheckBudget(budget);
             var request = new LlmRequest(route, system, JsonSerializer.Serialize(payload, TranslationText.Json.BatchInput),
                 32768, LlmPurpose.Translate, correlation) { Budget = budget };
@@ -166,9 +197,21 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 validFormat = false;
             }
             var invalid = AcceptRows(payload.Items, rows, normalize, accepted);
-            bool exact = validFormat && invalid.Count == 0 && rows.Length == payload.Items.Length;
-            feedback = exact ? null : $"上次响应存在未知、缺失、重复、空译文或格式错误。待补 id：{string.Join("、", invalid)}。只返回本次 items，每个 id 恰好一次。";
-            return exact;
+            bool formatExact = validFormat && invalid.Count == 0 && rows.Length == payload.Items.Length;
+            bool retryKana = false;
+            if (chineseTarget)
+                foreach (var item in payload.Items)
+                {
+                    if (!accepted.TryGetValue(item.Id, out var line)) continue;
+                    if (ChineseTextReview.HasKana(line.Translation) && kana.TryAdd(item.Id, line))
+                    {
+                        accepted.Remove(item.Id);
+                        retryKana = true;
+                    }
+                    else kana.Remove(item.Id);
+                }
+            feedback = formatExact ? null : $"上次响应存在未知、缺失、重复、空译文或格式错误。待补 id：{string.Join("、", invalid)}。只返回本次 items，每个 id 恰好一次。";
+            return formatExact && !retryKana;
         }
     }
 
@@ -223,6 +266,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             line = line with { SourceFix = null, NeedsReview = false };
             discarded++;
         }
+        if (chinese && ChineseTextReview.HasKana(line.Translation)) return line with { NeedsReview = true, KanaReview = true };
         return chinese && ChineseTextReview.Suspicious(line.Translation, cue.Source) ? line with { NeedsReview = true } : line;
     }
 
@@ -232,6 +276,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         cue.ReleaseForRetranslation();
         cue.Translation = line.Translation;
         cue.SourceFix = line.SourceFix;
+        cue.ReviewNote = ChineseTextReview.KanaReviewNote(cue.ReviewNote, line.KanaReview);
         if (line.NeedsReview) cue.Flags |= CueFlags.NeedsReview;
         UpdateFlags(cue, options);
     }
