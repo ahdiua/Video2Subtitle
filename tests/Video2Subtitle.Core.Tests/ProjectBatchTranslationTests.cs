@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Settings;
 using Xunit;
@@ -136,6 +137,115 @@ public sealed partial class ProjectTranslationTests
         Assert.NotNull(resumed.Cues);
         Assert.Equal(2, handler.Jobs.Count);
         Assert.Equal(8, (await File.ReadAllLinesAsync(Paths.Llm, Ct)).Length);
+    }
+
+    [Fact]
+    public async Task ResumedUpstreamSpendBlocksRepairAndIsCountedOncePerRun()
+    {
+        await WriteCues(2);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        var handler = new BatchHandler { Output = (round, i, req) =>
+        {
+            var row = BatchHandler.Success(round, i, req);
+            if (round == 1) row["response"]!["candidates"]![0]!["finishReason"] = "MAX_TOKENS";
+            return row;
+        } };
+        using var http = new HttpClient(handler);
+        var service = BatchService(http);
+        var first = new LlmCostBudget(2);
+        first.Settle(0, .1m);
+        await service.RunBatchAsync(Video, true, budget: first, correlationPrefix: "first", ct: Ct);
+        string receipt = Assert.Single(Directory.GetFiles(Path.Combine(Paths.DirectoryPath, "batch", "v2"), "translate-*.json"));
+        var legacy = JsonNode.Parse(await File.ReadAllTextAsync(receipt, Ct))!.AsObject();
+        Assert.True(legacy.Remove("upstreamSpendByRun"));
+        await File.WriteAllTextAsync(receipt, legacy.ToJsonString(), Ct);
+        var resumed = new LlmCostBudget(1);
+        resumed.Settle(0, .9999m);
+        await Assert.ThrowsAsync<LlmBudgetException>(() => service.RunBatchAsync(Video, budget: resumed, correlationPrefix: "resume", ct: Ct));
+        Assert.Single(handler.Jobs);
+        var retry = new LlmCostBudget(1.8m);
+        retry.Settle(0, .9999m);
+        retry.RecordBatchCosts(.8m, 0);
+        Assert.NotNull((await service.RunBatchAsync(Video, budget: retry, correlationPrefix: "resume", ct: Ct)).Cues);
+        Assert.Equal(2, handler.Jobs.Count);
+        var saved = JsonNode.Parse(await File.ReadAllTextAsync(receipt, Ct))!;
+        Assert.Equal(1.0999m, (decimal)saved["analysisCost"]!);
+        Assert.Equal(.9999m, (decimal)saved["upstreamSpendByRun"]!["resume"]!);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ForcedPipelineRetainsPaidTranslationAcrossExportFailureOrCancellation(bool batch, bool cancelAfterTranslate)
+    {
+        await WriteCues(2);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        var fake = new LlmSplitterTests.Fake(Answer);
+        var cloud = new BatchHandler();
+        using var http = new HttpClient(cloud);
+        var config = BatchSettings;
+        var options = new PipelineOptions(FromStage: StageName.Translate, Batch: batch, NoWait: batch);
+        string output = Path.ChangeExtension(Video, ".ass");
+        if (!cancelAfterTranslate) await File.WriteAllTextAsync(output, "手工文件", Ct);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        Task<PipelineResult> Run(CancellationToken token, IProgress<PipelineProgress>? progress = null)
+        {
+            var translation = new ProjectTranslation(store, config, fake)
+                { BatchHttp = VertexBatchTests.Cloud(http), BatchDelay = (_, _) => Task.CompletedTask };
+            var stages = new ProjectStages(store, config) { TranslationService = translation };
+            return new PipelineRunner(config, new AnalyzedProject(stages)).RunAsync(Video, options, progress, token);
+        }
+        if (batch)
+            Assert.Equal(PipelineOutcome.WaitingForCloud, (await Run(Ct)).Outcome);
+        if (cancelAfterTranslate)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Run(cancel.Token, new CancelAfterTranslation(cancel)));
+        else
+        {
+            var result = await Run(Ct);
+            for (int poll = 0; result.Outcome == PipelineOutcome.WaitingForCloud && poll < 3; poll++) result = await Run(Ct);
+            Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+            Assert.Contains("--overwrite", result.Error);
+            File.Move(output, Path.Combine(directory.FullName, "保留.ass"));
+        }
+        int paid = batch ? cloud.Jobs.Count : fake.Requests.Count;
+        if (batch) Assert.Equal(1, paid);
+        else Assert.True(paid > 0);
+        Assert.Equal(StageName.Export, (await Manifest()).ForcedRun?.NextStage);
+        if (cancelAfterTranslate)
+        {
+            var original = await store.ReadCuesAsync(project, Ct);
+            var edited = original.Select(c => c with { Translation = "另一个版本" }).ToArray();
+            await store.WriteCuesAsync(project, edited, Ct);
+            var conflict = await Run(Ct);
+            Assert.Equal(PipelineOutcome.Failed, conflict.Outcome);
+            Assert.Contains("字幕已变化", conflict.Error);
+            Assert.False(File.Exists(output));
+            await store.WriteCuesAsync(project, original, Ct);
+        }
+        Assert.Equal(PipelineOutcome.Completed, (await Run(Ct)).Outcome);
+        Assert.Equal(paid, batch ? cloud.Jobs.Count : fake.Requests.Count);
+        Assert.Null((await Manifest()).ForcedRun);
+        Assert.True(File.Exists(output));
+    }
+
+    // 夹具从已分析的项目起步。检查点、翻译、文件写入均走真实项目服务。
+    private sealed class AnalyzedProject(ProjectStages stages) : IPipelineStages
+    {
+        public IDisposable? LockRun(string video) => stages.LockRun(video);
+        public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) => stages.PrepareAsync(run, ct);
+        public Task SaveCheckpointAsync(PipelineRun run, StageName? next, bool starting, CancellationToken ct) =>
+            stages.SaveCheckpointAsync(run, next, starting, ct);
+        public Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, Action<int, int, string, decimal> report, CancellationToken ct) =>
+            stage < StageName.Translate ? Task.FromResult(new StageOutcome(Skipped: true)) : stages.ExecuteAsync(stage, run, force, report, ct);
+    }
+
+    private sealed class CancelAfterTranslation(CancellationTokenSource cancel) : IProgress<PipelineProgress>
+    {
+        public void Report(PipelineProgress value)
+        {
+            if (value.Stage == StageName.Translate && value.Event == PipelineEvent.Ended) cancel.Cancel();
+        }
     }
 
     [Theory]

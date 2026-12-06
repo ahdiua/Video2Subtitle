@@ -7,6 +7,8 @@ public enum StageStatus { Pending, Running, Done, Failed }
 public enum Preset { Anime, Lecture }
 
 public sealed record StageState(StageStatus Status, DateTimeOffset UpdatedUtc, string? InputHash = null, string? Error = null);
+public sealed record ForcedRunCheckpoint(string OptionsHash, StageName NextStage, bool Started = false,
+    StageState? Before = null, string? TranslatedCuesHash = null);
 
 public sealed record ProjectOptions
 {
@@ -32,7 +34,9 @@ public sealed class Project
     public string? PendingBibleHash { get; set; }
     public Guid TranslationCacheGeneration { get; set; }
     public string[]? ExportContentHashes { get; set; }
-    // 强制重跑已走到 batch 等待点；再次执行同一命令时先收集已有任务。
+    public Dictionary<string, string> ExportedFileHashes { get; set; } = [];
+    public ForcedRunCheckpoint? ForcedRun { get; set; }
+    // 兼容 1f 留下的 batch 等待点。
     public StageName? PendingPipelineBatchFrom { get; set; }
     public Dictionary<StageName, StageState> Stages { get; init; } = [];
 

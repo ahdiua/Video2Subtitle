@@ -17,6 +17,8 @@ internal sealed record ExportInputs(string CuesHash, SubtitleLayout Layout, stri
 
 public sealed class ProjectExport(ProjectStore store, AppSettings settings)
 {
+    internal Action<string>? BeforeCommit { get; init; }
+    internal string? ExpectedCuesHash { get; init; }
     public async Task<ExportResult> RunAsync(string video, ExportOptions options, bool force = false, CancellationToken ct = default)
     {
         var source = ProjectStore.SourceFile(video);
@@ -31,54 +33,86 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         var cues = await store.ReadCuesAsync(project, ct);
-        string cuesHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(cues, V2sJsonContext.Default.CueArray)));
+        string cuesHash = CuesHash(cues);
+        if (ExpectedCuesHash != null && ExpectedCuesHash != cuesHash)
+            throw new InvalidOperationException("翻译完成后字幕已变化，导出已中止。如需导出当前编辑版本，可单独运行 v2s export。");
         var inputs = new ExportInputs(cuesHash, layout, preset, style, files, project.Media.Width, project.Media.Height,
-            limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 1);
-        string hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inputs, ExportJson.Default.ExportInputs)));
-        bool unchanged = !force && project.Stages.GetValueOrDefault(StageName.Export) is { Status: StageStatus.Done } state && state.InputHash == hash;
-        if (unchanged && project.ExportContentHashes is { } saved && saved.Length == files.Length && files.All(File.Exists))
+            limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 2);
+        string hash = InputHash(inputs);
+        var state = project.Stages.GetValueOrDefault(StageName.Export);
+        var recorded = new Dictionary<string, string>(project.ExportedFileHashes, StringComparer.OrdinalIgnoreCase);
+        project.ExportedFileHashes = recorded;
+        // 1f 的数组没有路径。旧输入指纹包括有序输出路径，只有完全匹配才可绑定旧摘要。
+        if (project.ExportContentHashes is { } legacy && legacy.Length == files.Length &&
+            state is { Status: StageStatus.Done } && state.InputHash == InputHash(inputs with { Version = 1 }))
         {
-            // 同一 --out 也可能被另一个项目导出的带标记字幕占用。
-            bool current = true;
-            try
-            {
-                for (int i = 0; i < files.Length; i++)
-                {
-                    await using var input = File.OpenRead(files[i]);
-                    if (Convert.ToHexStringLower(await SHA256.HashDataAsync(input, ct)) == saved[i]) continue;
-                    current = false;
-                    break;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { current = false; }
-            if (current) return new(files, true);
+            for (int i = 0; i < files.Length; i++) recorded.TryAdd(files[i], legacy[i]);
+            project.ExportContentHashes = null;
         }
+        var observed = new Dictionary<string, string?>();
+        try
+        {
+            foreach (string file in files) observed[file] = await ExistingHashAsync(file, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw OutputError(ex);
+        }
+        if (!force && state is { Status: StageStatus.Done } && state.InputHash == hash &&
+            files.All(f => observed[f] != null && recorded.GetValueOrDefault(f) == observed[f]))
+            return new(files, true);
+
         return await store.RunStageAsync(project, StageName.Export, hash, async token =>
         {
-            try
+            foreach (string file in files)
             {
-                // 双格式先检查全部目标，避免遇到第二个手工字幕时已经替换了第一个。
-                foreach (string file in files) await CanReplaceAsync(file, options.Overwrite, token);
-                var hashes = new List<string>(files.Length);
-                foreach (string file in files)
-                {
-                    byte[] bytes = Encoding.UTF8.GetBytes(Render(file, token));
-                    await AtomicJson.WriteFileAsync(file, s => s.WriteAsync(bytes, token).AsTask(),
-                        t => CanReplaceAsync(file, options.Overwrite, t), token);
-                    hashes.Add(Convert.ToHexStringLower(SHA256.HashData(bytes)));
-                }
-                project.ExportContentHashes = hashes.ToArray();
+                if (options.Overwrite || observed[file] == null) continue;
+                if (!recorded.TryGetValue(file, out var prior)) throw Refuse(file, "不是本项目导出的文件");
+                if (prior != observed[file]) throw Refuse(file, "这份字幕导出后被修改过");
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                throw new IOException($"无法写入字幕，请检查目录权限、文件占用，或用 --out 指定可写目录。{ex.Message}", ex);
-            }
+            foreach (string file in files)
+                await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], token);
             return new ExportResult(files, false);
         }, ct);
 
         string Render(string file, CancellationToken token) => IsAss(file)
             ? AssWriter.Write(cues, project.Media, layout, style, limit, inputs.SourceLanguage, inputs.TargetLanguage, token)
             : SrtWriter.Write(cues, layout, token);
+    }
+
+    private async Task WriteOutputAsync(Project project, string file, byte[] bytes, string? observed, CancellationToken ct)
+    {
+        string? backup = null;
+        try
+        {
+            await AtomicJson.WriteFileAsync(file, stream => stream.WriteAsync(bytes, ct).AsTask(), Commit, ct);
+            project.ExportedFileHashes[file] = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            // 两种格式分别提交收据，第二份失败时仍可安全续跑。
+            await store.SaveLockedAsync(project, CancellationToken.None);
+            if (backup == null) return;
+            if (await ExistingHashAsync(backup, CancellationToken.None) != observed)
+                throw new InvalidOperationException($"替换“{file}”时发现文件冲突。被换下的版本已保存在“{backup}”。");
+            File.Delete(backup);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw OutputError(ex, backup);
+        }
+
+        void Commit(string temp)
+        {
+            BeforeCommit?.Invoke(file);
+            if (observed == null)
+            {
+                try { File.Move(temp, file, false); }
+                catch (IOException) when (File.Exists(file)) { throw Refuse(file, "检查后出现了其他文件，已保留原件"); }
+                return;
+            }
+            // 备份直接使用冲突文件名，进程即使在核对前终止也能找回原件。
+            backup = Path.Combine(Path.GetDirectoryName(file)!,
+                $"{Path.GetFileNameWithoutExtension(file)}.v2s-conflict-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}{Path.GetExtension(file)}");
+            File.Replace(temp, file, backup, ignoreMetadataErrors: true);
+        }
     }
 
     internal static string[] OutputFiles(string video, ExportOptions options)
@@ -106,27 +140,27 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
 
     private static bool IsAss(string file) => Path.GetExtension(file).Equals(".ass", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<bool> CanReplaceAsync(string file, bool overwrite, CancellationToken ct)
+    internal static string CuesHash(Cue[] cues) =>
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(cues, V2sJsonContext.Default.CueArray)));
+
+    private static string InputHash(ExportInputs inputs) =>
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inputs, ExportJson.Default.ExportInputs)));
+
+    private static async Task<string?> ExistingHashAsync(string file, CancellationToken ct)
     {
-        if (!File.Exists(file)) return false;
-        if (overwrite || await HasMarkerAsync(file, ct)) return true;
-        throw new InvalidOperationException($"字幕文件“{file}”没有生成标记。确认要覆盖时请加 --overwrite。");
+        try
+        {
+            await using var input = File.OpenRead(file);
+            return Convert.ToHexStringLower(await SHA256.HashDataAsync(input, ct));
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
     }
 
-    private static async Task<bool> HasMarkerAsync(string file, CancellationToken ct)
-    {
-        using var reader = File.OpenText(file);
-        string? first = await reader.ReadLineAsync(ct);
-        if (IsAss(file))
-        {
-            if (first == AssWriter.Marker) return true;
-            if (first != "[Script Info]") return false;
-            while (await reader.ReadLineAsync(ct) is { } line && !line.StartsWith('['))
-                if (line == AssWriter.Marker) return true;
-            return false;
-        }
-        if (first == SrtWriter.Marker) return await reader.ReadLineAsync(ct) == null;
-        return first == "1" && await reader.ReadLineAsync(ct) is { } timing && timing.Contains(" --> ", StringComparison.Ordinal)
-            && timing.EndsWith(" " + SrtWriter.Marker, StringComparison.Ordinal);
-    }
+    private static InvalidOperationException Refuse(string file, string reason) =>
+        new($"“{file}”：{reason}。请加 --overwrite 确认覆盖，或用 --out 选择其他路径。");
+
+    private static IOException OutputError(Exception ex, string? backup = null) =>
+        new($"无法导出字幕，请检查目录权限、文件占用，或用 --out 指定可写目录。{ex.Message}" +
+            (backup != null && File.Exists(backup) ? $" 被换下的文件保存在“{backup}”。" : ""), ex);
 }

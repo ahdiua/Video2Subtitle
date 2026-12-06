@@ -172,18 +172,20 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Throws<IOException>(() => stages.LockRun(video));
         var options = new PipelineOptions(Preset.Lecture, "ja", "en", StageName.Segment, Batch: true);
         var run = new PipelineRun(video, options, TranslationMode.Batch, new LlmCostBudget(1), "trial");
-        Assert.False(await stages.PrepareAsync(run, Ct));
+        Assert.Equal(StageName.Segment, await stages.PrepareAsync(run, Ct));
         var project = await store.OpenOrCreateAsync(video, Ct);
         Assert.Equal((Preset.Lecture, "ja", "en"), (project.Options.Preset, project.Options.SourceLanguage, project.Options.TargetLanguage));
         project.Stages[StageName.Segment] = new(StageStatus.Done, DateTimeOffset.UtcNow, "split");
         project.Stages[StageName.Translate] = new(StageStatus.Running, DateTimeOffset.UtcNow, "translate");
         await store.SaveAsync(project, Ct);
-        await stages.SaveBatchCheckpointAsync(run, true, Ct);
+        await stages.SaveCheckpointAsync(run, StageName.Export, false, Ct);
         var resumed = new ProjectStages(store, settings);
-        Assert.True(await resumed.PrepareAsync(run, Ct));
-        Assert.False(await resumed.PrepareAsync(run with { Options = options with { FromStage = StageName.Translate } }, Ct));
-        await resumed.SaveBatchCheckpointAsync(run, false, Ct);
-        Assert.False(await resumed.PrepareAsync(run, Ct));
+        Assert.Equal(StageName.Export, await resumed.PrepareAsync(run, Ct));
+        Assert.Equal(StageName.Segment, await resumed.PrepareAsync(run with { Options = options with { MaxCost = 2 } }, Ct));
+        var differentStage = run with { Options = options with { FromStage = StageName.Translate } };
+        Assert.Equal(StageName.Translate, await resumed.PrepareAsync(differentStage, Ct));
+        await resumed.SaveCheckpointAsync(differentStage, null, false, Ct);
+        Assert.Equal(StageName.Segment, await resumed.PrepareAsync(run, Ct));
     }
 
     public void Dispose()

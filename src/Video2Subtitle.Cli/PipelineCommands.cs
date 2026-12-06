@@ -16,7 +16,7 @@ internal static class PipelineCommands
         var format = new Option<string>("--format") { Description = "字幕文件格式", DefaultValueFactory = _ => "ass" };
         format.AcceptOnlyFromAmong("ass", "srt", "both");
         var output = new Option<string?>("--out") { Description = "字幕文件或目录，默认写在视频旁边" };
-        var overwrite = new Option<bool>("--overwrite") { Description = "允许覆盖没有生成标记的字幕" };
+        var overwrite = new Option<bool>("--overwrite") { Description = "允许覆盖手工修改或未记录的字幕文件" };
         var root = new Option<string?>("--projects-root") { Description = "指定项目根目录，可用于导出项目副本" };
         var command = new Command(run ? "run" : "export", run ? "运行从抽音到字幕导出的完整流水线" : "从项目字幕离线导出")
             { video, layout, style, format, output, overwrite, root };

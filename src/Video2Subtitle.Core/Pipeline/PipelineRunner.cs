@@ -16,15 +16,19 @@ public sealed record PipelineProgress(StageName Stage, PipelineEvent Event, int 
 public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary<StageName, StageStatus> Stages,
     decimal TotalCost, int UnknownCostRows, TimeSpan Elapsed, string[] OutputFiles, string? Error = null);
 
-internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation);
+internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
+{
+    internal string? TranslatedCuesHash { get; set; }
+    internal string? OptionsHash { get; set; }
+}
 internal sealed record StageOutcome(bool Skipped = false, bool Waiting = false, decimal OtherCost = 0,
     string[]? Files = null);
 internal interface IPipelineStages
 {
     IDisposable? LockRun(string video);
-    Task<bool> PrepareAsync(PipelineRun run, CancellationToken ct);
+    Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct);
     Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, Action<int, int, string, decimal> report, CancellationToken ct);
-    Task SaveBatchCheckpointAsync(PipelineRun run, bool waiting, CancellationToken ct);
+    Task SaveCheckpointAsync(PipelineRun run, StageName? nextStage, bool starting, CancellationToken ct);
 }
 
 public sealed class PipelineRunner
@@ -52,7 +56,7 @@ public sealed class PipelineRunner
         var stages = Enum.GetValues<StageName>();
         var states = stages.ToDictionary(s => s, _ => StageStatus.Pending);
         decimal otherCost = 0;
-        bool collecting = false;
+        StageName? firstForced = null;
         string[] files = [];
         foreach (var stage in stages)
         {
@@ -77,15 +81,13 @@ public sealed class PipelineRunner
             Notify(PipelineEvent.Started, "开始");
             try
             {
-                if (stage == StageName.Extract) collecting = await services.PrepareAsync(run, ct);
-                bool force = options.FromStage is { } first && stage >= first && (!collecting || stage > StageName.Translate);
-                bool batchStage = stage == StageName.Translate && mode == TranslationMode.Batch;
-                // 提交前落盘，即使在轮询中取消也能找回同一轮强制运行。
-                if (batchStage && options.FromStage.HasValue && !collecting)
-                    await services.SaveBatchCheckpointAsync(run, true, ct);
+                if (stage == StageName.Extract) firstForced = await services.PrepareAsync(run, ct);
+                bool force = firstForced is { } first && stage >= first;
+                if (force) await services.SaveCheckpointAsync(run, stage, true, ct);
                 var result = await services.ExecuteAsync(stage, run, force, Report, ct);
-                if (batchStage && !result.Waiting)
-                    await services.SaveBatchCheckpointAsync(run, false, CancellationToken.None);
+                // 等待中的 Translate 仍须正常收集；已经发起过的强制工作无需再次发起。
+                if (options.FromStage.HasValue && (force || stage == StageName.Export || stage == StageName.Translate && !result.Waiting))
+                    await services.SaveCheckpointAsync(run, stage == StageName.Export ? null : stage + 1, false, CancellationToken.None);
                 otherCost += result.OtherCost;
                 currentCost = 0;
                 if (result.Waiting)

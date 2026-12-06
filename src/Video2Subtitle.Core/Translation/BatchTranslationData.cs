@@ -38,7 +38,8 @@ internal sealed class TranslationBatchRun
     public bool Normalize { get; init; }
     public bool Chinese { get; init; }
     public decimal? Limit { get; set; }
-    public decimal AnalysisCost { get; init; }
+    public decimal AnalysisCost { get; set; }
+    public Dictionary<string, decimal>? UpstreamSpendByRun { get; set; }
     public bool Committed { get; set; }
     public bool StoppedLocally { get; set; }
     public List<TranslationBatchRound> Rounds { get; init; } = [];

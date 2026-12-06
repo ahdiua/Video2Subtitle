@@ -22,16 +22,18 @@ public sealed class PipelineRunnerTests
         internal int Submitted;
 
         private StageName? checkpoint;
+        private PipelineOptions? savedOptions;
         internal PipelineRunner Runner => new(new AppSettings(), this);
         public void Report(PipelineProgress value) => Events.Add(value);
         public IDisposable? LockRun(string video) => null;
 
-        public Task<bool> PrepareAsync(PipelineRun run, CancellationToken ct) =>
-            Task.FromResult(checkpoint.HasValue && checkpoint == run.Options.FromStage);
+        public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) =>
+            Task.FromResult(savedOptions == run.Options ? checkpoint : run.Options.FromStage);
 
-        public Task SaveBatchCheckpointAsync(PipelineRun run, bool waiting, CancellationToken ct)
+        public Task SaveCheckpointAsync(PipelineRun run, StageName? nextStage, bool starting, CancellationToken ct)
         {
-            checkpoint = waiting ? run.Options.FromStage : null;
+            checkpoint = nextStage;
+            savedOptions = nextStage.HasValue ? run.Options : null;
             return Task.CompletedTask;
         }
 
@@ -57,6 +59,7 @@ public sealed class PipelineRunnerTests
                 Submitted++;
                 return new(Waiting: true);
             }
+            if (stage == StageName.Translate) CloudSubmitted = false;
             decimal stt = Charge && stage == StageName.Transcribe ? .03m : 0;
             report(1, 2, "第一部分", stt);
             report(2, 2, "第二部分", stt);
@@ -136,6 +139,41 @@ public sealed class PipelineRunnerTests
         Assert.Equal(1, fake.Submitted);
         Assert.Equal(PipelineOutcome.Completed, finished.Outcome);
         Assert.Equal(["短片.ass"], finished.OutputFiles);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FailedExportResumesWithoutPayingForForcedTranslationAgain(bool batch)
+    {
+        var fake = new FakeStages { Charge = true };
+        var options = new PipelineOptions(FromStage: StageName.Translate, Batch: batch, NoWait: batch);
+        fake.During = s => { if (s == StageName.Export) throw new IOException("目标只读"); };
+        if (batch) Assert.Equal(PipelineOutcome.WaitingForCloud, (await fake.Runner.RunAsync("短片.mkv", options, fake, Ct)).Outcome);
+        Assert.Equal(PipelineOutcome.Failed, (await fake.Runner.RunAsync("短片.mkv", options, fake, Ct)).Outcome);
+        int translated = fake.Work.Count(s => s == StageName.Translate);
+        fake.During = null;
+        var retried = await fake.Runner.RunAsync("短片.mkv", options, fake, Ct);
+        Assert.Equal(batch ? 1 : 0, fake.Submitted);
+        Assert.Equal(translated, fake.Work.Count(s => s == StageName.Translate));
+        Assert.Equal(PipelineOutcome.Completed, retried.Outcome);
+        Assert.Equal(0m, retried.TotalCost);
+    }
+
+    [Fact]
+    public async Task EarlierForcedStagesResumeAtFirstUnfinishedStage()
+    {
+        var fake = new FakeStages();
+        await fake.Runner.RunAsync("短片.mkv", new(), fake, Ct);
+        var options = new PipelineOptions(FromStage: StageName.Vad);
+        fake.Work.Clear();
+        fake.During = s => { if (s == StageName.Analyze) throw new IOException("分析中断"); };
+        Assert.Equal(PipelineOutcome.Failed, (await fake.Runner.RunAsync("短片.mkv", options, fake, Ct)).Outcome);
+        Assert.Equal([StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Analyze], fake.Work);
+        fake.Work.Clear();
+        fake.During = null;
+        Assert.Equal(PipelineOutcome.Completed, (await fake.Runner.RunAsync("短片.mkv", options, fake, Ct)).Outcome);
+        Assert.Equal([StageName.Analyze, StageName.Translate, StageName.Export], fake.Work);
     }
 
     [Fact]

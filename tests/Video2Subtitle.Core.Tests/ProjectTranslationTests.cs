@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
@@ -54,6 +55,25 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         JsonSerializer.Serialize(new TranslationAnswer(Input(request).Items.Select(i =>
             new TranslationItem(i.Id, $"译文{i.Id}")).ToArray()), TranslationText.Json.TranslationAnswer);
     private Task<Project> Manifest() => store.OpenOrCreateAsync(Video, Ct);
+
+    [Fact]
+    public async Task PipelineExportRejectsCuesReplacedAfterTranslation()
+    {
+        await WriteCues(2);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        var fake = new LlmSplitterTests.Fake(Answer);
+        await new ProjectTranslation(store, settings, fake).RunAsync(Video, ct: Ct);
+        var stages = new ProjectStages(store, settings) { TranslationService = new ProjectTranslation(store, settings, fake) };
+        var run = new PipelineRun(Video, new(), TranslationMode.Realtime, new LlmCostBudget(0), "offline");
+        Assert.True((await stages.ExecuteAsync(StageName.Translate, run, false, (_, _, _, _) => { }, Ct)).Skipped);
+        var changed = await store.ReadCuesAsync(project, Ct);
+        changed[0].Translation = "另一版";
+        await store.WriteCuesAsync(project, changed, Ct);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            stages.ExecuteAsync(StageName.Export, run, false, (_, _, _, _) => { }, Ct));
+        Assert.Contains("字幕", error.Message);
+        Assert.False(File.Exists(Path.ChangeExtension(Video, ".ass")));
+    }
 
     [Fact]
     public async Task AnalysisUsesSchemaTimeOrderAndMergesLongFilm()

@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Video2Subtitle.Core.Asr;
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Export;
@@ -12,6 +15,7 @@ namespace Video2Subtitle.Core.Pipeline;
 
 internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : IPipelineStages
 {
+    internal ProjectTranslation? TranslationService { get; init; }
     public IDisposable LockRun(string video)
     {
         var source = ProjectStore.SourceFile(video);
@@ -48,7 +52,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     force, budget: run.Budget, correlationPrefix: run.Correlation, ct: ct);
                 return new(analysis.Skipped);
             case StageName.Translate:
-                var service = new ProjectTranslation(store, settings) { BatchProgress = Count };
+                var service = TranslationService ?? new ProjectTranslation(store, settings) { BatchProgress = Count };
                 if (run.Mode == TranslationMode.Batch)
                 {
                     var file = ProjectStore.SourceFile(video);
@@ -58,6 +62,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     {
                         var batch = await service.RunBatchAsync(video, options.NoWait, force, budget: run.Budget,
                             correlationPrefix: prefix, progress: Log, ct: ct);
+                        if (batch.Cues != null) Translated(batch.Cues, batch.Skipped);
                         return new(batch.Skipped, Waiting: batch.Cues == null);
                     }
                     finally
@@ -68,12 +73,19 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 }
                 var translation = await service.RunAsync(video, force, budget: run.Budget, correlationPrefix: run.Correlation,
                     progress: Log, ct: ct);
+                Translated(translation.Cues, translation.Skipped);
                 return new(translation.Skipped);
             case StageName.Export:
-                var export = await new ProjectExport(store, settings).RunAsync(video, options.Export ?? new(), force, ct);
+                var export = await new ProjectExport(store, settings) { ExpectedCuesHash = run.TranslatedCuesHash }
+                    .RunAsync(video, options.Export ?? new(), force, ct);
                 return new(export.Skipped, Files: export.Files);
             default:
                 throw new ArgumentOutOfRangeException(nameof(stage));
+        }
+
+        void Translated(Cue[] cues, bool skipped)
+        {
+            if (!skipped || run.TranslatedCuesHash == null) run.TranslatedCuesHash = ProjectExport.CuesHash(cues);
         }
     }
 
@@ -84,7 +96,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         return new(store, new AudioExtractor(tools, process), new SileroVad(tools, process), new OpenRouterTranscriber(settings), settings);
     }
 
-    public async Task<bool> PrepareAsync(PipelineRun run, CancellationToken ct)
+    public async Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct)
     {
         var options = run.Options;
         var source = ProjectStore.SourceFile(run.Video);
@@ -97,24 +109,53 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             SourceLanguage = options.SourceLanguage ?? project.Options.SourceLanguage,
             TargetLanguage = options.TargetLanguage ?? project.Options.TargetLanguage
         };
-        bool collecting = run.Mode == TranslationMode.Batch && options.FromStage.HasValue && updated == project.Options &&
-            project.PendingPipelineBatchFrom == options.FromStage && project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Running;
-        if (updated == project.Options) return collecting;
+        bool changed = updated != project.Options;
         project.Options = updated;
-        project.PendingPipelineBatchFrom = null;
-        await store.SaveLockedAsync(project, ct);
-        return false;
+        StageName? first = options.FromStage;
+        if (first.HasValue)
+        {
+            var output = options.Export ?? new();
+            var effective = options with
+            {
+                Preset = updated.Preset, SourceLanguage = updated.SourceLanguage, TargetLanguage = updated.TargetLanguage,
+                Batch = run.Mode == TranslationMode.Batch, Realtime = run.Mode == TranslationMode.Realtime,
+                Export = output with { Layout = output.Layout ?? settings.Layout, Style = output.Style ?? settings.StylePreset,
+                    Out = ProjectExport.OutputFiles(source.FullName, output)[0] }
+            };
+            var inputs = new ForcedRunInputs(effective, project.VideoSize, project.VideoMtimeUtc.UtcTicks);
+            run.OptionsHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inputs, PipelineJson.Default.ForcedRunInputs)));
+            var checkpoint = project.ForcedRun;
+            if (checkpoint?.OptionsHash != run.OptionsHash)
+            {
+                bool legacyWaiting = !changed && checkpoint == null && run.Mode == TranslationMode.Batch &&
+                    project.PendingPipelineBatchFrom == first && project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Running;
+                checkpoint = new(run.OptionsHash, legacyWaiting ? StageName.Export : first.Value);
+                project.ForcedRun = checkpoint;
+                project.PendingPipelineBatchFrom = null;
+                changed = true;
+            }
+            first = checkpoint.NextStage;
+            run.TranslatedCuesHash = checkpoint.TranslatedCuesHash;
+            var state = project.Stages.GetValueOrDefault(checkpoint.NextStage);
+            // 阶段已提交，但调用者可能还没来得及推进检查点。用执行前状态区分上一轮的 Done。
+            if (checkpoint.Started && state != checkpoint.Before &&
+                (state?.Status == StageStatus.Done || first == StageName.Translate &&
+                    run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
+                first = first == StageName.Export ? null : first + 1;
+        }
+        if (changed) await store.SaveLockedAsync(project, ct);
+        return first;
     }
 
-    public async Task SaveBatchCheckpointAsync(PipelineRun run, bool waiting, CancellationToken ct)
+    public async Task SaveCheckpointAsync(PipelineRun run, StageName? nextStage, bool starting, CancellationToken ct)
     {
         var source = ProjectStore.SourceFile(run.Video);
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = await ProjectStore.LockAsync(paths, ct);
-        var project = await ProjectStore.ReadSegmentedAsync(source, paths, ct);
-        StageName? checkpoint = waiting ? run.Options.FromStage : null;
-        if (project.PendingPipelineBatchFrom == checkpoint) return;
-        project.PendingPipelineBatchFrom = checkpoint;
+        var project = await store.OpenAsync(source, paths, ct);
+        project.ForcedRun = nextStage.HasValue ? new(run.OptionsHash!, nextStage.Value, starting,
+            starting ? project.Stages.GetValueOrDefault(nextStage.Value) : null,
+            nextStage == StageName.Export ? run.TranslatedCuesHash : null) : null;
         await store.SaveLockedAsync(project, ct);
     }
 
@@ -123,3 +164,8 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         public void Report(T value) => report(value);
     }
 }
+
+internal sealed record ForcedRunInputs(PipelineOptions Options, long VideoSize, long VideoMtime);
+
+[JsonSerializable(typeof(ForcedRunInputs))]
+internal partial class PipelineJson : JsonSerializerContext;

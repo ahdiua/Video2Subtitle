@@ -7,11 +7,12 @@ public sealed class LlmBudgetException(string reason) : Exception(reason);
 public sealed class LlmCostBudget
 {
     public decimal Limit { get; }
+    internal string RunId { get; } = Guid.NewGuid().ToString("N");
     internal bool IsLimited { get; } = true;
     internal decimal KnownCost { get { lock (sync) return knownCost; } }
     internal int UnknownRows { get { lock (sync) return unknownRows; } }
-    internal decimal Spent { get { lock (sync) return spent; } }
-    private decimal spent, reserved, knownCost;
+    internal decimal UpstreamSpent { get { lock (sync) return spent - collectedBatchCost; } }
+    private decimal spent, reserved, knownCost, collectedBatchCost;
     private int unknownRows;
     private readonly object sync = new();
     private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -65,6 +66,7 @@ public sealed class LlmCostBudget
         lock (sync)
         {
             spent += known;
+            collectedBatchCost += known;
             knownCost += known;
             unknownRows += unknown;
         }

@@ -155,7 +155,8 @@ public sealed partial class ProjectTranslation
                 active = new() { FormatVersion = 2, CloudHash = hash, Hash = hash, RunId = Guid.NewGuid().ToString("N"), Bucket = bucket.ToString(),
                     Location = location, Route = route, Price = price, Started = DateTimeOffset.UtcNow,
                     Normalize = normalize, Chinese = chinese, Limit = budget is { IsLimited: true } ? budget.Limit : prior?.Limit,
-                    AnalysisCost = prior?.AnalysisCost ?? budget?.Spent ?? 0m,
+                    AnalysisCost = prior?.AnalysisCost ?? 0m,
+                    UpstreamSpendByRun = prior?.UpstreamSpendByRun is { } totals ? new(totals) : [],
                     ContinuedFrom = prior?.RunId, Accepted = prior == null ? [] : new(prior.Accepted), Discarded = prior?.Discarded ?? 0,
                     ReplacementRound = last?.Abandoned == true && inherit ? last.Number : null,
                     ConfirmedLegacyFiles = legacyNames,
@@ -169,10 +170,25 @@ public sealed partial class ProjectTranslation
             if (hasPlaceholders && !inherit && !force) progress?.Invoke("有未通过校验的原文占位条目，可用 --batch --resume-missing 只续译缺项。");
             force = false; // 等待期间绝不因 --force 重建同一轮。
             resumeMissing = false;
-            if (budget is { IsLimited: true }) active.Limit = budget.Limit;
             string writeHash = WriteFingerprint(hash, active.RunId, cues, options, chinese);
             active.WriteHash = writeHash;
             Task Save() => AtomicJson.WriteAsync(stateFile, active, BatchTranslationData.Json.TranslationBatchRun, CancellationToken.None);
+            if (!active.Committed && budget != null)
+            {
+                string runKey = correlationPrefix ?? budget.RunId;
+                decimal upstream = budget.UpstreamSpent;
+                var totals = active.UpstreamSpendByRun ??= [];
+                decimal accounted = totals.GetValueOrDefault(runKey);
+                bool limitChanged = budget.IsLimited && active.Limit != budget.Limit;
+                if (limitChanged) active.Limit = budget.Limit;
+                if (upstream > accounted)
+                {
+                    // 已入账的批次由各轮收据计费。轮询、恢复和人工续译只补记上游账本的增量。
+                    active.AnalysisCost += upstream - accounted;
+                    totals[runKey] = upstream;
+                }
+                if (upstream > accounted || limitChanged) await Save();
+            }
             var stage = project.Stages.GetValueOrDefault(StageName.Translate);
             if (active.Committed && stage is { Status: StageStatus.Done } && stage.InputHash == writeHash &&
                 cues.All(c => Translator.HasEditedTranslation(c) || !string.IsNullOrWhiteSpace(c.Translation)))
