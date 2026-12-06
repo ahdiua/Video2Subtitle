@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    暗夜放映室配色。规则：
+    - 层级只靠亮度区分（底 < 面 < 台 < 亮），不用阴影、不堆卡片。
+    - 琥珀只表示“此刻 / 动作”：播放头、每页唯一的主按钮、当前导航。
+    - 淡青只表示中文译文；珊瑚只表示需要处理的问题。
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 系统强调色整体换成琥珀：深色主题用 Light2 填充，浅色主题用 Dark1 填充 -->
+    <Color x:Key="SystemAccentColor">#F2B33D</Color>
+    <Color x:Key="SystemAccentColorLight1">#F4BE55</Color>
+    <Color x:Key="SystemAccentColorLight2">#F2B33D</Color>
+    <Color x:Key="SystemAccentColorLight3">#F6C869</Color>
+    <Color x:Key="SystemAccentColorDark1">#F2B33D</Color>
+    <Color x:Key="SystemAccentColorDark2">#8F5B00</Color>
+    <Color x:Key="SystemAccentColorDark3">#6E4500</Color>
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <!-- 基础色 -->
+            <Color x:Key="V2sCanvasColor">#121318</Color>
+            <Color x:Key="V2sLayer1Color">#181A20</Color>
+            <Color x:Key="V2sLayer2Color">#20232A</Color>
+            <Color x:Key="V2sLayer3Color">#2A2E37</Color>
+            <Color x:Key="V2sStrokeColor">#17FFFFFF</Color>
+            <Color x:Key="V2sInkPrimaryColor">#ECE9E2</Color>
+            <Color x:Key="V2sInkSecondaryColor">#9C9DA5</Color>
+            <Color x:Key="V2sInkTertiaryColor">#686A72</Color>
+            <Color x:Key="V2sAmberColor">#F2B33D</Color>
+            <Color x:Key="V2sAmberTextColor">#F2B33D</Color>
+            <Color x:Key="V2sOnAmberColor">#1A1406</Color>
+            <Color x:Key="V2sCyanColor">#9ED7E3</Color>
+            <Color x:Key="V2sCoralColor">#E8705F</Color>
+            <!-- 片轴：未转写 / 已转写 / 已翻译 -->
+            <Color x:Key="V2sReelPendingColor">#3A3D46</Color>
+            <Color x:Key="V2sReelDoneColor">#CFCBC2</Color>
+            <Color x:Key="V2sReelTranslatedColor">#7FC3D3</Color>
+
+            <SolidColorBrush x:Key="V2sCanvasBrush" Color="{ThemeResource V2sCanvasColor}" />
+            <SolidColorBrush x:Key="V2sLayer1Brush" Color="{ThemeResource V2sLayer1Color}" />
+            <SolidColorBrush x:Key="V2sLayer2Brush" Color="{ThemeResource V2sLayer2Color}" />
+            <SolidColorBrush x:Key="V2sLayer3Brush" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="V2sStrokeBrush" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="V2sInkPrimaryBrush" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="V2sInkSecondaryBrush" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="V2sInkTertiaryBrush" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="V2sAmberBrush" Color="{ThemeResource V2sAmberColor}" />
+            <SolidColorBrush x:Key="V2sAmberTextBrush" Color="{ThemeResource V2sAmberTextColor}" />
+            <SolidColorBrush x:Key="V2sCyanBrush" Color="{ThemeResource V2sCyanColor}" />
+            <SolidColorBrush x:Key="V2sCoralBrush" Color="{ThemeResource V2sCoralColor}" />
+            <SolidColorBrush x:Key="V2sReelPendingBrush" Color="{ThemeResource V2sReelPendingColor}" />
+            <SolidColorBrush x:Key="V2sReelDoneBrush" Color="{ThemeResource V2sReelDoneColor}" />
+            <SolidColorBrush x:Key="V2sReelTranslatedBrush" Color="{ThemeResource V2sReelTranslatedColor}" />
+
+            <!-- 覆盖 WinUI 系统画刷，让原生控件跟随本主题 -->
+            <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="{ThemeResource V2sCanvasColor}" />
+            <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="{ThemeResource V2sCanvasColor}" />
+            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#F2B33D" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#F5C25E" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#D99B26" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#F6C869" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#F6C869" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#F2B33D" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#1A1406" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#B31A1406" />
+            <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#66F2B33D" />
+            <!-- 导航项：未选中退到次级墨色，选中才是片光白 -->
+            <SolidColorBrush x:Key="SelectorBarItemForeground" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="SelectorBarItemForegroundPointerOver" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="SelectorBarItemForegroundSelected" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="SelectorBarItemForegroundPressed" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <!-- 琥珀底上的前景一律深色：generic.xaml 用 StaticResource 别名，必须逐个覆盖 -->
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#B31A1406" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#B31A1406" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#B31A1406" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#B31A1406" />
+            <!-- 列表选中：靠亮度区分，选中指示条沿用系统强调色（琥珀） -->
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="{ThemeResource V2sLayer2Color}" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="{ThemeResource V2sLayer3Color}" />
+            <!-- 开关按钮的“开”不用琥珀：琥珀只给动作和此刻 -->
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{ThemeResource V2sLayer2Color}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="{ThemeResource V2sStrokeColor}" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Light">
+            <Color x:Key="V2sCanvasColor">#E7E8EC</Color>
+            <Color x:Key="V2sLayer1Color">#F0F1F4</Color>
+            <Color x:Key="V2sLayer2Color">#FBFBFC</Color>
+            <Color x:Key="V2sLayer3Color">#DADCE2</Color>
+            <Color x:Key="V2sStrokeColor">#16000000</Color>
+            <Color x:Key="V2sInkPrimaryColor">#18191D</Color>
+            <Color x:Key="V2sInkSecondaryColor">#5A5D66</Color>
+            <Color x:Key="V2sInkTertiaryColor">#8B8E97</Color>
+            <Color x:Key="V2sAmberColor">#F2B33D</Color>
+            <Color x:Key="V2sAmberTextColor">#8F5B00</Color>
+            <Color x:Key="V2sOnAmberColor">#1A1406</Color>
+            <Color x:Key="V2sCyanColor">#1B6E81</Color>
+            <Color x:Key="V2sCoralColor">#C0412F</Color>
+            <Color x:Key="V2sReelPendingColor">#C4C7CF</Color>
+            <Color x:Key="V2sReelDoneColor">#43464F</Color>
+            <Color x:Key="V2sReelTranslatedColor">#2B8399</Color>
+
+            <SolidColorBrush x:Key="V2sCanvasBrush" Color="{ThemeResource V2sCanvasColor}" />
+            <SolidColorBrush x:Key="V2sLayer1Brush" Color="{ThemeResource V2sLayer1Color}" />
+            <SolidColorBrush x:Key="V2sLayer2Brush" Color="{ThemeResource V2sLayer2Color}" />
+            <SolidColorBrush x:Key="V2sLayer3Brush" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="V2sStrokeBrush" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="V2sInkPrimaryBrush" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="V2sInkSecondaryBrush" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="V2sInkTertiaryBrush" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="V2sAmberBrush" Color="{ThemeResource V2sAmberColor}" />
+            <SolidColorBrush x:Key="V2sAmberTextBrush" Color="{ThemeResource V2sAmberTextColor}" />
+            <SolidColorBrush x:Key="V2sCyanBrush" Color="{ThemeResource V2sCyanColor}" />
+            <SolidColorBrush x:Key="V2sCoralBrush" Color="{ThemeResource V2sCoralColor}" />
+            <SolidColorBrush x:Key="V2sReelPendingBrush" Color="{ThemeResource V2sReelPendingColor}" />
+            <SolidColorBrush x:Key="V2sReelDoneBrush" Color="{ThemeResource V2sReelDoneColor}" />
+            <SolidColorBrush x:Key="V2sReelTranslatedBrush" Color="{ThemeResource V2sReelTranslatedColor}" />
+
+            <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="{ThemeResource V2sCanvasColor}" />
+            <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="{ThemeResource V2sCanvasColor}" />
+            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#F2B33D" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#F5C25E" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#E0A12A" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#8F5B00" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#8F5B00" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#6E4500" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#1A1406" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#B31A1406" />
+            <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#80F2B33D" />
+            <SolidColorBrush x:Key="SelectorBarItemForeground" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="SelectorBarItemForegroundPointerOver" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="SelectorBarItemForegroundSelected" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="SelectorBarItemForegroundPressed" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="{ThemeResource V2sInkTertiaryColor}" />
+            <!-- 琥珀底上的前景一律深色：generic.xaml 用 StaticResource 别名，必须逐个覆盖 -->
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#B31A1406" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#B31A1406" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#B31A1406" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="{ThemeResource V2sOnAmberColor}" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#B31A1406" />
+            <!-- 列表选中：靠亮度区分，选中指示条沿用系统强调色（琥珀） -->
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="{ThemeResource V2sLayer2Color}" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="{ThemeResource V2sLayer3Color}" />
+            <!-- 开关按钮的“开”不用琥珀：琥珀只给动作和此刻 -->
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{ThemeResource V2sLayer3Color}" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{ThemeResource V2sLayer2Color}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource V2sInkPrimaryColor}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource V2sInkSecondaryColor}" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="{ThemeResource V2sStrokeColor}" />
+            <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="{ThemeResource V2sStrokeColor}" />
+        </ResourceDictionary>
+
+        <!-- 高对比度模式交还给系统 -->
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="V2sCanvasBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="V2sLayer1Brush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="V2sLayer2Brush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="V2sLayer3Brush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="V2sStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="V2sInkPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="V2sInkSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="V2sInkTertiaryBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="V2sAmberBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="V2sAmberTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="V2sCyanBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="V2sCoralBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="V2sReelPendingBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="V2sReelDoneBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="V2sReelTranslatedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

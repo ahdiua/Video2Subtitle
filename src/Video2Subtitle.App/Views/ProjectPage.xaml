@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Video2Subtitle.App.Views.ProjectPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Video2Subtitle.App"
+    xmlns:controls="using:Video2Subtitle.App.Controls"
+    xmlns:vm="using:Video2Subtitle.App.ViewModels"
+    AllowDrop="True"
+    DragOver="Page_DragOver"
+    DragLeave="Page_DragLeave"
+    Drop="Page_Drop">
+
+    <Page.Resources>
+        <!-- 阶段行：做完的正常亮度，正在做的编号和进度条是琥珀，没开始的整行压暗 -->
+        <DataTemplate x:Key="StageTemplate" x:DataType="vm:StageItemViewModel">
+            <Grid Height="48" Opacity="{x:Bind app:Ui.StageOpacity(State), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="200" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                    Text="{x:Bind Index}"
+                    FontSize="13"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                    Visibility="{x:Bind app:Ui.HideStage(State, vm:StageVisualState.Running), Mode=OneWay}" />
+                <TextBlock
+                    Text="{x:Bind Index}"
+                    FontSize="13"
+                    FontWeight="Medium"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource V2sAmberTextBrush}"
+                    Visibility="{x:Bind app:Ui.ShowStage(State, vm:StageVisualState.Running), Mode=OneWay}" />
+
+                <TextBlock Grid.Column="1" Text="{x:Bind Name}" FontSize="14" VerticalAlignment="Center" />
+
+                <ProgressBar
+                    Grid.Column="2"
+                    Margin="0,0,32,0"
+                    VerticalAlignment="Center"
+                    Value="{x:Bind app:Ui.Percent(Progress), Mode=OneWay}"
+                    IsIndeterminate="{x:Bind app:Ui.IsIndeterminate(Progress), Mode=OneWay}"
+                    Visibility="{x:Bind app:Ui.ShowStage(State, vm:StageVisualState.Running), Mode=OneWay}" />
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Detail, Mode=OneWay}" FontSize="13" Foreground="{ThemeResource V2sInkSecondaryBrush}" VerticalAlignment="Center" />
+                    <FontIcon
+                        Glyph="&#xE73E;"
+                        FontSize="12"
+                        Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                        Visibility="{x:Bind app:Ui.ShowStage(State, vm:StageVisualState.Done), Mode=OneWay}" />
+                    <FontIcon
+                        Glyph="&#xE7BA;"
+                        FontSize="13"
+                        Foreground="{ThemeResource V2sCoralBrush}"
+                        Visibility="{x:Bind app:Ui.ShowStage(State, vm:StageVisualState.Failed), Mode=OneWay}" />
+                </StackPanel>
+
+                <Rectangle Grid.ColumnSpan="4" VerticalAlignment="Bottom" Style="{StaticResource V2sHairlineStyle}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="RecentTemplate" x:DataType="vm:RecentProjectItem">
+            <Grid Padding="0,10" ColumnSpacing="24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="{x:Bind Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind Summary}" Style="{StaticResource V2sCaptionTextStyle}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{x:Bind When}" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <!-- ============ 已打开项目 ============ -->
+        <Grid Visibility="{x:Bind app:Ui.Show(ViewModel.HasProject), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer>
+                <StackPanel Padding="48,32,48,48" MaxWidth="1200" HorizontalAlignment="Stretch">
+                    <TextBlock Style="{StaticResource V2sDisplayTextStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="32" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="时长" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="画面" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.VideoText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="音频" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.AudioText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 片轴：本页的主角。图例靠右，对齐片轴右缘 -->
+                    <StackPanel Margin="0,44,0,0" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Rectangle Width="3" Height="10" Fill="{ThemeResource V2sReelPendingBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="待转写" Style="{StaticResource V2sCaptionTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Rectangle Width="3" Height="10" Fill="{ThemeResource V2sReelDoneBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="已转写" Style="{StaticResource V2sCaptionTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Rectangle Width="3" Height="10" Fill="{ThemeResource V2sReelTranslatedBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="已翻译" Style="{StaticResource V2sCaptionTextStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <controls:FilmStrip
+                        Height="124"
+                        Margin="0,14,0,0"
+                        DurationMs="{x:Bind ViewModel.DurationMs, Mode=OneWay}"
+                        Speech="{x:Bind ViewModel.Speech, Mode=OneWay}"
+                        Density="{x:Bind ViewModel.Density, Mode=OneWay}"
+                        Transcribed="{x:Bind ViewModel.Transcribed, Mode=OneWay}"
+                        Translated="{x:Bind ViewModel.Translated, Mode=OneWay}" />
+
+                    <ItemsRepeater
+                        Margin="0,40,0,0"
+                        ItemsSource="{x:Bind ViewModel.Stages}"
+                        ItemTemplate="{StaticResource StageTemplate}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 检查器 -->
+            <Grid Grid.Column="1" Background="{ThemeResource V2sLayer1Brush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer>
+                    <StackPanel Padding="24,28,24,24" Spacing="16">
+                        <TextBlock Text="处理选项" Style="{StaticResource V2sSectionTextStyle}" />
+                        <Grid ColumnSpacing="12" RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Text="场景" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Presets}" SelectedIndex="{x:Bind ViewModel.PresetIndex, Mode=TwoWay}" />
+
+                            <TextBlock Grid.Row="1" Text="音轨" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.AudioTracks, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.AudioTrackIndex, Mode=TwoWay}" />
+
+                            <TextBlock Grid.Row="2" Text="原文" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.SourceLanguages}" SelectedIndex="{x:Bind ViewModel.SourceLanguageIndex, Mode=TwoWay}" />
+
+                            <TextBlock Grid.Row="3" Text="译文" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.TargetLanguages}" SelectedIndex="{x:Bind ViewModel.TargetLanguageIndex, Mode=TwoWay}" />
+
+                            <TextBlock Grid.Row="4" Text="字幕布局" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Layouts}" SelectedIndex="{x:Bind ViewModel.LayoutIndex, Mode=TwoWay}" />
+
+                            <TextBlock Grid.Row="5" Text="导出" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <CheckBox Content="ASS" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportAss, Mode=TwoWay}" />
+                                <CheckBox Content="SRT" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportSrt, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Rectangle Margin="0,8,0,0" Style="{StaticResource V2sHairlineStyle}" />
+
+                        <TextBlock Text="模型" Style="{StaticResource V2sSectionTextStyle}" />
+                        <Grid ColumnSpacing="12" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="语音识别" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.SttModelText, Mode=OneWay}" FontSize="13" />
+                            <TextBlock Grid.Row="1" Text="翻译" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.LlmModelText, Mode=OneWay}" FontSize="13" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 底部：用时、费用、唯一的主动作 -->
+                <StackPanel Grid.Row="1" Padding="24,18,24,24" Spacing="18" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,1,0,0">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="已用时间" Style="{StaticResource V2sCaptionTextStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}" Style="{StaticResource V2sTitleTextStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="本次费用" Style="{StaticResource V2sCaptionTextStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.CostText, Mode=OneWay}" Style="{StaticResource V2sTitleTextStyle}" />
+                        </StackPanel>
+                    </Grid>
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        Style="{StaticResource V2sPrimaryButtonStyle}"
+                        Content="{x:Bind ViewModel.StartText, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.StartCommand}"
+                        Visibility="{x:Bind app:Ui.Hide(ViewModel.IsRunning), Mode=OneWay}" />
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        MinHeight="36"
+                        Content="停止处理"
+                        Command="{x:Bind ViewModel.CancelCommand}"
+                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsRunning), Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ============ 空状态 ============ -->
+        <ScrollViewer Visibility="{x:Bind app:Ui.Hide(ViewModel.HasProject), Mode=OneWay}">
+            <StackPanel Width="640" HorizontalAlignment="Center" Padding="0,88,0,48">
+                <!-- 一块暗着的银幕，下三分之一是一行双语字幕：译文在上（淡青）、原文在下（日文） -->
+                <Border
+                    x:Name="EmptyScreen"
+                    Height="360"
+                    CornerRadius="6"
+                    Background="{ThemeResource V2sLayer1Brush}"
+                    BorderBrush="{ThemeResource V2sStrokeBrush}"
+                    BorderThickness="1">
+                    <StackPanel VerticalAlignment="Bottom" Margin="24,0,24,44" Spacing="6">
+                        <TextBlock
+                            Text="把视频拖到这里"
+                            HorizontalAlignment="Center"
+                            FontSize="26"
+                            FontWeight="Medium"
+                            Foreground="{ThemeResource V2sCyanBrush}" />
+                        <TextBlock
+                            Text="動画をここにドロップ"
+                            HorizontalAlignment="Center"
+                            FontFamily="{StaticResource V2sJaFont}"
+                            FontSize="16"
+                            Foreground="{ThemeResource V2sInkPrimaryBrush}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock
+                    Margin="0,20,0,0"
+                    HorizontalAlignment="Center"
+                    Style="{StaticResource V2sSecondaryTextStyle}"
+                    Text="打开后可以先确认音轨、语言和场景，再开始处理。" />
+                <Button
+                    Margin="0,20,0,0"
+                    HorizontalAlignment="Center"
+                    Style="{StaticResource V2sPrimaryButtonStyle}"
+                    Content="选择视频"
+                    Command="{x:Bind ViewModel.OpenVideoCommand}" />
+
+                <TextBlock Margin="0,64,0,6" Text="最近打开" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                <Rectangle Style="{StaticResource V2sHairlineStyle}" />
+                <ListView
+                    ItemsSource="{x:Bind ViewModel.Recent}"
+                    ItemTemplate="{StaticResource RecentTemplate}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    Margin="-16,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 拖放提示 -->
+        <Border
+            x:Name="DropHint"
+            Margin="12"
+            CornerRadius="8"
+            BorderThickness="2"
+            BorderBrush="{ThemeResource V2sAmberBrush}"
+            Background="#1AF2B33D"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <TextBlock Text="松开即可打开" Style="{StaticResource V2sTitleTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+    </Grid>
+</Page>

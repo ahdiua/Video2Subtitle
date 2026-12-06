@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Video2Subtitle.App.Views.BiblePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Video2Subtitle.App"
+    xmlns:vm="using:Video2Subtitle.App.ViewModels">
+
+    <Page.Resources>
+        <!-- 角色表、术语表列宽：表头和行共用 -->
+        <GridLength x:Key="ColCharSource">176</GridLength>
+        <GridLength x:Key="ColCharTarget">152</GridLength>
+        <GridLength x:Key="ColCharGender">64</GridLength>
+        <GridLength x:Key="ColTermSource">200</GridLength>
+        <GridLength x:Key="ColTermTarget">176</GridLength>
+        <GridLength x:Key="ColRemove">36</GridLength>
+
+        <DataTemplate x:Key="CharacterTemplate" x:DataType="vm:CharacterRow">
+            <Grid BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1" Padding="0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource ColCharSource}" />
+                    <ColumnDefinition Width="{StaticResource ColCharTarget}" />
+                    <ColumnDefinition Width="{StaticResource ColCharGender}" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="{StaticResource ColRemove}" />
+                </Grid.ColumnDefinitions>
+                <TextBox Style="{StaticResource V2sCellTextBoxStyle}" FontFamily="{StaticResource V2sJaFont}" PlaceholderText="原名" Text="{x:Bind Source, Mode=TwoWay}" />
+                <TextBox Grid.Column="1" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sCyanBrush}" PlaceholderText="译名" Text="{x:Bind Target, Mode=TwoWay}">
+                    <TextBox.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{ThemeResource V2sCyanColor}" />
+                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{ThemeResource V2sCyanColor}" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{ThemeResource V2sCyanColor}" />
+                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{ThemeResource V2sCyanColor}" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </TextBox.Resources>
+                </TextBox>
+                <TextBox Grid.Column="2" Style="{StaticResource V2sCellTextBoxStyle}" PlaceholderText="—" Text="{x:Bind Gender, Mode=TwoWay}" />
+                <TextBox Grid.Column="3" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" PlaceholderText="称呼关系、口癖、敬语" Text="{x:Bind Notes, Mode=TwoWay}" />
+                <Button Grid.Column="4" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="RemoveCharacter_Click" ToolTipService.ToolTip="删除这个角色">
+                    <FontIcon Glyph="&#xE711;" FontSize="11" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TermTemplate" x:DataType="vm:TermRow">
+            <Grid BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1" Padding="0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource ColTermSource}" />
+                    <ColumnDefinition Width="{StaticResource ColTermTarget}" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="{StaticResource ColRemove}" />
+                </Grid.ColumnDefinitions>
+                <TextBox Style="{StaticResource V2sCellTextBoxStyle}" FontFamily="{StaticResource V2sJaFont}" PlaceholderText="原文" Text="{x:Bind Source, Mode=TwoWay}" />
+                <TextBox Grid.Column="1" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sCyanBrush}" PlaceholderText="译名" Text="{x:Bind Target, Mode=TwoWay}">
+                    <TextBox.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{ThemeResource V2sCyanColor}" />
+                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{ThemeResource V2sCyanColor}" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{ThemeResource V2sCyanColor}" />
+                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{ThemeResource V2sCyanColor}" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </TextBox.Resources>
+                </TextBox>
+                <TextBox Grid.Column="2" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" PlaceholderText="出处或用法" Text="{x:Bind Note, Mode=TwoWay}" />
+                <Button Grid.Column="3" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="RemoveTerm_Click" ToolTipService.ToolTip="删除这个术语">
+                    <FontIcon Glyph="&#xE711;" FontSize="11" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="400" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ 左：角色表 + 术语表 ============ -->
+        <ScrollViewer>
+            <StackPanel Padding="40,32,40,48">
+                <StackPanel.Resources>
+                    <!-- 表格单元格：平时无框透明，悬停浮起，编辑时底边一道琥珀 -->
+                    <ResourceDictionary>
+                        <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Dark">
+                                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource V2sLayer2Color}" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource V2sLayer2Color}" />
+                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{ThemeResource V2sAmberTextColor}" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Light">
+                                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource V2sLayer2Color}" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource V2sLayer2Color}" />
+                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{ThemeResource V2sAmberTextColor}" />
+                            </ResourceDictionary>
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </StackPanel.Resources>
+                <TextBlock Style="{StaticResource V2sDisplayTextStyle}" Text="角色与术语" />
+                <TextBlock Margin="0,8,0,0" Style="{StaticResource V2sSecondaryTextStyle}" Text="{x:Bind ViewModel.AnalyzedText, Mode=OneWay}" />
+
+                <!-- 角色 -->
+                <Grid Margin="0,40,0,10">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                        <TextBlock Text="角色" Style="{StaticResource V2sTitleTextStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.Characters.Count, Mode=OneWay}" Style="{StaticResource V2sTimecodeTextStyle}" Margin="0,0,0,3" VerticalAlignment="Bottom" />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.AddCharacterCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                            <TextBlock Text="添加角色" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid Padding="0,0,0,8" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource ColCharSource}" />
+                        <ColumnDefinition Width="{StaticResource ColCharTarget}" />
+                        <ColumnDefinition Width="{StaticResource ColCharGender}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{StaticResource ColRemove}" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Margin="10,0,0,0" Text="原名" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                    <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="译名" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                    <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="性别" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                    <TextBlock Grid.Column="3" Margin="10,0,0,0" Text="备注" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                </Grid>
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Characters}" ItemTemplate="{StaticResource CharacterTemplate}" />
+
+                <!-- 术语 -->
+                <Grid Margin="0,48,0,10">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                        <TextBlock Text="术语" Style="{StaticResource V2sTitleTextStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.Terms.Count, Mode=OneWay}" Style="{StaticResource V2sTimecodeTextStyle}" Margin="0,0,0,3" VerticalAlignment="Bottom" />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.AddTermCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                            <TextBlock Text="添加术语" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid Padding="0,0,0,8" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource ColTermSource}" />
+                        <ColumnDefinition Width="{StaticResource ColTermTarget}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{StaticResource ColRemove}" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Margin="10,0,0,0" Text="原文" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                    <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="译名" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                    <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="备注" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                </Grid>
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Terms}" ItemTemplate="{StaticResource TermTemplate}" />
+
+                <TextBlock Margin="10,20,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap"
+                           Text="翻译时，角色名和术语会统一用这里的译名。术语表也会在下次语音识别时作为提示词。" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ============ 右：概要、基调、重译 ============ -->
+        <Grid Grid.Column="1" Background="{ThemeResource V2sLayer1Brush}" Padding="28,32,28,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="剧情概要" Style="{StaticResource V2sSectionTextStyle}" />
+            <TextBox
+                Grid.Row="1"
+                Margin="0,10,0,0"
+                VerticalAlignment="Stretch"
+                MinHeight="160"
+                AcceptsReturn="True"
+                TextWrapping="Wrap"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                Text="{x:Bind ViewModel.Synopsis, Mode=TwoWay}" />
+
+            <StackPanel Grid.Row="2" Margin="0,24,0,0" Spacing="10">
+                <TextBlock Text="基调" Style="{StaticResource V2sSectionTextStyle}" />
+                <TextBox MinHeight="88" AcceptsReturn="True" TextWrapping="Wrap" Text="{x:Bind ViewModel.Tone, Mode=TwoWay}" />
+                <TextBlock Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap"
+                           Text="概要和基调会随每一批台词发给模型，决定口吻和人物关系。" />
+            </StackPanel>
+
+            <!-- 改动提示 -->
+            <StackPanel Grid.Row="3" Margin="0,32,0,0" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind app:Ui.Show(ViewModel.IsDirty), Mode=OneWay}">
+                <Ellipse Width="6" Height="6" Fill="{ThemeResource V2sAmberBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="改动还没用到译文里" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="4" Margin="0,12,0,0" Spacing="8">
+                <Button HorizontalAlignment="Stretch" Style="{StaticResource V2sPrimaryButtonStyle}" Content="按新术语重新翻译" Command="{x:Bind ViewModel.RetranslateCommand}" />
+                <Button HorizontalAlignment="Stretch" Style="{StaticResource V2sQuietButtonStyle}" Content="重新分析全片" Command="{x:Bind ViewModel.ReanalyzeCommand}"
+                        ToolTipService.ToolTip="用模型重新生成概要、角色和术语，会覆盖这里的改动" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    片轴：整部片的语音条码。每根竖条代表一小段时间，高度是该段人声占比；
+    颜色表示处理进度（暗灰 待转写 → 片光白 已转写 → 淡青 已翻译），像胶片逐段显影。
+    琥珀播放头标出当前位置，可点击或拖动跳转。
+-->
+<UserControl
+    x:Class="Video2Subtitle.App.Controls.FilmStrip"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid
+            x:Name="Track"
+            Background="Transparent"
+            SizeChanged="Track_SizeChanged"
+            PointerPressed="Track_PointerPressed"
+            PointerMoved="Track_PointerMoved"
+            PointerReleased="Track_PointerReleased"
+            PointerCaptureLost="Track_PointerCaptureLost">
+            <!-- 中线：没有人声的地方也看得出片长 -->
+            <Rectangle x:Name="Midline" Height="1" VerticalAlignment="Center" Fill="{ThemeResource V2sStrokeBrush}" />
+            <Path x:Name="PendingPath" Fill="{ThemeResource V2sReelPendingBrush}" />
+            <Path x:Name="DonePath" Fill="{ThemeResource V2sReelDoneBrush}" />
+            <Path x:Name="TranslatedPath" Fill="{ThemeResource V2sReelTranslatedBrush}" />
+
+            <Canvas x:Name="PlayheadLayer" IsHitTestVisible="False">
+                <Grid x:Name="Playhead" Width="9" Visibility="Collapsed">
+                    <Rectangle Width="2" HorizontalAlignment="Center" Fill="{ThemeResource V2sAmberBrush}" />
+                    <Rectangle Width="9" Height="4" VerticalAlignment="Top" RadiusX="1" RadiusY="1" Fill="{ThemeResource V2sAmberBrush}" />
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="PlayheadTransform" />
+                    </Grid.RenderTransform>
+                </Grid>
+            </Canvas>
+        </Grid>
+
+        <Canvas x:Name="Ruler" Grid.Row="1" Height="22" Margin="0,6,0,0" IsHitTestVisible="False" />
+    </Grid>
+</UserControl>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    字体：
+    - MiSans：界面与中文（与用户 mpv 的字幕字体一致）。
+    - Yu Gothic UI：日文原文（避免中文字体把日文汉字渲染成中式字形）。
+    - Cascadia Mono：只用于时间码，为了列对齐。
+    字号阶梯：12 / 14 / 15 / 20 / 28。
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <FontFamily x:Key="V2sUiFont">MiSans, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="V2sJaFont">Yu Gothic UI, Meiryo UI</FontFamily>
+    <FontFamily x:Key="V2sMonoFont">Cascadia Mono, Consolas</FontFamily>
+
+    <!-- 原生控件默认字体 -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">MiSans, Microsoft YaHei UI</FontFamily>
+
+    <Style x:Key="V2sDisplayTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="LineHeight" Value="36" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
+    </Style>
+
+    <Style x:Key="V2sTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="LineHeight" Value="28" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkPrimaryBrush}" />
+    </Style>
+
+    <!-- 分组标题：小号、中等字重、次级墨色，不用全大写也不加字距 -->
+    <Style x:Key="V2sSectionTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="V2sBodyTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="V2sSecondaryTextStyle" TargetType="TextBlock" BasedOn="{StaticResource V2sBodyTextStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="V2sCaptionTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="V2sTimecodeTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sMonoFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkTertiaryBrush}" />
+    </Style>
+
+    <!-- 字幕文本：原文用日文字体、片光白；译文用 MiSans、淡青 -->
+    <Style x:Key="V2sCueSourceTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sJaFont}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sInkPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="V2sCueTranslationTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="Foreground" Value="{ThemeResource V2sCyanBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+</ResourceDictionary>

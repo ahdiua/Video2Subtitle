@@ -25,6 +25,7 @@
     <Content Include="Assets\AppIcon.ico" />
     <Manifest Include="$(ApplicationManifest)" />
     <ProjectReference Include="..\Video2Subtitle.Core\Video2Subtitle.Core.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
   </ItemGroup>
