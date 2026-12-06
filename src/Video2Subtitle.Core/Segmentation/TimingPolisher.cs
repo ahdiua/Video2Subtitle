@@ -47,10 +47,16 @@ public static class TimingPolisher
             if (i + 1 < cues.Count && nextStart - end < options.ChainingThresholdMs) end = nextStart - gap;
             cue.EndMs = Math.Clamp(end, cue.StartMs + 1, Math.Max(cue.StartMs + 1, ceiling));
             long duration = cue.EndMs - cue.StartMs;
-            if (duration < options.MinDurationMs) cue.Flags |= CueFlags.TooShort;
+            UpdateShortFlag(cue, options);
             cue.Flags &= ~CueFlags.TooFast;
             if (cue.Translation is { } translation && SplitGroup.Length(translation) * 1000d / duration > options.CpsWarningThreshold)
                 cue.Flags |= CueFlags.TooFast;
         }
+    }
+
+    internal static void UpdateShortFlag(Cue cue, SegmentationOptions options)
+    {
+        cue.Flags &= ~CueFlags.TooShort;
+        if (cue.EndMs - cue.StartMs < options.MinDurationMs) cue.Flags |= CueFlags.TooShort;
     }
 }

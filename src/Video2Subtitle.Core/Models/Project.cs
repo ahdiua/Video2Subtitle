@@ -10,7 +10,11 @@ public sealed record StageState(StageStatus Status, DateTimeOffset UpdatedUtc, s
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? TranslationInputHash { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EditorFinalized { get; init; }
 }
+public sealed record EditorCommit(string FileHash, StageState? Analysis, StageState? Translation, int[] ChangedIds, string CuesHash);
+public sealed record EditorCacheFallback(string DestinationHash, string[] SourceHashes);
 public sealed record ForcedRunCheckpoint(string OptionsHash, StageName NextStage, bool Started = false,
     StageState? Before = null, string? TranslatedCuesHash = null);
 
@@ -39,15 +43,22 @@ public sealed class Project
     public string? GeneratedBibleHash { get; set; }
     public string? PendingBibleHash { get; set; }
     public Guid TranslationCacheGeneration { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public EditorCacheFallback? EditorCacheFallback { get; set; }
     public string[]? ExportContentHashes { get; set; }
     public Dictionary<string, string> ExportedFileHashes { get; set; } = [];
     public ForcedRunCheckpoint? ForcedRun { get; set; }
+    public int[] EditorChangedIds { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public EditorCommit? PendingEdit { get; set; }
     // 兼容 1f 留下的 batch 等待点。
     public StageName? PendingPipelineBatchFrom { get; set; }
     public Dictionary<StageName, StageState> Stages { get; init; } = [];
 
     public void ResetStages()
     {
+        EditorCacheFallback = null;
+        PendingEdit = null;
         PendingPipelineBatchFrom = null;
         ExportContentHashes = null;
         var pending = new StageState(StageStatus.Pending, DateTimeOffset.UtcNow);

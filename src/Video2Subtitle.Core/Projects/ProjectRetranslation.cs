@@ -1,0 +1,133 @@
+using Video2Subtitle.Core.Editing;
+using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
+using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Translation;
+
+namespace Video2Subtitle.Core.Projects;
+
+public sealed record RetranslationResult(Cue[] Cues, int Applied, decimal Cost, TranslationBatchResult[] Batches);
+
+public sealed partial class ProjectTranslation
+{
+    public Task<RetranslationResult> RetranslateAsync(string video, IReadOnlyCollection<int> ids, string? hint,
+        decimal? maxCost, IProgress<PipelineProgress>? progress, CancellationToken ct)
+        => RetranslateAsync(video, ids, hint, maxCost, progress, null, ct);
+
+    public async Task<RetranslationResult> RetranslateAsync(string video, IReadOnlyCollection<int> ids, string? hint,
+        decimal? maxCost, IProgress<PipelineProgress>? progress, string? reviewedHash, CancellationToken ct)
+    {
+        var file = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(file.FullName, file.Length);
+        using var run = ProjectStore.Lock(paths, ".pipeline.lock");
+        Project project;
+        Cue[] cues;
+        FilmBible bible;
+        using (ProjectStore.Lock(paths))
+        {
+            project = await store.ReadSegmentedAsync(file, paths, ct);
+            using var subtitles = await ProjectStore.LockCueFileAsync(paths, ct);
+            cues = reviewedHash == null ? await store.ReadCuesAsync(project, ct) :
+                (await EditorStore.ReadSnapshotAsync(paths.Cues, reviewedHash, ct)).Cues;
+            if (!File.Exists(paths.Bible)) throw new InvalidOperationException("请先完成全片分析，再重译所选字幕。");
+            bible = await store.ReadBibleAsync(project, ct);
+        }
+        var budget = SelectionBudget(maxCost);
+        try
+        {
+            return await TranslateIdsAsync(project, cues, bible, project.Options.Translate, ids, hint,
+                budget, Guid.NewGuid().ToString("N"), false, progress, ct);
+        }
+        catch (Exception ex)
+        {
+            string message = ex is OperationCanceledException ? "已取消重译" : $"重译失败：{ex.Message}";
+            progress?.Report(new(StageName.Translate, PipelineEvent.Ended, 0, ids.Count, budget.KnownCost, message));
+            throw;
+        }
+    }
+
+    private LlmCostBudget SelectionBudget(decimal? maxCost)
+    {
+        decimal limit = maxCost ?? settings.MaxCostPerRun;
+        return limit == 0 && maxCost == null ? new() : new(limit);
+    }
+
+    private async Task<RetranslationResult> FillMissingAsync(Project project, Cue[] cues, FilmBible bible, LlmRoute route,
+        LlmCostBudget? budget, string correlation, Action<string>? log, CancellationToken ct)
+    {
+        int[] ids = cues.Where(IsMissing).Select(c => c.Id).ToArray();
+        log?.Invoke($"补译 {ids.Length} 条" + FlexNote(route));
+        var result = await TranslateIdsAsync(project, cues, bible, route, ids, null, budget ?? SelectionBudget(null), correlation,
+            true, null, ct);
+        if (result.Cues.Any(IsMissing)) throw new InvalidOperationException("补译期间字幕再次变化，仍有缺项，请重新核对处理计划。");
+        return result;
+    }
+
+    private static string FlexNote(LlmRoute route) => route.ServiceTier == ServiceTier.Flex ? "，Flex 可能需要几分钟" : "";
+
+    private async Task<RetranslationResult> TranslateIdsAsync(Project project, Cue[] original, FilmBible bible, LlmRoute route,
+        IReadOnlyCollection<int> ids, string? hint, LlmCostBudget budget, string correlation, bool projectLocked,
+        IProgress<PipelineProgress>? progress, CancellationToken ct)
+    {
+        route.ValidateServiceTier();
+        var selected = ids.ToHashSet();
+        var working = original.OrderBy(c => c.StartMs).Select(c => c with { }).ToArray();
+        if (selected.Count == 0 || !selected.IsSubsetOf(working.Select(c => c.Id)))
+            throw new ArgumentException("请选择存在的字幕 id。");
+        var initial = original.ToDictionary(c => c.Id);
+        var paths = store.GetPaths(project);
+        var options = project.Options;
+        var timing = options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
+        bool chinese = ChineseTextReview.IsChinese(options.TargetLanguage);
+        bool normalize = chinese && timing.NormalizeChinesePunctuation;
+        string prompt = TranslationText.Prompt(options.Preset == Preset.Anime ? "anime" : "lecture");
+        string system = RenderPrompt(prompt, options.TargetLanguage, bible, timing.TranslationLimit, normalize);
+        var translator = new Translator(client ?? new LlmRouter(settings, paths), route, system, timing, normalize, budget, chinese);
+        var editor = new EditorStore(store, settings);
+        var latest = original;
+        List<TranslationBatchResult> batches = [];
+        int processed = 0, applied = 0;
+        void Report(PipelineEvent kind, string message) => progress?.Report(new(StageName.Translate, kind, processed, selected.Count, budget.KnownCost, message));
+        Report(PipelineEvent.Started, $"重译 {selected.Count} 条" + FlexNote(route));
+        for (int i = 0; i < working.Length;)
+        {
+            if (!selected.Contains(working[i].Id)) { i++; continue; }
+            int start = i++;
+            while (i < working.Length && i - start < Translator.BatchSize && selected.Contains(working[i].Id)) i++;
+            batches.Add(await translator.TranslateSelectionAsync(working, start, i, hint, $"{correlation}/retranslate/{start}", ct));
+            ct.ThrowIfCancellationRequested();
+            using var manifest = projectLocked ? null : await ProjectStore.LockAsync(paths, ct);
+            using var subtitles = await ProjectStore.LockCueFileAsync(paths, ct);
+            var current = await store.ReadSegmentedAsync(ProjectStore.SourceFile(project.VideoPath), paths, ct);
+            var currentBible = await store.ReadBibleAsync(current, ct);
+            if (current.Id != project.Id || current.Options.Translate != options.Translate || current.Options.Preset != options.Preset ||
+                current.Options.TargetLanguage != options.TargetLanguage || RenderPrompt(prompt, options.TargetLanguage, currentBible, timing.TranslationLimit, normalize) != system)
+                throw new InvalidOperationException("重译期间项目选项或全片参考已变化，请重新确认。");
+            string expectedHash = await EditorStore.FileHashAsync(paths.Cues, ct);
+            var saved = await store.ReadCuesAsync(current, ct);
+            var replacements = working[start..i].ToDictionary(c => c.Id);
+            int count = 0, incomplete = 0;
+            latest = saved.Select(row =>
+            {
+                if (!replacements.TryGetValue(row.Id, out var replacement) || initial[row.Id] != row) return row;
+                if (replacement.Flags.HasFlag(CueFlags.IncompleteTranslation))
+                {
+                    incomplete++;
+                    return row;
+                }
+                count++;
+                return replacement;
+            }).ToArray();
+            if (count > 0)
+                await editor.CommitLockedAsync(current, saved, latest, expectedHash, null, ct);
+            applied += count;
+            if (incomplete > 0) throw new InvalidOperationException($"本批有 {incomplete} 条未取得完整译文，已保留原有译文。");
+            processed += i - start;
+            BatchProgress?.Invoke(processed, selected.Count);
+            Report(PipelineEvent.Progress, $"已处理 {processed}/{selected.Count} 条");
+        }
+        Report(PipelineEvent.Ended, $"已重译 {applied} 条，保留期间修改 {selected.Count - applied} 条");
+        return new(latest, applied, budget.KnownCost, batches.ToArray());
+    }
+}

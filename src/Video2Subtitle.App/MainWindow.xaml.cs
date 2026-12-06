@@ -60,7 +60,8 @@ public sealed partial class MainWindow : Window
 
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (readyToClose || !closing && App.Get<PipelineHost>().Active == null && !App.Get<WorkspaceSettings>().HasPendingSave) return;
+        if (readyToClose || !closing && App.Get<PipelineHost>().Active == null && !App.Get<WorkspaceSettings>().HasPendingSave &&
+            !App.Get<EditorViewModel>().HasPendingSave) return;
         args.Cancel = true;
         if (closing) return;
         closing = true;
@@ -72,11 +73,18 @@ public sealed partial class MainWindow : Window
                 if (!await DesktopDialogs.ShowAsync("停止处理并退出", "进度已保存，下次打开可从中断处继续。批量任务会继续在云端运行。", "停止并退出")) return;
                 host.Cancel();
                 try { await active.WaitAsync(TimeSpan.FromSeconds(5)); }
-                catch (Exception ex) when (ex is OperationCanceledException or TimeoutException) { }
+                catch (OperationCanceledException) { }
+                catch (TimeoutException) { throw new InvalidOperationException("任务正在取消，请等待写入结束后再关闭窗口。"); }
             }
             await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
             readyToClose = true;
             DispatcherQueue.TryEnqueue(Close);
+        }
+        catch (Exception ex)
+        {
+            var settings = App.Get<WorkspaceSettings>();
+            settings.SetClosing(false);
+            await DesktopDialogs.ShowAsync("未能关闭窗口", SettingsChecks.Redact(ex.Message, settings.Current));
         }
         finally { closing = false; }
     }

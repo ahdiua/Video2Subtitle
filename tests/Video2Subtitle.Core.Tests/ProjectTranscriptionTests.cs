@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Video2Subtitle.Core.Asr;
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Workspace;
+using Video2Subtitle.Core.Editing;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Pipeline;
@@ -68,6 +70,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         internal int Calls;
         internal int MaxMs = int.MaxValue;
         internal bool Fail;
+        internal string Response = Raw;
         internal Action? BeforeSuccess;
         internal const string Raw = """{ "words":[{"word":"Hello!","start":3,"end":3.5}], "segments":[{"start":0,"end":4}],"usage":{"seconds":30,"cost":0.01} }""";
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -79,7 +82,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
             if (Fail) return new(HttpStatusCode.BadRequest) { Content = new StringContent("无效请求") };
             BeforeSuccess?.Invoke();
             ct.ThrowIfCancellationRequested();
-            return new(HttpStatusCode.OK) { Content = new StringContent(Raw) };
+            return new(HttpStatusCode.OK) { Content = new StringContent(Response) };
         }
     }
 
@@ -306,9 +309,217 @@ public sealed class ProjectTranscriptionTests : IDisposable
             { BatchHttp = VertexBatchTests.Cloud(batchHttp), BatchDelay = (_, _) => Task.CompletedTask }
         });
 
+    [Fact]
+    public async Task ResegmentationWarnsAboutSourceEditsAndKeepsLastFiveOriginalFiles()
+    {
+        using var http = new HttpClient(new BatchHandler());
+        var real = OfflineRunner(settings, OfflineLlm(), http);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, new(), ct: Ct)).Outcome);
+        var p = await store.OpenOrCreateAsync(video, Ct);
+        var editor = new EditorStore(store, settings);
+        var force = new PipelineOptions(FromStage: StageName.Segment);
+        var expected = new List<string>();
+        var paths = store.GetPaths(p);
+        for (int i = 0; i < 6; i++)
+        {
+            var doc = await editor.LoadAsync(p, Ct);
+            var cue = CueEditing.Source(doc.Cues[0], $"原文校对{i}");
+            await editor.SaveAsync(p, doc.FileHash, [cue], Ct);
+            var plan = await new RunPlanner(store, settings).PlanAsync(video, force, Ct);
+            Assert.Contains("重新断句会替换校对页的 1 处人工修改", plan.RerunReason);
+            expected.Add(await File.ReadAllTextAsync(paths.Cues, Ct));
+            Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, force, ct: Ct)).Outcome);
+        }
+        var backups = Directory.GetFiles(paths.DirectoryPath, "cues-backup-*.json").Order(StringComparer.Ordinal);
+        Assert.Equal(expected.Skip(1), backups.Select(File.ReadAllText));
+    }
+
     private static LlmSplitterTests.Fake OfflineLlm() => new(r => r.Purpose == LlmPurpose.Analyze ?
         """{"synopsis":"简介","tone":"平和","characters":[],"terms":[]}""" :
         """{"items":[{"id":1,"zh":"你好"}]}""");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PartiallyTranslatedMergePlansAndFillsOnlyMergedCue(bool batch)
+    {
+        var config = settings with { Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var cloud = new BatchHandler();
+        using var http = new HttpClient(cloud);
+        var llm = OfflineLlm();
+        var pipeline = OfflineRunner(config, llm, http);
+        var options = new PipelineOptions(Batch: batch);
+        Assert.Equal(PipelineOutcome.Completed, (await pipeline.RunAsync(video, options, ct: Ct)).Outcome);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        var editor = new EditorStore(store, config);
+        var doc = await editor.LoadAsync(project, Ct);
+        var first = CueEditing.Translation(Assert.Single(doc.Cues), "人工半句") with { ReviewNote = CueEditing.SplitReview };
+        var second = first with { Id = 2, Source = "第二句", StartMs = 10000, EndMs = 12000, TokenStart = first.TokenEnd };
+        var untouched = second with { Id = 3, StartMs = 15000, EndMs = 18000, Source = "第三句" };
+        var hash = await editor.SaveAsync(project, doc.FileHash, [first, second, untouched], Ct);
+        second = CueEditing.Translation(second, "");
+        hash = await editor.SaveAsync(project, hash, [first, second, untouched], Ct);
+        var merged = CueEditing.Merge([first, second, untouched], new HashSet<int> { first.Id });
+        await editor.SaveAsync(project, hash, merged, Ct);
+        var planner = new RunPlanner(store, config);
+        var plan = await planner.PlanAsync(video, options, Ct);
+        Assert.Equal("补译 1 条", plan.StartText);
+        Assert.Equal([first.Id], plan.MissingIds);
+        var partial = (await store.ReadCuesAsync(project, Ct))[0];
+        Assert.Equal("人工半句", partial.Translation);
+        const string reason = "合并前有未翻译的部分，译文不完整";
+        Assert.Contains(reason, CueEditing.Issue(partial, null, config.Anime));
+        var manual = CueEditing.Translation(partial, "人工补全");
+        Assert.False(ProjectTranslation.IsMissing(manual));
+        Assert.DoesNotContain(reason, CueEditing.Issue(manual, null, config.Anime) ?? "");
+        Assert.Equal(CueEditing.SplitReview, manual.ReviewNote);
+        var before = (api.Calls, cloud.Sent.Count);
+        int requests = llm.Requests.Count;
+        var result = await pipeline.RunAsync(video, options, ct: Ct);
+        Assert.True(result.Outcome == PipelineOutcome.Completed, result.Error);
+        using var payload = JsonDocument.Parse(Assert.Single(llm.Requests.Skip(requests)).User);
+        Assert.Equal(first.Id, Assert.Single(payload.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt32());
+        Assert.Equal(before, (api.Calls, cloud.Sent.Count));
+        var saved = await store.ReadCuesAsync(project, Ct);
+        Assert.Equal(untouched, saved[1]);
+        Assert.False(ProjectTranslation.IsMissing(saved[0]));
+        Assert.DoesNotContain(reason, CueEditing.Issue(saved[0], null, config.Anime) ?? "");
+        Assert.Equal(CueEditing.SplitReview, saved[0].ReviewNote);
+        Assert.Empty((await planner.PlanAsync(video, options, Ct)).Stages);
+    }
+
+    public static TheoryData<bool, string> FinalizationCases
+    {
+        get
+        {
+            var data = new TheoryData<bool, string>();
+            foreach (bool batch in new[] { false, true })
+            foreach (string edit in new[] { "原文", "译文", "时间", "合并", "拆分", "删除", "采用修正", "局部重译" })
+                data.Add(batch, edit);
+            return data;
+        }
+    }
+
+    [Theory, MemberData(nameof(FinalizationCases))]
+    public async Task EveryEditorOperationAdoptsVerifiedRealtimeOrLegacyBatchReceipt(bool batch, string edit)
+    {
+        api.Response = """{"words":[{"word":"Morning!","start":3,"end":3.5},{"word":"Evening!","start":18,"end":18.5}],"segments":[{"start":0,"end":19}],"usage":{"seconds":30,"cost":0.01}}""";
+        var config = settings with { LlmMaxConcurrency = 1, Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        JsonArray Items(IEnumerable<int> ids) => new(ids.Select(id => (JsonNode)new JsonObject
+            { ["id"] = id, ["zh"] = "测试译文", ["src_fix"] = edit == "采用修正" && id == 1 ? "Good morning!" : null }).ToArray());
+        var cloud = new BatchHandler { Output = (_, _, req) => BatchHandler.Prediction(req, Items(BatchHandler.Payload(req).Items.Select(i => i.Id))) };
+        using var http = new HttpClient(cloud);
+        var llm = new LlmSplitterTests.Fake(r =>
+        {
+            if (r.Purpose == LlmPurpose.Analyze) return """{"synopsis":"简介","tone":"平和","characters":[],"terms":[]}""";
+            using var payload = JsonDocument.Parse(r.User);
+            var ids = payload.RootElement.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt32());
+            return new JsonObject { ["items"] = Items(ids) }.ToJsonString();
+        });
+        var real = OfflineRunner(config, llm, http);
+        var options = new PipelineOptions(Batch: batch);
+        var setup = await real.RunAsync(video, options, ct: Ct);
+        Assert.True(setup.Outcome == PipelineOutcome.Completed, setup.Error);
+        var p = await store.OpenOrCreateAsync(video, Ct);
+        if (batch)
+        {
+            p.Stages[StageName.Translate] = p.Stages[StageName.Translate] with { TranslationInputHash = null };
+            await store.SaveAsync(p, Ct);
+        }
+        var editor = new EditorStore(store, config);
+        var doc = await editor.LoadAsync(p, Ct);
+        Assert.Equal(2, doc.Cues.Length);
+        var c = doc.Cues[0];
+        if (edit == "采用修正") Assert.Equal("Good morning!", c.SourceFix);
+        if (edit == "局部重译")
+            await new ProjectTranslation(store, config, llm).RetranslateAsync(video, [c.Id], null, null, null, Ct);
+        else
+        {
+            var next = edit switch
+            {
+                "原文" => CueEditing.Replace(doc.Cues, CueEditing.Source(c, "早晨")),
+                "译文" => CueEditing.Replace(doc.Cues, CueEditing.Translation(c, "早上好")),
+                "时间" => CueEditing.Replace(doc.Cues, CueEditing.Timing(c, c.StartMs + 5, c.EndMs, p.Media.DurationMs)),
+                "合并" => CueEditing.Merge(doc.Cues, new HashSet<int> { c.Id }),
+                "拆分" => CueEditing.Split(doc.Cues, c.Id, 3, doc.Tokens, p.Media.AudioOffsetMs),
+                "删除" => CueEditing.Delete(doc.Cues, new HashSet<int> { c.Id }),
+                _ => CueEditing.Replace(doc.Cues, CueEditing.ApplySourceFix(c))
+            };
+            await editor.SaveAsync(p, doc.FileHash, next, Ct);
+        }
+        var before = (api.Calls, llm.Requests.Count, cloud.Sent.Count);
+        Assert.Equal([StageName.Export], (await new RunPlanner(store, config).PlanAsync(video, options, Ct)).Stages);
+        var replay = await real.RunAsync(video, options, ct: Ct);
+        Assert.True(replay.Outcome == PipelineOutcome.Completed, replay.Error);
+        Assert.Equal(before, (api.Calls, llm.Requests.Count, cloud.Sent.Count));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditorFinalizationKeepsPaidStagesCurrent(bool batch)
+    {
+        var config = settings with { Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var cloud = new BatchHandler();
+        using var http = new HttpClient(cloud);
+        var llm = OfflineLlm();
+        var real = OfflineRunner(config, llm, http);
+        var options = new PipelineOptions(Batch: batch);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, options, ct: Ct)).Outcome);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        if (batch)
+        {
+            project.Stages[StageName.Translate] = project.Stages[StageName.Translate] with { TranslationInputHash = null };
+            await store.SaveAsync(project, Ct);
+        }
+        var editor = new EditorStore(store, config);
+        var planner = new RunPlanner(store, config);
+        async Task CheckExportOnly()
+        {
+            var before = (api.Calls, llm.Requests.Count, cloud.Sent.Count);
+            Assert.Equal([StageName.Export], (await planner.PlanAsync(video, options, Ct)).Stages);
+            var replay = await real.RunAsync(video, options, ct: Ct);
+            Assert.True(replay.Outcome == PipelineOutcome.Completed, replay.Error);
+            Assert.Equal(before, (api.Calls, llm.Requests.Count, cloud.Sent.Count));
+        }
+        async Task Edit(Func<Cue[], Cue[]> change)
+        {
+            var opened = await editor.LoadAsync(project, Ct);
+            await editor.SaveAsync(project, opened.FileHash, change(opened.Cues), Ct);
+            await CheckExportOnly();
+        }
+        await Edit(c => [CueEditing.Source(c[0], "修正原文")]);
+        await Edit(c => [CueEditing.Translation(c[0], "修改好的译文")]);
+        await Edit(c => [CueEditing.Timing(c[0], c[0].StartMs + 3, c[0].EndMs, project.Media.DurationMs)]);
+        await Edit(c => CueEditing.Split(c, c[0].Id, 2, [], 0));
+        await Edit(c => CueEditing.Merge(c, new HashSet<int> { c[0].Id, c[1].Id }));
+        await Edit(c => [CueEditing.ApplySourceFix(c[0] with { SourceFix = "采用修正" })]);
+        var service = new ProjectTranslation(store, config, llm);
+        Assert.Equal(1, (await service.RetranslateAsync(video, [1], "口语", null, null, Ct)).Applied);
+        await CheckExportOnly();
+        await Edit(c => CueEditing.Split(c, 1, 2, [], 0));
+        var document = await editor.LoadAsync(project, Ct);
+        var second = document.Cues[1] with { };
+        await editor.SaveAsync(project, document.FileHash, CueEditing.Replace(document.Cues, CueEditing.Translation(document.Cues[0], "")), Ct);
+        var fill = await planner.PlanAsync(video, options, Ct);
+        Assert.Equal("补译 1 条", fill.StartText);
+        Assert.Equal("补译 1 条", fill.RerunReason);
+        Assert.Equal([StageName.Translate, StageName.Export], fill.Stages);
+        int calls = llm.Requests.Count;
+        var otherCalls = (api.Calls, cloud.Sent.Count);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, options, ct: Ct)).Outcome);
+        Assert.Equal(otherCalls, (api.Calls, cloud.Sent.Count));
+        var request = Assert.Single(llm.Requests.Skip(calls));
+        using var payload = JsonDocument.Parse(request.User);
+        Assert.Equal(1, Assert.Single(payload.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt32());
+        Assert.Equal(second, (await store.ReadCuesAsync(project, Ct))[1]);
+        await Edit(c => CueEditing.Delete(c, new HashSet<int> { c[1].Id }));
+        var changed = config with { Translate = config.Translate with { Model = "changed" } };
+        Assert.Equal(StageName.Translate, (await new RunPlanner(store, changed).PlanAsync(video, options with { UseSettingsModels = true }, Ct)).First);
+        var bible = await store.ReadBibleAsync(project, Ct);
+        await store.WriteBibleAsync(project, bible with { Tone = "变化" }, Ct);
+        Assert.Contains(StageName.Translate, (await planner.PlanAsync(video, options, Ct)).Stages);
+    }
 
     [Theory]
     [InlineData(true)]

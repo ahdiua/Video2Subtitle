@@ -43,6 +43,7 @@ public sealed partial class ProjectViewModel
         foreach (var stage in Enum.GetValues<StageName>())
             Stages.Add(new() { Index = (int)stage + 1, Name = WorkspaceProgress.Name(stage) });
         settings.Changed += SettingsChanged;
+        host.RunningChanged += _ => CommandsChanged();
         settings.ClosingChanged += _ => CommandsChanged();
         clock.Tick += (_, _) => Tick();
         PropertyChanged += OptionChanged;
@@ -81,14 +82,25 @@ public sealed partial class ProjectViewModel
         var s = settings!.Current;
         return new((Preset)PresetIndex, sourceCodes[SourceLanguageIndex], targetCodes[TargetLanguageIndex],
             MaxCost: s.MaxCostPerRun > 0 ? s.MaxCostPerRun : null,
-            Export: new((SubtitleLayout)LayoutIndex, Format: ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt))
+            Export: CurrentExport())
         { AudioIndex = session!.Project!.Media.AudioTracks[AudioTrackIndex].AudioIndex };
     }
 
     private bool ValidOptions => (ExportAss || ExportSrt) && (uint)AudioTrackIndex < AudioTracks.Length &&
         (uint)SourceLanguageIndex < sourceCodes.Count && (uint)TargetLanguageIndex < targetCodes.Count &&
         (uint)PresetIndex < Presets.Length && (uint)LayoutIndex < Layouts.Length;
-    private bool CanOpen() => settings?.IsClosing != true && !opening && !IsRunning && !managing;
+    internal bool HasExportOptions => (ExportAss || ExportSrt) && (uint)LayoutIndex < Layouts.Length;
+    internal ExportOptions CurrentExport() => HasExportOptions
+        ? new((SubtitleLayout)LayoutIndex, Format: ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt)
+        : throw new InvalidOperationException("请先在项目页选择 ASS 或 SRT。");
+    internal Task EditorSavedAsync() => RefreshPlanAsync(preserveError: true);
+    internal void EditorProgress(PipelineProgress value)
+    {
+        Append("翻译", value.Message);
+        CostText = WorkspaceProgress.Cost(initialCost + value.TotalCost);
+        RunCostText = WorkspaceProgress.RunCost(value.TotalCost);
+    }
+    private bool CanOpen() => settings?.IsClosing != true && host?.Active == null && !opening && !IsRunning && !managing;
     private bool CanStart() => settings != null && CanOpen() && HasProject && ValidOptions && plan != null && settings.RunErrorFor(session!.Project!.Options, plan).Length == 0;
     private bool CanAbandon() => settings?.IsClosing != true && !opening && !managing && (IsRunning ? waitingSince.HasValue : batchPending);
     private void CommandsChanged()
@@ -281,11 +293,13 @@ public sealed partial class ProjectViewModel
         try
         {
             var s = settings!.Current;
+            if (session?.FlushEditor != null) await session.FlushEditor(CancellationToken.None);
             var planner = new RunPlanner(session!.Store!, s);
             var options = Options() with { UseSettingsModels = true };
             var next = await Task.Run(() => planner.PlanAsync(FilePath, options, CancellationToken.None));
             string steps = next.Stages.Length == 0 ? "当前结果均可复用。" : $"下次处理的阶段为{StageNames(next.Stages)}。";
-            if (next.PaidReruns.Length > 0) steps += $" 其中已完成的{StageNames(next.PaidReruns)}会重新执行，并可能再次计费。";
+            if (next.PaidReruns.Length > 0) steps += $" {next.RerunReason}，可能再次计费。";
+            else if (next.ReplacedEditCount > 0) steps += $" {next.RerunReason}。";
             if (await DesktopDialogs.ShowAsync("应用设置中的模型", $"{ModelsDifferText}\n\n{steps}\n此次只保存模型选择。", "应用模型") &&
                 !settings.IsClosing && settings.Current == s)
                 await Task.Run(() => planner.ApplySettingsModelsAsync(FilePath, options, next, CancellationToken.None));
@@ -298,11 +312,16 @@ public sealed partial class ProjectViewModel
     private async Task StartAsync()
     {
         if (!CanStart()) return;
+        try { if (session?.FlushEditor != null) await session.FlushEditor(CancellationToken.None); }
+        catch (Exception ex) { Fail(ex.Message); return; }
+        if (!CanStart()) return;
         var options = Options();
         var reviewed = plan!;
-        if (reviewed.PaidReruns.Length > 0)
+        if (reviewed.PaidReruns.Length > 0 || reviewed.ReplacedEditCount > 0)
         {
-            bool accepted = await DesktopDialogs.ShowAsync("确认重新处理", $"{reviewed.RerunReason}。已完成的{StageNames(reviewed.PaidReruns)}将重新执行，可能再次产生费用。", "继续处理");
+            string work = reviewed.MissingIds.Length > 0 ? "只处理这些缺项，可能产生费用。" :
+                reviewed.PaidReruns.Length > 0 ? $"已完成的{StageNames(reviewed.PaidReruns)}将重新执行，可能再次产生费用。" : "";
+            bool accepted = await DesktopDialogs.ShowAsync("确认重新处理", $"{reviewed.RerunReason}。{work}", "继续处理");
             if (!accepted || !CanStart() || reviewed != plan || options != Options()) return;
         }
         IsRunning = true;

@@ -10,6 +10,7 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
     public bool IsClosing { get; private set; }
     public event Action<bool>? ClosingChanged;
     public event Action? FlushRequested;
+    public Func<CancellationToken, Task>? FlushEditor { get; set; }
     public void SetClosing(bool closing)
     {
         if (IsClosing == closing) return;
@@ -81,7 +82,11 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
     public async Task FlushAsync(CancellationToken ct)
     {
         FlushRequested?.Invoke();
-        try { await SaveLatestAsync(ct); }
+        try
+        {
+            if (FlushEditor != null) await FlushEditor(ct);
+            await SaveLatestAsync(ct);
+        }
         catch
         {
             SetClosing(false);

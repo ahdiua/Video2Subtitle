@@ -22,6 +22,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
     {
         ct.ThrowIfCancellationRequested();
         Project? p = File.Exists(paths.Manifest) ? await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct) : null;
+        if (p?.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, paths, ct);
         var stages = Enum.GetValues<StageName>().Select(s =>
         {
             var item = p?.Stages.GetValueOrDefault(s);
@@ -98,6 +99,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
             try
             {
                 var p = await AtomicJson.ReadAsync(manifest.FullName, V2sJsonContext.Default.Project, ct);
+                if (p.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, new(manifest.DirectoryName!), ct);
                 var first = Enum.GetValues<StageName>().Where(s => p.Stages.GetValueOrDefault(s)?.Status != StageStatus.Done).Cast<StageName?>().FirstOrDefault();
                 string summary;
                 if (await HasBatchAsync(new(manifest.DirectoryName!), p, ct)) summary = "等待云端批量结果";

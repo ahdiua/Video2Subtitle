@@ -23,26 +23,51 @@
                     <ColumnDefinition Width="{StaticResource ColFlag}" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="{x:Bind Index}" Style="{StaticResource V2sTimecodeTextStyle}" Margin="0,3,0,0" />
+                <TextBlock Text="{x:Bind Index, Mode=OneWay}" Style="{StaticResource V2sTimecodeTextStyle}" Margin="0,3,0,0" />
                 <StackPanel Grid.Column="1" Spacing="1" Margin="0,2,0,0">
                     <TextBlock Text="{x:Bind StartText, Mode=OneWay}" Style="{StaticResource V2sTimecodeTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                     <TextBlock Text="{x:Bind DurationText, Mode=OneWay}" Style="{StaticResource V2sTimecodeTextStyle}" FontSize="11" />
                 </StackPanel>
                 <TextBlock Grid.Column="2" Margin="0,0,28,0" Text="{x:Bind Source, Mode=OneWay}" Style="{StaticResource V2sCueSourceTextStyle}" MaxLines="2" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="3" Margin="0,0,12,0" Text="{x:Bind Translation, Mode=OneWay}" Style="{StaticResource V2sCueTranslationTextStyle}" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                <Ellipse
-                    Grid.Column="4"
-                    Width="7"
-                    Height="7"
-                    Margin="0,8,0,0"
-                    VerticalAlignment="Top"
-                    HorizontalAlignment="Center"
-                    Fill="{ThemeResource V2sCoralBrush}"
-                    Visibility="{x:Bind app:Ui.Show(HasIssue), Mode=OneWay}"
-                    ToolTipService.ToolTip="{x:Bind Issue, Mode=OneWay}" />
+                <TextBlock
+                    Grid.Column="3"
+                    Margin="0,0,12,0"
+                    Text="未翻译"
+                    Style="{StaticResource V2sCaptionTextStyle}"
+                    Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                    Visibility="{x:Bind app:Ui.Hide(HasTranslation), Mode=OneWay}" />
+
+                <!-- 标记列：重译中 > 有问题 > 人工改过 -->
+                <StackPanel Grid.Column="4" Spacing="6" Margin="0,6,0,0" HorizontalAlignment="Center">
+                    <ProgressRing Width="12" Height="12" IsActive="{x:Bind IsRetranslating, Mode=OneWay}" Visibility="{x:Bind app:Ui.Show(IsRetranslating), Mode=OneWay}" />
+                    <Ellipse
+                        Width="7"
+                        Height="7"
+                        HorizontalAlignment="Center"
+                        Fill="{ThemeResource V2sCoralBrush}"
+                        Visibility="{x:Bind app:Ui.Show(HasIssue), Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind Issue, Mode=OneWay}" />
+                    <FontIcon
+                        Glyph="&#xE70F;"
+                        FontSize="10"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                        Visibility="{x:Bind app:Ui.Show(IsEdited), Mode=OneWay}"
+                        ToolTipService.ToolTip="译文经过人工修改，整片重译时保留" />
+                </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="Undo_Invoked" />
+        <KeyboardAccelerator Key="Y" Modifiers="Control" Invoked="Redo_Invoked" />
+        <KeyboardAccelerator Key="F8" Invoked="NextIssue_Invoked" />
+        <KeyboardAccelerator Key="F8" Modifiers="Shift" Invoked="PreviousIssue_Invoked" />
+        <KeyboardAccelerator Key="Down" Modifiers="Menu" Invoked="NextCue_Invoked" />
+        <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="PreviousCue_Invoked" />
+    </Page.KeyboardAccelerators>
 
     <Grid>
         <Grid.ColumnDefinitions>
@@ -53,6 +78,7 @@
         <!-- ============ 左：片轴 + 工具栏 + 表格 ============ -->
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -69,6 +95,7 @@
                 DurationMs="{x:Bind ViewModel.DurationMs, Mode=OneWay}"
                 Speech="{x:Bind ViewModel.Speech, Mode=OneWay}"
                 Density="{x:Bind ViewModel.Density, Mode=OneWay}"
+                DensityFrameMs="{x:Bind ViewModel.DensityFrameMs, Mode=OneWay}"
                 Transcribed="{x:Bind ViewModel.Translated, Mode=OneWay}"
                 Translated="{x:Bind ViewModel.Translated, Mode=OneWay}"
                 PlayheadMs="{x:Bind ViewModel.PlayheadMs, Mode=OneWay}" />
@@ -79,11 +106,13 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" ToolTipService.ToolTip="用 mpv 打开视频，点哪条跳到哪条">
+                <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" AutomationProperties.Name="在 mpv 中预览" ToolTipService.ToolTip="用 mpv 打开视频，点哪条跳到哪条">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE768;" FontSize="13" />
                         <TextBlock Text="在 mpv 中预览" />
@@ -91,7 +120,7 @@
                 </Button>
                 <TextBox
                     Grid.Column="1"
-                    Width="260"
+                    Width="240"
                     Margin="8,0,0,0"
                     VerticalAlignment="Center"
                     PlaceholderText="搜索原文或译文"
@@ -101,12 +130,85 @@
                     Style="{StaticResource V2sFilterToggleStyle}"
                     Content="只看待处理"
                     IsChecked="{x:Bind ViewModel.ShowIssuesOnly, Mode=TwoWay}" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.PreviousIssueCommand}"
+                        AutomationProperties.Name="上一处待处理"
+                        ToolTipService.ToolTip="上一处待处理（Shift+F8）">
+                        <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                    </Button>
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.NextIssueCommand}"
+                        AutomationProperties.Name="下一处待处理"
+                        ToolTipService.ToolTip="下一处待处理（F8）">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12" />
+                    </Button>
+                </StackPanel>
 
-                <Button Grid.Column="4" Style="{StaticResource V2sPrimaryButtonStyle}" Content="导出字幕" Command="{x:Bind ViewModel.ExportCommand}" />
+                <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="0,0,8,0">
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.UndoCommand}"
+                        AutomationProperties.Name="撤销"
+                        ToolTipService.ToolTip="撤销（Ctrl+Z）">
+                        <FontIcon Glyph="&#xE7A7;" FontSize="13" />
+                    </Button>
+                    <Button
+                        Style="{StaticResource V2sQuietButtonStyle}"
+                        Padding="9,7"
+                        Command="{x:Bind ViewModel.RedoCommand}"
+                        AutomationProperties.Name="重做"
+                        ToolTipService.ToolTip="重做（Ctrl+Y）">
+                        <FontIcon Glyph="&#xE7A6;" FontSize="13" />
+                    </Button>
+                </StackPanel>
+                <Button Grid.Column="6" Style="{StaticResource V2sPrimaryButtonStyle}" Content="导出字幕" Command="{x:Bind ViewModel.ExportCommand}" />
             </Grid>
 
+            <!-- 提示条：错误、只读或外部修改冲突 -->
+            <StackPanel Grid.Row="2" Margin="40,0,32,12" Spacing="8">
+                <Grid
+                    Padding="14,10,14,10"
+                    ColumnSpacing="12"
+                    Background="{ThemeResource V2sLayer2Brush}"
+                    CornerRadius="4"
+                    Visibility="{x:Bind app:Ui.ShowTextUnless(ViewModel.ErrorText, ViewModel.ConflictText), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Rectangle Width="2" Fill="{ThemeResource V2sCoralBrush}" VerticalAlignment="Stretch" RadiusX="1" RadiusY="1" />
+                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource V2sCoralBrush}" />
+                </Grid>
+                <Grid
+                    Padding="14,8,10,8"
+                    ColumnSpacing="12"
+                    Background="{ThemeResource V2sLayer2Brush}"
+                    CornerRadius="4"
+                    Visibility="{x:Bind app:Ui.ShowTextIf(ViewModel.ReadOnlyText, ViewModel.HasCues), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Rectangle Width="2" Fill="{ThemeResource V2sAmberBrush}" VerticalAlignment="Stretch" RadiusX="1" RadiusY="1" />
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind ViewModel.ReadOnlyText, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                    <Button
+                        Grid.Column="2"
+                        Content="重新载入"
+                        Command="{x:Bind ViewModel.ReloadCommand}"
+                        ToolTipService.ToolTip="读取磁盘上的字幕，放弃这里还没保存的修改"
+                        Visibility="{x:Bind app:Ui.ShowText(ViewModel.ConflictText), Mode=OneWay}" />
+                </Grid>
+            </StackPanel>
+
             <!-- 表头 -->
-            <Grid Grid.Row="2" Padding="40,0,32,8" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1">
+            <Grid Grid.Row="3" Padding="40,0,32,8" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1" Visibility="{x:Bind app:Ui.Show(ViewModel.HasCues), Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource ColIndex}" />
                     <ColumnDefinition Width="{StaticResource ColTime}" />
@@ -122,16 +224,33 @@
 
             <ListView
                 x:Name="CueList"
-                Grid.Row="3"
+                Grid.Row="4"
                 Padding="24,4,24,24"
-                SelectionMode="Single"
+                SelectionMode="Extended"
                 ItemsSource="{x:Bind ViewModel.Cues}"
                 ItemTemplate="{StaticResource CueTemplate}"
                 ItemContainerStyle="{StaticResource V2sCueItemStyle}"
-                SelectionChanged="CueList_SelectionChanged" />
+                SelectionChanged="CueList_SelectionChanged">
+                <ListView.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="Delete" Invoked="Delete_Invoked" />
+                </ListView.KeyboardAccelerators>
+            </ListView>
+
+            <!-- 空状态 -->
+            <StackPanel
+                Grid.Row="4"
+                MaxWidth="360"
+                Margin="40,0,40,80"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                Spacing="8"
+                Visibility="{x:Bind app:Ui.Hide(ViewModel.HasCues), Mode=OneWay}">
+                <FontIcon Glyph="&#xE8D2;" FontSize="28" Foreground="{ThemeResource V2sInkTertiaryBrush}" HorizontalAlignment="Center" />
+                <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource V2sSecondaryTextStyle}" Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}" />
+            </StackPanel>
 
             <!-- 状态栏 -->
-            <Grid Grid.Row="4" Height="34" Padding="40,0,32,0" ColumnSpacing="24" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,1,0,0">
+            <Grid Grid.Row="5" Height="34" Padding="40,0,32,0" ColumnSpacing="24" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,1,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -140,10 +259,19 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{x:Bind ViewModel.CountText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Visibility="{x:Bind app:Ui.Show(ViewModel.HasCues), Mode=OneWay}">
                     <Ellipse Width="6" Height="6" Fill="{ThemeResource V2sCoralBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="{x:Bind ViewModel.IssueCountText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
                 </StackPanel>
+                <TextBlock
+                    Grid.Column="2"
+                    Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                    Style="{StaticResource V2sCaptionTextStyle}"
+                    Foreground="{ThemeResource V2sInkSecondaryBrush}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    IsTextSelectionEnabled="True"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
                 <TextBlock Grid.Column="3" Text="{x:Bind ViewModel.SavedText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                     <!-- 实心 = 已连接，空心 = 未连接 -->
@@ -156,75 +284,169 @@
             </Grid>
         </Grid>
 
-        <!-- ============ 右：当前这一条 ============ -->
+        <!-- ============ 右：当前这一条（或多选） ============ -->
         <Grid Grid.Column="1" Background="{ThemeResource V2sLayer1Brush}">
-            <StackPanel Padding="28,28,28,24" Spacing="0" Visibility="{x:Bind app:Ui.Show(ViewModel.HasSelection), Mode=OneWay}">
-                <TextBlock Text="{x:Bind ViewModel.SelectionTitle, Mode=OneWay}" Style="{StaticResource V2sSectionTextStyle}" />
-                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,6,0,0">
-                    <TextBlock Text="{x:Bind ViewModel.SelectionRange, Mode=OneWay}" Style="{StaticResource V2sTimecodeTextStyle}" FontSize="13" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
-                    <TextBlock Text="{x:Bind ViewModel.SelectedCue.DurationText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource V2sTimecodeTextStyle}" FontSize="13" />
-                </StackPanel>
-
-                <TextBlock Margin="0,28,0,8" Text="译文" Style="{StaticResource V2sCaptionTextStyle}" />
-                <TextBox
-                    MinHeight="92"
-                    FontSize="20"
-                    TextWrapping="Wrap"
-                    AcceptsReturn="True"
-                    Text="{x:Bind ViewModel.SelectedCue.Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}">
-                    <TextBox.Resources>
-                        <ResourceDictionary>
-                            <ResourceDictionary.ThemeDictionaries>
-                                <ResourceDictionary x:Key="Dark">
-                                    <SolidColorBrush x:Key="TextControlForeground" Color="#9ED7E3" />
-                                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#9ED7E3" />
-                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#9ED7E3" />
-                                </ResourceDictionary>
-                                <ResourceDictionary x:Key="Light">
-                                    <SolidColorBrush x:Key="TextControlForeground" Color="#1B6E81" />
-                                    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#1B6E81" />
-                                    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#1B6E81" />
-                                </ResourceDictionary>
-                            </ResourceDictionary.ThemeDictionaries>
-                        </ResourceDictionary>
-                    </TextBox.Resources>
-                </TextBox>
-
-                <TextBlock Margin="0,20,0,8" Text="原文" Style="{StaticResource V2sCaptionTextStyle}" />
-                <TextBox
-                    x:Name="SourceBox"
-                    MinHeight="76"
-                    FontSize="17"
-                    FontFamily="{StaticResource V2sJaFont}"
-                    TextWrapping="Wrap"
-                    Text="{x:Bind ViewModel.SelectedCue.Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}" />
-
-                <!-- 问题与原文修正建议 -->
-                <Grid Margin="0,24,0,0" Padding="14,12,14,14" ColumnSpacing="12" Background="{ThemeResource V2sLayer2Brush}" CornerRadius="4"
-                      Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasIssue), Mode=OneWay, FallbackValue=Collapsed}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Rectangle Width="2" Fill="{ThemeResource V2sCoralBrush}" VerticalAlignment="Stretch" RadiusX="1" RadiusY="1" />
-                    <StackPanel Grid.Column="1" Spacing="6">
-                        <TextBlock Text="{x:Bind ViewModel.SelectedCue.Issue, Mode=OneWay, FallbackValue=''}" FontSize="13" Foreground="{ThemeResource V2sCoralBrush}" />
-                        <StackPanel Spacing="10" Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasSourceFix), Mode=OneWay, FallbackValue=Collapsed}">
-                            <TextBlock FontSize="13" TextWrapping="Wrap">
-                                <Run Text="翻译时建议把原文改为" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
-                            </TextBlock>
-                            <TextBlock Text="{x:Bind ViewModel.SelectedCue.SourceFix, Mode=OneWay, FallbackValue=''}" FontFamily="{StaticResource V2sJaFont}" FontSize="15" TextWrapping="Wrap" />
-                            <Button Content="采用这个修正" Command="{x:Bind ViewModel.ApplySourceFixCommand}" />
+            <ScrollViewer Visibility="{x:Bind app:Ui.Show(ViewModel.HasSelection), Mode=OneWay}">
+                <StackPanel Padding="28,28,28,24" Spacing="0">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{x:Bind ViewModel.SelectionTitle, Mode=OneWay}" Style="{StaticResource V2sSectionTextStyle}" />
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="5"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind app:Ui.ShowSingle(ViewModel.SelectedCue.IsEdited, ViewModel.HasMultipleSelection), Mode=OneWay, FallbackValue=Collapsed}">
+                            <FontIcon Glyph="&#xE70F;" FontSize="10" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock Text="人工译文" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </StackPanel>
                     </StackPanel>
-                </Grid>
 
-                <StackPanel Margin="0,28,0,0" Orientation="Horizontal" Spacing="8">
-                    <Button Content="与下一条合并" Command="{x:Bind ViewModel.MergeWithNextCommand}" />
-                    <Button Content="在光标处拆分" Click="SplitButton_Click" />
-                    <Button Content="重新翻译" Command="{x:Bind ViewModel.RetranslateCommand}" />
+                    <!-- ===== 单条 ===== -->
+                    <StackPanel Visibility="{x:Bind app:Ui.ShowSingle(ViewModel.HasSelection, ViewModel.HasMultipleSelection), Mode=OneWay}">
+                        <!-- 起止时间：回车或离开输入框时生效 -->
+                        <Grid Margin="0,14,0,0" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="116" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="116" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                x:Name="StartBox"
+                                FontFamily="{StaticResource V2sMonoFont}"
+                                FontSize="13"
+                                AutomationProperties.Name="开始时间"
+                                IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                                KeyDown="TimeBox_KeyDown"
+                                Text="{x:Bind ViewModel.EditStartText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock Grid.Column="1" Text="→" VerticalAlignment="Center" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBox
+                                x:Name="EndBox"
+                                Grid.Column="2"
+                                FontFamily="{StaticResource V2sMonoFont}"
+                                FontSize="13"
+                                AutomationProperties.Name="结束时间"
+                                IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                                KeyDown="TimeBox_KeyDown"
+                                Text="{x:Bind ViewModel.EditEndText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                            <TextBlock
+                                Grid.Column="3"
+                                Margin="4,0,0,0"
+                                VerticalAlignment="Center"
+                                Text="{x:Bind ViewModel.SelectedCue.DurationText, Mode=OneWay, FallbackValue=''}"
+                                Style="{StaticResource V2sTimecodeTextStyle}"
+                                FontSize="13" />
+                        </Grid>
+                        <TextBlock
+                            Margin="0,6,0,0"
+                            Text="{x:Bind ViewModel.TimingError, Mode=OneWay}"
+                            Style="{StaticResource V2sCaptionTextStyle}"
+                            Foreground="{ThemeResource V2sCoralBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind app:Ui.ShowText(ViewModel.TimingError), Mode=OneWay}" />
+
+                        <TextBlock Margin="0,24,0,8" Text="译文" Style="{StaticResource V2sCaptionTextStyle}" />
+                        <TextBox
+                            MinHeight="92"
+                            FontSize="20"
+                            TextWrapping="Wrap"
+                            AcceptsReturn="True"
+                            AutomationProperties.Name="译文"
+                            IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                            Text="{x:Bind ViewModel.SelectedCue.Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}">
+                            <TextBox.Resources>
+                                <ResourceDictionary>
+                                    <ResourceDictionary.ThemeDictionaries>
+                                        <ResourceDictionary x:Key="Dark">
+                                            <SolidColorBrush x:Key="TextControlForeground" Color="#9ED7E3" />
+                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#9ED7E3" />
+                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#9ED7E3" />
+                                        </ResourceDictionary>
+                                        <ResourceDictionary x:Key="Light">
+                                            <SolidColorBrush x:Key="TextControlForeground" Color="#1B6E81" />
+                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#1B6E81" />
+                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#1B6E81" />
+                                        </ResourceDictionary>
+                                    </ResourceDictionary.ThemeDictionaries>
+                                </ResourceDictionary>
+                            </TextBox.Resources>
+                        </TextBox>
+
+                        <TextBlock Margin="0,20,0,8" Text="原文" Style="{StaticResource V2sCaptionTextStyle}" />
+                        <TextBox
+                            x:Name="SourceBox"
+                            MinHeight="76"
+                            FontSize="17"
+                            FontFamily="{StaticResource V2sJaFont}"
+                            TextWrapping="Wrap"
+                            AutomationProperties.Name="原文"
+                            IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                            SelectionChanged="SourceBox_SelectionChanged"
+                            Text="{x:Bind ViewModel.SelectedCue.Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}" />
+
+                        <!-- 问题与原文修正建议 -->
+                        <Grid Margin="0,24,0,0" Padding="14,12,14,14" ColumnSpacing="12" Background="{ThemeResource V2sLayer2Brush}" CornerRadius="4"
+                              Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasIssue), Mode=OneWay, FallbackValue=Collapsed}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Rectangle Width="2" Fill="{ThemeResource V2sCoralBrush}" VerticalAlignment="Stretch" RadiusX="1" RadiusY="1" />
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="{x:Bind ViewModel.SelectedCue.Issue, Mode=OneWay, FallbackValue=''}" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource V2sCoralBrush}" />
+                                <StackPanel Spacing="10" Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasSourceFix), Mode=OneWay, FallbackValue=Collapsed}">
+                                    <TextBlock FontSize="13" TextWrapping="Wrap">
+                                        <Run Text="翻译时建议把原文改为" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{x:Bind ViewModel.SelectedCue.SourceFix, Mode=OneWay, FallbackValue=''}" FontFamily="{StaticResource V2sJaFont}" FontSize="15" TextWrapping="Wrap" />
+                                    <Button Content="采用这个修正" Command="{x:Bind ViewModel.ApplySourceFixCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- ===== 多选说明 ===== -->
+                    <TextBlock
+                        Margin="0,10,0,0"
+                        Style="{StaticResource V2sSecondaryTextStyle}"
+                        TextWrapping="Wrap"
+                        Text="可以一起重新翻译或删除；相邻的几条还可以合并成一条。"
+                        Visibility="{x:Bind app:Ui.Show(ViewModel.HasMultipleSelection), Mode=OneWay}" />
+
+                    <!-- ===== 重新翻译 ===== -->
+                    <TextBlock Margin="0,28,0,8" Text="重新翻译" Style="{StaticResource V2sCaptionTextStyle}" />
+                    <TextBox
+                        AcceptsReturn="False"
+                        TextWrapping="Wrap"
+                        PlaceholderText="补充说明（可选），如「更口语一点」「这里是反问」"
+                        AutomationProperties.Name="重新翻译的补充说明"
+                        IsEnabled="{x:Bind ViewModel.IsEditable, Mode=OneWay}"
+                        Text="{x:Bind ViewModel.RetranslateHint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
+                        <Button Content="{x:Bind ViewModel.RetranslateText, Mode=OneWay}" Command="{x:Bind ViewModel.RetranslateCommand}" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsRetranslating), Mode=OneWay}" />
+                        <Button Content="取消重译" Command="{x:Bind ViewModel.CancelRetranslateCommand}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
+                        <ProgressRing Width="16" Height="16" VerticalAlignment="Center" IsActive="{x:Bind ViewModel.IsRetranslating, Mode=OneWay}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock
+                        Margin="0,8,0,0"
+                        Style="{StaticResource V2sCaptionTextStyle}"
+                        Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                        TextWrapping="Wrap"
+                        Text="只重译选中的条目，参考前后几条的上下文，按项目的翻译模型计费。" />
+
+                    <!-- ===== 结构编辑 ===== -->
+                    <Rectangle Margin="0,28,0,20" Style="{StaticResource V2sHairlineStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{x:Bind ViewModel.MergeText, Mode=OneWay}" Command="{x:Bind ViewModel.MergeWithNextCommand}" />
+                        <Button
+                            x:Name="SplitButton"
+                            Content="在光标处拆分"
+                            Click="SplitButton_Click"
+                            ToolTipService.ToolTip="先在原文框里把光标放到要断开的位置"
+                            Visibility="{x:Bind app:Ui.Hide(ViewModel.HasMultipleSelection), Mode=OneWay}" />
+                        <Button Content="删除" Command="{x:Bind ViewModel.DeleteCommand}" ToolTipService.ToolTip="删除选中的条目（Delete），可以撤销" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
 
             <TextBlock
                 Margin="28"

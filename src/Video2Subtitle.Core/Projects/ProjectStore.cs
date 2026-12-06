@@ -120,6 +120,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         var project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
         if (!string.Equals(video, project.VideoPath, StringComparison.OrdinalIgnoreCase))
             throw new IOException("目录中的项目属于其他视频");
+        await Editing.EditorStore.RecoverAsync(project, paths, ct);
         var original = project.Options;
         var options = original ?? new ProjectOptions();
         var filled = options with
@@ -135,6 +136,15 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
             if (saveMigration) await AtomicJson.WriteAsync(paths.Manifest, project, V2sJsonContext.Readable.Project, ct);
         }
         return project;
+    }
+
+    public async Task<Project> ReadSegmentedAsync(string video, CancellationToken ct)
+    {
+        var file = SourceFile(video);
+        var paths = GetPaths(file.FullName, file.Length);
+        if (!File.Exists(paths.Manifest)) throw new InvalidOperationException("请先为当前视频完成断句。");
+        using var lease = Lock(paths);
+        return await ReadSegmentedAsync(file, paths, ct);
     }
 
     internal async Task<Project> ReadSegmentedAsync(FileInfo video, ProjectPaths paths, CancellationToken ct)
@@ -179,12 +189,22 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         WriteCuesAsync(project, cues, null, ct);
 
     // 编辑器可在模型运行时保存。只在读回最新字幕、合并和原子替换时串行化写入。
-    internal async Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, CancellationToken ct)
+    internal Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, CancellationToken ct) =>
+        WriteCuesAsync(project, cues, merge, false, ct);
+
+    internal async Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, bool backup, CancellationToken ct)
     {
         var paths = GetPaths(project);
         Directory.CreateDirectory(paths.DirectoryPath);
         using var lease = await LockCueFileAsync(paths, ct);
         if (merge != null) cues = merge(File.Exists(paths.Cues) ? await ReadCuesAsync(project, ct) : []);
+        if (backup && File.Exists(paths.Cues))
+        {
+            string name = $"cues-backup-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}-{Guid.NewGuid():N}.json";
+            File.Copy(paths.Cues, Path.Combine(paths.DirectoryPath, name));
+            foreach (string old in Directory.GetFiles(paths.DirectoryPath, "cues-backup-*.json").OrderDescending(StringComparer.Ordinal).Skip(5))
+                File.Delete(old);
+        }
         await AtomicJson.WriteAsync(paths.Cues, cues, V2sJsonContext.Readable.CueArray, ct);
         return cues;
     }

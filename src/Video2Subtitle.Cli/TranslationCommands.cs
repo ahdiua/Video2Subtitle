@@ -16,6 +16,56 @@ internal static class TranslationCommands
     ];
 
     internal static Command Analyze() => Create(analyze: true);
+    internal static Command Retranslate()
+    {
+        var video = new Argument<string>("video");
+        var ids = new Option<string>("--ids") { Required = true, Description = "字幕 id 或范围，例如 12,15-18" };
+        var hint = new Option<string?>("--hint") { Description = "本次重译的补充说明" };
+        var root = new Option<string?>("--projects-root") { Description = "本次命令使用的项目根目录" };
+        var limit = SplitCommand.MaxCostOption();
+        var command = new Command("retranslate", "实时重译选中的字幕") { video, ids, hint, root, limit };
+        command.SetAction(async (r, ct) =>
+        {
+            try
+            {
+                var settings = await new SettingsStore().LoadAsync(ct);
+                if (r.GetValue(root) is string folder) settings = settings with { ProjectsRoot = Path.GetFullPath(folder) };
+                var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+                string path = r.GetValue(video)!;
+                var project = await store.ReadSegmentedAsync(path, ct);
+                var cues = await store.ReadCuesAsync(project, ct);
+                int[] selection = ParseIds(r.GetValue(ids)!, cues.Select(c => c.Id));
+                var result = await new ProjectTranslation(store, settings).RetranslateAsync(path, selection, r.GetValue(hint),
+                    r.GetValue(limit), new ConsoleTranslationProgress(), ct);
+                Console.WriteLine($"重译 {result.Applied} 条，费用 {result.Cost:$0.0000}。");
+                return 0;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { Console.Error.WriteLine(ex.Message); return 1; }
+        });
+        return command;
+    }
+
+    internal static int[] ParseIds(string text, IEnumerable<int> available)
+    {
+        var sorted = available.Distinct().Order().ToArray();
+        SortedSet<int> result = [];
+        foreach (string part in text.Split(','))
+        {
+            string[] ends = part.Split('-', StringSplitOptions.TrimEntries);
+            if (ends.Length > 2 || !int.TryParse(ends[0], NumberStyles.None, CultureInfo.InvariantCulture, out int first) ||
+                !int.TryParse(ends[^1], NumberStyles.None, CultureInfo.InvariantCulture, out int last) || first > last)
+                throw new ArgumentException($"无效的字幕 id 或范围“{part}”。");
+            int lo = Array.BinarySearch(sorted, first), hi = Array.BinarySearch(sorted, last);
+            if (lo < 0 || hi < 0 || hi - lo != (long)last - first) throw new ArgumentException($"字幕 id 不存在：“{part}”。");
+            for (int i = lo; i <= hi; i++) result.Add(sorted[i]);
+        }
+        return result.ToArray();
+    }
+
+    private sealed class ConsoleTranslationProgress : IProgress<Video2Subtitle.Core.Pipeline.PipelineProgress>
+    {
+        public void Report(Video2Subtitle.Core.Pipeline.PipelineProgress value) => Console.WriteLine(value.Message);
+    }
     internal static Command Translate(SettingsStore? settingsStore = null) => Create(analyze: false, settingsStore);
 
     private static Command Create(bool analyze, SettingsStore? settingsStore = null)

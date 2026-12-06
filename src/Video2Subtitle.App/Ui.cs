@@ -12,6 +12,18 @@ public static class Ui
 
     public static Visibility ShowText(string? value) => string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>文字非空且条件成立时显示。</summary>
+    public static Visibility ShowTextIf(string? value, bool condition) =>
+        condition && !string.IsNullOrEmpty(value) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>文字非空、且另一段文字为空时显示（避免两条提示重复同一句话）。</summary>
+    public static Visibility ShowTextUnless(string? value, string? other) =>
+        !string.IsNullOrEmpty(value) && string.IsNullOrEmpty(other) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>有选中、且只选了一条。</summary>
+    public static Visibility ShowSingle(bool hasSelection, bool multiple) =>
+        hasSelection && !multiple ? Visibility.Visible : Visibility.Collapsed;
+
     public static bool Not(bool value) => !value;
 
     /// <summary>失效的条目（如视频已移走的最近项目）压暗显示。</summary>

@@ -58,7 +58,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             {
                 cue.Translation = null;
                 cue.SourceFix = null;
-                cue.Flags &= ~(CueFlags.Edited | CueFlags.NeedsReview);
+                cue.Flags &= ~(CueFlags.Edited | CueFlags.NeedsReview | CueFlags.IncompleteTranslation);
             }
         }
         var options = project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
@@ -79,8 +79,12 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         string system = Render(template);
         var inputs = Inputs(cues, route, system, options, normalize);
         string hash = TranslationText.Hash(inputs, TranslationJson.Default.TranslationInputs);
-        if (!evaluation && !force && await IsCompleteAsync(project, paths, cues, bible, route, options, false, ct))
-            return new(cues, [], true);
+        if (!evaluation && !force && await MatchesInputsAsync(project, paths, cues, bible, route, options, false, ct))
+        {
+            if (!cues.Any(IsMissing)) return new(cues, [], true);
+            var fill = await FillMissingAsync(project, cues, bible, route, budget, correlationPrefix, progress, ct);
+            return new(fill.Cues, fill.Batches, false);
+        }
         if (force && !evaluation) project.TranslationCacheGeneration = Guid.NewGuid();
         TranslationBatchCache? cache = null;
         if (!evaluation)
@@ -91,6 +95,8 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             var previous = new[] { "\n", "\r\n" }.Select(eol => inputs with
                 { Version = 2, PromptHash = TranslationText.Hash(Render(old.ReplaceLineEndings(eol))) })
                 .Select(v => DirectoryFor(TranslationText.Hash(v, TranslationJson.Default.TranslationInputs))).Where(Directory.Exists).ToArray();
+            if (!force && project.EditorCacheFallback is { } fallback && fallback.DestinationHash == hash)
+                previous = [.. previous, .. fallback.SourceHashes.Where(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)).Select(DirectoryFor)];
             cache = new(DirectoryFor(hash), previous);
         }
         async Task<TranslationResult> Generate(CancellationToken token)

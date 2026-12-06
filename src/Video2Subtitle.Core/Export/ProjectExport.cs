@@ -21,6 +21,19 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
 {
     internal Action<string>? BeforeCommit { get; init; }
     internal string? ExpectedCuesHash { get; init; }
+    internal async Task<ExportResult> ExportEditorAsync(string video, ExportOptions options, string fileHash, CancellationToken ct)
+    {
+        var file = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(file.FullName, file.Length);
+        using var pipeline = ProjectStore.Lock(paths, ".pipeline.lock");
+        using var manifest = ProjectStore.Lock(paths);
+        using var subtitles = await ProjectStore.LockCueFileAsync(paths, ct);
+        var project = await store.ReadSegmentedAsync(file, paths, ct);
+        if (!File.Exists(paths.Cues) || await Editing.EditorStore.FileHashAsync(paths.Cues, ct) != fileHash)
+            throw new Editing.EditorConflictException();
+        project.Options = project.Options with { Layout = options.Layout, ExportFormat = options.Format };
+        return await ExportLockedAsync(project, options, true, null, ct);
+    }
     public async Task<ExportResult> RunAsync(string video, ExportOptions options, bool force = false, CancellationToken ct = default)
     {
         var source = ProjectStore.SourceFile(video);
@@ -196,8 +209,14 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         catch (DirectoryNotFoundException) { return null; }
     }
 
-    private static InvalidOperationException Refuse(string file, string reason) =>
-        new($"“{file}”：{reason}。请加 --overwrite 确认覆盖，或用 --out 选择其他路径。");
+    public static bool RequiresOverwrite(InvalidOperationException error) => error.Data.Contains(nameof(ExportOptions.Overwrite));
+
+    private static InvalidOperationException Refuse(string file, string reason)
+    {
+        var error = new InvalidOperationException($"“{file}”：{reason}。请加 --overwrite 确认覆盖，或用 --out 选择其他路径。");
+        error.Data[nameof(ExportOptions.Overwrite)] = true;
+        return error;
+    }
 
     private static IOException OutputError(Exception ex, string? backup = null) =>
         new($"无法导出字幕，请检查目录权限、文件占用，或用 --out 指定可写目录。{ex.Message}" +

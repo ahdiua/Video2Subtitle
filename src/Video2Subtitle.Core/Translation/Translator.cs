@@ -85,6 +85,20 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     internal static bool HasEditedTranslation(Cue cue) => cue.Flags.HasFlag(CueFlags.Edited);
     private static TranslatedLine Context(Cue cue) => new(cue.Id, cue.Source, cue.Translation);
 
+    internal async Task<TranslationBatchResult> TranslateSelectionAsync(Cue[] cues, int offset, int end, string? hint,
+        string correlation, CancellationToken ct)
+    {
+        var timer = Stopwatch.StartNew();
+        var items = cues[offset..end];
+        var input = new BatchInput(cues[Math.Max(0, offset - 6)..offset].Select(Context).ToArray(),
+            items.Select(Source).ToArray(), cues[end..Math.Min(end + 4, cues.Length)].Select(Source).ToArray(), [], hint);
+        var (lines, firstPass) = await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, ct);
+        int discarded = 0;
+        for (int i = 0; i < items.Length; i++)
+            Apply(items[i], ValidateLine(items[i], lines[i], chineseTarget, ref discarded), options);
+        return new(items[0].Id, items.Length, false, firstPass, timer.ElapsedMilliseconds) { DiscardedSourceFixes = discarded };
+    }
+
     private async Task<(SavedLine[] Lines, bool FirstPass)> TranslateBatchAsync(BatchInput input, Cue[] cues, int start,
         int end, int offset, string correlation, CancellationToken ct)
     {
@@ -98,23 +112,24 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             {
                 var translated = input.Items.Where(i => accepted.ContainsKey(i.Id))
                     .Select(i => new TranslatedLine(i.Id, i.Src, accepted[i.Id].Translation));
-                bool valid = await Request(input with { Items = Pending(), Feedback = feedback, Edited = [.. input.Edited, .. translated] });
+                bool valid = await Request(input with { Items = Pending(), Feedback = Feedback(feedback), Edited = [.. input.Edited, .. translated] });
                 if (attempt == 0) firstPass = valid;
             }
+            var wanted = input.Items.Select(row => row.Id).ToHashSet();
             for (int i = offset; i < Math.Min(end, offset + BatchSize); i++)
             {
                 var cue = cues[i];
-                if (HasEditedTranslation(cue) || accepted.ContainsKey(cue.Id)) continue;
+                if (!wanted.Contains(cue.Id) || accepted.ContainsKey(cue.Id)) continue;
                 // 本批还没有提交到 cues，优先从本轮已接受的答案取前文。
                 var previous = new List<TranslatedLine>();
                 for (int j = Math.Max(start, i - 6); j < i; j++)
                 {
                     var before = cues[j];
-                    string? zh = j < offset || HasEditedTranslation(before) ? before.Translation : accepted.GetValueOrDefault(before.Id)?.Translation;
+                    string? zh = j < offset || !wanted.Contains(before.Id) ? before.Translation : accepted.GetValueOrDefault(before.Id)?.Translation;
                     if (!string.IsNullOrWhiteSpace(zh)) previous.Add(new(before.Id, before.Source, zh));
                 }
                 var following = cues[(i + 1)..Math.Min(end, i + 5)].Select(Source).ToArray();
-                await Request(new(previous.ToArray(), [Source(cue)], following, [], $"请单独补译 id {cue.Id}，返回一条有效译文。"));
+                await Request(new(previous.ToArray(), [Source(cue)], following, [], Feedback($"请单独补译 id {cue.Id}，返回一条有效译文。")));
             }
         }
         catch (LlmBlockedException)
@@ -122,7 +137,10 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             firstPass = false;
             // 前几次成功的译文继续使用，本批剩余条目进入人工复核。
         }
-        return (input.Items.Select(i => accepted.GetValueOrDefault(i.Id) ?? new(i.Id, i.Src, null, true)).ToArray(), firstPass);
+        return (input.Items.Select(i => accepted.GetValueOrDefault(i.Id) ?? new(i.Id, i.Src, null, true, IsPlaceholder: true)).ToArray(), firstPass);
+
+        string? Feedback(string? retry) => input.Feedback == null ? retry :
+            retry == null ? input.Feedback : input.Feedback + "\n" + retry;
 
         async Task<bool> Request(BatchInput payload)
         {
@@ -210,9 +228,10 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
 
     internal static void Apply(Cue cue, SavedLine line, SegmentationOptions options)
     {
+        if (line.IsPlaceholder && cue.Flags.HasFlag(CueFlags.IncompleteTranslation)) return;
+        cue.ReleaseForRetranslation();
         cue.Translation = line.Translation;
         cue.SourceFix = line.SourceFix;
-        cue.Flags &= ~CueFlags.NeedsReview;
         if (line.NeedsReview) cue.Flags |= CueFlags.NeedsReview;
         UpdateFlags(cue, options);
     }

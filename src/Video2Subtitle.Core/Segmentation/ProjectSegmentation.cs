@@ -160,17 +160,20 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
             {
                 await store.WriteCuesAsync(project, result.Cues, latest =>
                 {
-                    var previous = latest.ToDictionary(c => (c.TokenStart, c.TokenEnd, c.Source));
+                    var previous = latest.GroupBy(c => (c.TokenStart, c.TokenEnd, c.Source))
+                        .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.First());
                     foreach (var cue in result.Cues)
                     {
                         if (!previous.TryGetValue((cue.TokenStart, cue.TokenEnd, cue.Source), out var old)) continue;
                         cue.Translation = old.Translation;
                         cue.SourceFix = old.SourceFix;
-                        cue.Flags |= old.Flags & (CueFlags.Edited | CueFlags.NeedsReview);
+                        cue.ReviewNote = old.ReviewNote;
+                        cue.Flags |= old.Flags & (CueFlags.Edited | CueFlags.NeedsReview | CueFlags.IncompleteTranslation);
                         Translator.UpdateFlags(cue, options);
                     }
                     return result.Cues;
-                }, ct);
+                }, true, ct);
+                project.EditorChangedIds = [];
                 await SetState(StageStatus.Done, ct);
             }
             return result;

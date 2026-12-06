@@ -59,7 +59,8 @@ public sealed class PipelineRunner
         var export = options.Export ?? new();
         ProjectExport.OutputFiles(video, export);
         AssStyle.Load(export.Style ?? settings.StylePreset);
-        var budget = options.MaxCost.HasValue ? new LlmCostBudget(options.MaxCost.Value) : new LlmCostBudget();
+        decimal? limit = options.MaxCost ?? (settings.MaxCostPerRun > 0 ? settings.MaxCostPerRun : null);
+        var budget = limit.HasValue ? new LlmCostBudget(limit.Value) : new LlmCostBudget();
         var run = new PipelineRun(video, options, mode, budget, Guid.NewGuid().ToString("N"));
         ct.ThrowIfCancellationRequested();
         using var lease = services.LockRun(video);

@@ -22,7 +22,8 @@ internal sealed record BatchInput(TranslatedLine[] Previous, SourceLine[] Items,
     TranslatedLine[] Edited, string? Feedback = null);
 internal sealed record TranslationItem(int? Id, string? Zh, [property: JsonPropertyName("src_fix")] string? SourceFix = null);
 internal sealed record TranslationAnswer(TranslationItem[]? Items);
-internal sealed record SavedLine(int Id, string Translation, string? SourceFix, bool NeedsReview);
+internal sealed record SavedLine(int Id, string Translation, string? SourceFix, bool NeedsReview,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsPlaceholder = false);
 internal sealed record CachedTranslation(string InputHash, SavedLine[] Lines, bool FirstPassValid, int DiscardedSourceFixes = 0);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

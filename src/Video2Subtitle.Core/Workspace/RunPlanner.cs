@@ -12,18 +12,22 @@ public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool Resu
 {
     internal const string ChangedMessage = "项目内容已变化，请重新确认处理步骤。";
     internal bool SameWork(RunPlan other) => Stages.SequenceEqual(other.Stages) && PaidReruns.SequenceEqual(other.PaidReruns) &&
-        WaitingForBatch == other.WaitingForBatch && PlannedOptions == other.PlannedOptions;
+        WaitingForBatch == other.WaitingForBatch && PlannedOptions == other.PlannedOptions && RerunReason == other.RerunReason &&
+        MissingIds.SequenceEqual(other.MissingIds);
 
     internal ProjectOptions? PlannedOptions { get; init; }
     public string RerunReason { get; init; } = "";
     internal string? CuesHash { get; init; }
     public StageName[] PaidReruns { get; init; } = [];
+    public int[] MissingIds { get; init; } = [];
+    public int ReplacedEditCount { get; init; }
     public StageName? First => Stages.Length == 0 ? null : Stages[0];
     public string StartText => First switch
     {
         StageName.Extract => ResumeExtract ? "从抽音继续" : "开始处理",
         StageName.Export or null => "重新导出",
         StageName.Translate when WaitingForBatch => "收取批量结果",
+        StageName.Translate when MissingIds.Length > 0 => $"补译 {MissingIds.Length} 条",
         { } stage => $"从{WorkspaceProgress.Name(stage)}继续"
     };
 }
@@ -46,6 +50,21 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
 
     // 各阶段成功写回时都会使后续阶段失效。第一个未命中之后不再读取旧产物。
     public async Task<RunPlan> PlanAsync(string video, PipelineOptions options, CancellationToken ct)
+    {
+        var plan = await PlanStagesAsync(video, options, ct);
+        if (!plan.Stages.Contains(StageName.Segment)) return plan;
+        var file = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(file.FullName, file.Length);
+        if (!File.Exists(paths.Cues) || !File.Exists(paths.Manifest)) return plan;
+        var project = await store.ReadManifestAsync(paths, file.FullName, false, ct);
+        var changed = project.EditorChangedIds.ToHashSet();
+        try { changed.UnionWith((await store.ReadCuesAsync(project, ct)).Where(c => c.Flags.HasFlag(CueFlags.Edited)).Select(c => c.Id)); }
+        catch (System.Text.Json.JsonException) { /* 损坏的产物仍允许重新断句。 */ }
+        return changed.Count == 0 ? plan : plan with { ReplacedEditCount = changed.Count,
+            RerunReason = $"{plan.RerunReason}。重新断句会替换校对页的 {changed.Count} 处人工修改" };
+    }
+
+    private async Task<RunPlan> PlanStagesAsync(string video, PipelineOptions options, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var mode = settings.SelectTranslationMode(options.Batch, options.Realtime);
@@ -92,18 +111,22 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
         if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out _)) return From(StageName.Analyze);
 
-        if (force == StageName.Translate || waiting || !await ProjectTranslation.IsCompleteAsync(p, paths, cues, bible, updated.Translate, timing,
+        if (force == StageName.Translate || waiting || !await ProjectTranslation.MatchesInputsAsync(p, paths, cues, bible, updated.Translate, timing,
             mode == TranslationMode.Batch, ct))
             return From(StageName.Translate);
+
+        int[] missing = cues.Where(ProjectTranslation.IsMissing).Select(c => c.Id).ToArray();
+        if (missing.Length > 0)
+            return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = $"补译 {missing.Length} 条" };
 
         var export = ProjectExport.Inputs(p, settings, options.Export ?? new(), ProjectExport.CuesHash(cues));
         if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), ct)).Current)
             return From(StageName.Export) with { CuesHash = export.CuesHash };
         return new([], false) { CuesHash = export.CuesHash, PlannedOptions = updated };
 
-        RunPlan From(StageName first)
+        RunPlan From(StageName first, bool fill = false)
         {
-            if (first <= StageName.Translate) settings.ResolveTranslationMode(options.Batch, options.Realtime, route);
+            if (first <= StageName.Translate && !fill) settings.ResolveTranslationMode(options.Batch, options.Realtime, route);
             var stages = Enum.GetValues<StageName>().Where(s => s >= first).ToArray();
             return new(stages, waiting, resumeExtract)
             {

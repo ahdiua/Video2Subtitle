@@ -60,8 +60,13 @@ public sealed partial class ProjectTranslation
                 var savedBible = await store.ReadBibleAsync(project, ct);
                 var (_, _, analysisHash) = ProjectAnalysis.Inputs(project.Options.TargetLanguage, savedCues, project.Options.Analyze);
                 if (project.PendingBibleHash == null && ProjectAnalysis.InspectExisting(project, savedBible, ref analysisHash, out _) &&
-                    await IsCompleteAsync(project, paths, savedCues, savedBible, route, timing, true, ct))
+                    await MatchesInputsAsync(project, paths, savedCues, savedBible, route, timing, true, ct))
                 {
+                    if (savedCues.Any(IsMissing))
+                    {
+                        var fill = await FillMissingAsync(project, savedCues, savedBible, route, budget, correlation, progress, ct);
+                        return new(null, fill.Cues, fill.Batches.Sum(b => b.DiscardedSourceFixes), false);
+                    }
                     var completed = states.FirstOrDefault(s => s.Run.Committed && s.Run.WriteHash == project.Stages[StageName.Translate].InputHash).Run;
                     return new(completed?.Rounds.LastOrDefault()?.Job, savedCues, completed?.Discarded ?? 0, true);
                 }
@@ -123,7 +128,7 @@ public sealed partial class ProjectTranslation
                 progress?.Invoke("已从本地归档核实 1e.3 完成结果，只读复用。");
                 string fingerprint = WriteFingerprint(hash, legacyResult.RunId, cues, options, chinese);
                 if (project.Stages.GetValueOrDefault(StageName.Translate) is not { Status: StageStatus.Done } done ||
-                    done.InputHash != fingerprint || cues.Any(c => !Translator.HasEditedTranslation(c) && string.IsNullOrWhiteSpace(c.Translation)))
+                    done.InputHash != fingerprint || cues.Any(IsMissing))
                 {
                     cues = await WriteResultsAsync(project, cues, legacyResult, options, chinese, ct);
                     project.InvalidateAfter(StageName.Translate);
@@ -197,7 +202,7 @@ public sealed partial class ProjectTranslation
             }
             var stage = project.Stages.GetValueOrDefault(StageName.Translate);
             if (active.Committed && stage is { Status: StageStatus.Done } && stage.InputHash == writeHash &&
-                cues.All(c => Translator.HasEditedTranslation(c) || !string.IsNullOrWhiteSpace(c.Translation)))
+                !cues.Any(IsMissing))
                 return new(active.Rounds.LastOrDefault()?.Job, cues, active.Discarded, true);
             async Task SetStage(StageStatus status, string? error = null)
             {
@@ -295,7 +300,7 @@ public sealed partial class ProjectTranslation
                 if (!originals.TryGetValue(cue.Id, out var src) || Translator.HasEditedTranslation(src) ||
                     (cue.Source, cue.StartMs, cue.EndMs) != (src.Source, src.StartMs, src.EndMs))
                     throw new InvalidOperationException("字幕输入已变化，请重新运行 batch 翻译。");
-                var line = run.Accepted.GetValueOrDefault(cue.Id) ?? new(cue.Id, cue.Source, null, true);
+                var line = run.Accepted.GetValueOrDefault(cue.Id) ?? new(cue.Id, cue.Source, null, true, IsPlaceholder: true);
                 Translator.Apply(cue, line, options);
             }
             return disk;

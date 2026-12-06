@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.App.Controls;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.App.ViewModels;
 
@@ -9,7 +11,12 @@ namespace Video2Subtitle.App.ViewModels;
 
 public sealed partial class CueRowViewModel : ObservableObject
 {
-    public required int Index { get; init; }
+    [ObservableProperty] public partial int Index { get; set; }
+    public int Id { get; init; }
+    internal (Cue? Cue, long? PreviousEnd, SegmentationOptions? Timing, bool Chinese) Assessment { get; set; }
+    [ObservableProperty] public partial bool IsEdited { get; set; }
+    [ObservableProperty] public partial bool IsRetranslating { get; set; }
+    public bool HasTranslation => !string.IsNullOrWhiteSpace(Translation);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StartText), nameof(EndText), nameof(DurationText))]
@@ -23,6 +30,7 @@ public sealed partial class CueRowViewModel : ObservableObject
     public partial string Source { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTranslation))]
     public partial string Translation { get; set; } = "";
 
     /// <summary>需要处理的问题（读速过快、超长、未译、识别存疑等），没有则为 null。</summary>
@@ -71,7 +79,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     public long PlayheadMs => SelectedCue?.StartMs ?? -1;
 
-    public string SelectionTitle => SelectedCue is { } c ? $"第 {c.Index} 条" : "";
+    public string SelectionTitle => HasMultipleSelection ? $"已选 {buffer.Selection.Length} 条" : SelectedCue is { } c ? $"第 {c.Index} 条" : "";
 
     public string SelectionRange => SelectedCue is { } c ? $"{c.StartText}  →  {c.EndText}" : "";
 
@@ -123,35 +131,4 @@ public sealed partial class EditorViewModel : ObservableObject
         SelectedCue = Cues.FirstOrDefault(c => c.EndMs > ms) ?? Cues.LastOrDefault();
     }
 
-    [RelayCommand]
-    private void MergeWithNext()
-    {
-    }
-
-    /// <summary>参数为原文框中的光标位置。</summary>
-    [RelayCommand]
-    private void SplitAt(int caret)
-    {
-    }
-
-    [RelayCommand]
-    private void Retranslate()
-    {
-    }
-
-    [RelayCommand]
-    private void ApplySourceFix()
-    {
-        if (SelectedCue is { SourceFix: { } fix } cue)
-        {
-            cue.Source = fix;
-            cue.SourceFix = null;
-            cue.Issue = null;
-        }
-    }
-
-    [RelayCommand]
-    private void Export()
-    {
-    }
 }

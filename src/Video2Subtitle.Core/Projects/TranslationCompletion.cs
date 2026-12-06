@@ -18,15 +18,21 @@ public sealed partial class ProjectTranslation
 
     internal static async Task<bool> IsCompleteAsync(Project project, ProjectPaths paths, Cue[] cues, FilmBible bible,
         LlmRoute route, SegmentationOptions timing, bool checkLegacyReceipts, CancellationToken ct)
+        => !cues.Any(IsMissing) && await MatchesInputsAsync(project, paths, cues, bible, route, timing, checkLegacyReceipts, ct);
+
+    internal static bool IsMissing(Cue c) => c.Flags.HasFlag(CueFlags.IncompleteTranslation) ||
+        !Translator.HasEditedTranslation(c) && string.IsNullOrWhiteSpace(c.Translation);
+
+    internal static async Task<bool> MatchesInputsAsync(Project project, ProjectPaths paths, Cue[] cues, FilmBible bible,
+        LlmRoute route, SegmentationOptions timing, bool checkLegacyReceipts, CancellationToken ct)
     {
-        if (project.Stages.GetValueOrDefault(StageName.Translate) is not { Status: StageStatus.Done, InputHash: { } hash } state ||
-            cues.Any(c => !Translator.HasEditedTranslation(c) && string.IsNullOrWhiteSpace(c.Translation))) return false;
+        if (project.Stages.GetValueOrDefault(StageName.Translate) is not { Status: StageStatus.Done, InputHash: { } hash } state) return false;
         var folder = Path.Combine(paths.DirectoryPath, "batch");
         string? common = state.TranslationInputHash ?? (hash.StartsWith("batch-write-", StringComparison.Ordinal) ? null : hash);
         if (common != null)
         {
             if (common != CompletionHash(project, cues, bible, route, timing)) return false;
-            if (!checkLegacyReceipts || BatchReceiptCompatibility.Files(folder).Length == 0) return true;
+            if (state.EditorFinalized || !checkLegacyReceipts || BatchReceiptCompatibility.Files(folder).Length == 0) return true;
         }
 
         // 旧写回指纹含运行 ID。用收据还原它，不能仅凭前缀或“已有译文”认作完成。
