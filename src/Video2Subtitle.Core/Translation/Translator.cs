@@ -56,21 +56,10 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             for (int i = 0; i < pending.Length; i++)
             {
                 var cue = pending[i];
-                var line = lines[i];
-                if (line.SourceFix is { } fix && !SourceFixValidator.IsPlausible(cue.Source, fix))
-                {
-                    line = line with { SourceFix = null, NeedsReview = false };
-                    discarded++;
-                }
-                if (chineseTarget && ChineseTextReview.Suspicious(line.Translation, cue.Source))
-                    line = line with { NeedsReview = true };
+                var line = ValidateLine(cue, lines[i], chineseTarget, ref discarded);
                 changed |= line != lines[i];
                 lines[i] = line;
-                cue.Translation = line.Translation;
-                cue.SourceFix = line.SourceFix;
-                cue.Flags &= ~CueFlags.NeedsReview;
-                if (line.NeedsReview) cue.Flags |= CueFlags.NeedsReview;
-                UpdateFlags(cue, options);
+                Apply(cue, line, options);
             }
             if (cache != null)
             {
@@ -90,7 +79,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     private static bool IsTransient(Exception ex) => ex is IOException or TimeoutException or OperationCanceledException ||
         ex is HttpRequestException http && (http.StatusCode is null || (int)http.StatusCode is 408 or 429 or >= 500);
 
-    private static SourceLine Source(Cue cue) => new(cue.Id, cue.Source, (cue.EndMs - cue.StartMs) / 1000m);
+    internal static SourceLine Source(Cue cue) => new(cue.Id, cue.Source, (cue.EndMs - cue.StartMs) / 1000m);
     internal static bool HasEditedTranslation(Cue cue) => cue.Flags.HasFlag(CueFlags.Edited);
     private static TranslatedLine Context(Cue cue) => new(cue.Id, cue.Source, cue.Translation);
 
@@ -156,18 +145,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 rows = RecoverItems(ex.RawText);
                 validFormat = false;
             }
-            var byId = rows.ToLookup(r => r?.Id);
-            List<int> invalid = [];
-            foreach (var item in payload.Items)
-            {
-                var matches = byId[item.Id].ToArray();
-                if (matches.Length == 1 && matches[0].Zh is string zh && Format(zh, normalize) is { Length: > 0 } text)
-                {
-                    string? fix = matches[0].SourceFix?.Trim();
-                    accepted.Add(item.Id, new(item.Id, text, fix, fix != null));
-                }
-                else invalid.Add(item.Id);
-            }
+            var invalid = AcceptRows(payload.Items, rows, normalize, accepted);
             bool exact = validFormat && invalid.Count == 0 && rows.Length == payload.Items.Length;
             feedback = exact ? null : $"上次响应存在未知、缺失、重复、空译文或格式错误。待补 id：{string.Join("、", invalid)}。只返回本次 items，每个 id 恰好一次。";
             return exact;
@@ -175,7 +153,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     }
 
     // 客户端的整体验证可能因一行缺字段失败，仍保留其他可独立解析的行。
-    private static TranslationItem[] RecoverItems(string raw)
+    internal static TranslationItem[] RecoverItems(string raw)
     {
         try
         {
@@ -199,6 +177,42 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             return rows.ToArray();
         }
         catch (JsonException) { return []; }
+    }
+
+    internal static List<int> AcceptRows(SourceLine[] items, TranslationItem[] rows, bool normalize, Dictionary<int, SavedLine> accepted)
+    {
+        var byId = rows.ToLookup(r => r?.Id);
+        List<int> invalid = [];
+        foreach (var item in items)
+        {
+            var matches = byId[item.Id].ToArray();
+            if (matches.Length == 1 && matches[0].Zh is string zh && Format(zh, normalize) is { Length: > 0 } text)
+            {
+                string? fix = matches[0].SourceFix?.Trim();
+                accepted.Add(item.Id, new(item.Id, text, fix, fix != null));
+            }
+            else invalid.Add(item.Id);
+        }
+        return invalid;
+    }
+
+    internal static SavedLine ValidateLine(Cue cue, SavedLine line, bool chinese, ref int discarded)
+    {
+        if (line.SourceFix is { } fix && !SourceFixValidator.IsPlausible(cue.Source, fix))
+        {
+            line = line with { SourceFix = null, NeedsReview = false };
+            discarded++;
+        }
+        return chinese && ChineseTextReview.Suspicious(line.Translation, cue.Source) ? line with { NeedsReview = true } : line;
+    }
+
+    internal static void Apply(Cue cue, SavedLine line, SegmentationOptions options)
+    {
+        cue.Translation = line.Translation;
+        cue.SourceFix = line.SourceFix;
+        cue.Flags &= ~CueFlags.NeedsReview;
+        if (line.NeedsReview) cue.Flags |= CueFlags.NeedsReview;
+        UpdateFlags(cue, options);
     }
 
     internal static string Format(string text, bool normalize)

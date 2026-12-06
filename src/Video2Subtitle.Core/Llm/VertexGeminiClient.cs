@@ -11,7 +11,9 @@ internal sealed class VertexGeminiClient(AppSettings settings, LlmCallLog log, H
 
     protected override Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct) => resolveEndpoint(route, location, ct);
 
-    protected override JsonObject Payload(LlmRequest request, LlmSchema schema)
+    protected override JsonObject Payload(LlmRequest request, LlmSchema schema) => RenderRequest(request, schema);
+
+    internal static JsonObject RenderRequest(LlmRequest request, LlmSchema schema)
     {
         string? level = request.Route.ThinkingLevel?.ToUpperInvariant();
         string model = request.Route.Model;
@@ -33,7 +35,9 @@ internal sealed class VertexGeminiClient(AppSettings settings, LlmCallLog log, H
 
     private static JsonArray Parts(string text) => new(new JsonObject { ["text"] = text });
 
-    protected override LlmCompletion Parse(JsonObject body)
+    protected override LlmCompletion Parse(JsonObject body) => ParseResponse(body);
+
+    internal static LlmCompletion ParseResponse(JsonObject body)
     {
         var candidate = (body["candidates"] as JsonArray)?.FirstOrDefault();
         var block = (string?)body["promptFeedback"]?["blockReason"];

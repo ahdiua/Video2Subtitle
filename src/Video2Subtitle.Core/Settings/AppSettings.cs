@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 namespace Video2Subtitle.Core.Settings;
 
 public enum LlmProvider { Vertex, OpenRouter }
+public enum TranslationMode { Realtime, Batch }
 public enum SttProvider { OpenRouter }
 public enum SubtitleLayout { TranslationAbove, SourceAbove, TranslationOnly, SourceOnly }
 
@@ -37,6 +38,16 @@ public sealed record SegmentationOptions
 
 public sealed record AppSettings
 {
+    public TranslationMode TranslationMode { get; init; } = TranslationMode.Realtime;
+    public TranslationMode ResolveTranslationMode(bool batch, bool realtime, LlmRoute? routeOverride = null)
+    {
+        if (batch && realtime) throw new ArgumentException("--batch 与 --realtime 互斥。");
+        var mode = batch ? TranslationMode.Batch : realtime ? TranslationMode.Realtime : TranslationMode;
+        if (!Enum.IsDefined(mode)) throw new ArgumentException("translationMode 应为 Realtime 或 Batch。");
+        if (mode == TranslationMode.Batch && (routeOverride ?? Translate).Provider != LlmProvider.Vertex)
+            throw new ArgumentException("批量翻译需要 Vertex 路由，请修改翻译路由或指定 --realtime。");
+        return mode;
+    }
     public string? FfmpegPath { get; init; }
     public string? FfprobePath { get; init; }
     public string? MpvPath { get; init; }
@@ -66,6 +77,9 @@ public sealed record VertexSettings
     public string[] FallbackLocations { get; init; } = ["eu"];
     public int RateLimitMaxAttempts { get; init; } = 8;
     public int PreferredFallbackMinutes { get; init; } = 0;
+    public string? BatchBucket { get; init; }
+    public string BatchLocation { get; init; } = "global";
+    public int BatchPollSeconds { get; init; } = 60;
     public int RetryWaitBudgetSeconds { get; init; } = 180;
     public string? ResolveCredentialsPath() => string.IsNullOrWhiteSpace(CredentialsPath)
         ? Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS") : CredentialsPath;

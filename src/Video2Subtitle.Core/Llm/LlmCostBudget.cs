@@ -7,6 +7,7 @@ public sealed class LlmBudgetException(string reason) : Exception(reason);
 public sealed class LlmCostBudget
 {
     public decimal Limit { get; }
+    internal decimal Spent { get { lock (sync) return spent; } }
     private decimal spent, reserved;
     private readonly object sync = new();
     private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -52,8 +53,15 @@ public sealed class LlmCostBudget
     // 按本次组合的关联 ID 前缀归集，含失败组合中已产生的费用和格式重试。
     public static async Task<decimal?> ReadCostAsync(string path, string correlationPrefix, CancellationToken ct)
     {
-        if (!File.Exists(path)) return 0;
+        var (known, unknown) = await ReadCostsAsync(path, correlationPrefix, ct);
+        return unknown == 0 ? known : null;
+    }
+
+    public static async Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string correlationPrefix, CancellationToken ct)
+    {
+        if (!File.Exists(path)) return (0, 0);
         decimal sum = 0;
+        int unknown = 0;
         await foreach (string line in File.ReadLinesAsync(path, ct))
         {
             using var doc = JsonDocument.Parse(line);
@@ -62,8 +70,8 @@ public sealed class LlmCostBudget
                 id.GetString()?.StartsWith(correlationPrefix + "/", StringComparison.Ordinal) != true) continue;
             if (row.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number) sum += cost.GetDecimal();
             else if (!row.TryGetProperty("httpStatus", out var status) || status.ValueKind != JsonValueKind.Number ||
-                status.GetInt32() is >= 200 and < 300) return null;
+                status.GetInt32() is >= 200 and < 300) unknown++;
         }
-        return sum;
+        return (sum, unknown);
     }
 }

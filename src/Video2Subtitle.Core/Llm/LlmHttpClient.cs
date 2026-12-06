@@ -80,9 +80,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             if (!Settings.LlmPricing.TryGetValue(request.Route.Model, out var price) ||
                 price.Input <= 0 || price.Output <= 0 || price.RegionalMultiplier <= 0)
                 throw new LlmBudgetException("模型没有可用于预算控制的单价");
-            // 软预算按完整载荷每 3 个 UTF-8 字节约 1 token 估算，另留协议余量。
-            long inputEstimate = (Encoding.UTF8.GetByteCount(payload) + 2L) / 3 + 1024;
-            reservation = price.Estimate(new(inputEstimate, ExpectedOutputTokens(request), 0, 0), !router && location != "global");
+            reservation = price.Estimate(ExpectedUsage(request, payload), !router && location != "global");
             await budget.ReserveAsync(reservation, ct);
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -128,13 +126,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 if (cost == null && completion.Usage != null && Settings.LlmPricing.TryGetValue(request.Route.Model, out var price))
                     cost = price.Estimate(completion.Usage, !router && location != "global");
 
-                if (completion.Finish is "MAX_TOKENS" or "length") throw new LlmTruncatedException();
-                if (completion.PromptBlocked || completion.Finish is "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT"
-                    or "BLOCKLIST" or "SPII" or "MODEL_ARMOR" or "IMAGE_SAFETY" or "IMAGE_PROHIBITED_CONTENT"
-                    or "IMAGE_RECITATION" or "content_filter")
-                    throw new LlmBlockedException(HttpDiagnostics.Summary(completion.Finish ?? "拒绝生成", endpoint.Token));
-                if (completion.Finish is not (null or "STOP" or "stop"))
-                    throw new InvalidOperationException("模型未正常完成：" + HttpDiagnostics.Summary(completion.Finish, endpoint.Token));
+                ValidateFinish(completion, endpoint.Token);
 
                 var value = Decode(completion.Text, type, schema, router, endpoint.Token);
                 outcome = "完成";
@@ -173,7 +165,21 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         return (null, wait!.Value);
     }
 
+    internal static void ValidateFinish(LlmCompletion completion, string token)
+    {
+        if (completion.Finish is "MAX_TOKENS" or "length") throw new LlmTruncatedException();
+        if (completion.PromptBlocked || completion.Finish is "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT"
+            or "BLOCKLIST" or "SPII" or "MODEL_ARMOR" or "IMAGE_SAFETY" or "IMAGE_PROHIBITED_CONTENT"
+            or "IMAGE_RECITATION" or "content_filter")
+            throw new LlmBlockedException(HttpDiagnostics.Summary(completion.Finish ?? "拒绝生成", token));
+        if (completion.Finish is not (null or "STOP" or "stop"))
+            throw new InvalidOperationException("模型未正常完成：" + HttpDiagnostics.Summary(completion.Finish, token));
+    }
+
     // 预留包括思考和正文；发送给模型的硬上限独立于软预算。
+    internal static LlmUsage ExpectedUsage(LlmRequest request, string payload) =>
+        new((Encoding.UTF8.GetByteCount(payload) + 2L) / 3 + 1024, ExpectedOutputTokens(request), 0, 0);
+
     internal static int ExpectedOutputTokens(LlmRequest request)
     {
         int expected = request.Purpose switch
@@ -188,7 +194,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         return Math.Min(request.MaxOutputTokens, expected);
     }
 
-    private static T Decode<T>(string text, JsonTypeInfo<T> type, LlmSchema schema, bool strict, string token)
+    internal static T Decode<T>(string text, JsonTypeInfo<T> type, LlmSchema schema, bool strict, string token)
     {
         try
         {

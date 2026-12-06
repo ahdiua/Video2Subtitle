@@ -16,29 +16,39 @@ internal static class TranslationCommands
     ];
 
     internal static Command Analyze() => Create(analyze: true);
-    internal static Command Translate() => Create(analyze: false);
+    internal static Command Translate(SettingsStore? settingsStore = null) => Create(analyze: false, settingsStore);
 
-    private static Command Create(bool analyze)
+    private static Command Create(bool analyze, SettingsStore? settingsStore = null)
     {
         var video = new Argument<string>("video");
         var force = new Option<bool>("--force") { Description = analyze ? "重新生成全片参考，包括人工编辑的内容" : "重译自动译文，保留已编辑译文" };
         var dump = new Option<bool>("--dump") { Description = analyze ? "打印全片参考" : "按时间打印原文、译文、修正和标记" };
         var maxCost = SplitCommand.MaxCostOption();
         var route = new Option<string?>("--route") { Description = "本次翻译路由 provider:model[:level]" };
+        var batch = new Option<bool>("--batch") { Description = "通过 Vertex batch prediction 翻译，按 batch 价格估算" };
+        var realtime = new Option<bool>("--realtime") { Description = "强制实时翻译，与 --batch 互斥" };
+        var resume = new Option<bool>("--resume-missing") { Description = "批量模式下继承失败任务结果与费用，只续译缺项，与 --force 互斥" };
+        var noWait = new Option<bool>("--no-wait") { Description = "提交 batch 后退出，下次运行 --batch 接回任务" };
         var command = new Command(analyze ? "analyze" : "translate", analyze ? "分析整片字幕，生成人物与术语参考" : "结合全片参考翻译字幕")
             { video, force, dump, maxCost };
-        if (!analyze) command.Add(route);
+        if (!analyze) { command.Add(route); command.Add(batch); command.Add(realtime); command.Add(resume); command.Add(noWait); }
         command.SetAction(async (r, ct) =>
         {
             var timer = Stopwatch.StartNew();
-            var settings = await new SettingsStore().LoadAsync(ct);
+            var settings = await (settingsStore ?? new SettingsStore()).LoadAsync(ct);
             var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
             string source = r.GetValue(video)!;
             string prefix = Guid.NewGuid().ToString("N");
             var budget = r.GetValue(maxCost) is decimal limit ? new LlmCostBudget(limit) : null;
             ProjectPaths? paths = null;
+            bool useBatch = false;
             try
             {
+                var selected = !analyze && r.GetValue(route) is { } value ? ParseRoute(value) : null;
+                useBatch = !analyze && settings.ResolveTranslationMode(r.GetValue(batch), r.GetValue(realtime), selected) == TranslationMode.Batch;
+                if (!analyze && r.GetValue(resume) && (!useBatch || r.GetValue(force)))
+                    throw new ArgumentException("--resume-missing 仅用于批量续译，与全量重译 --force 互斥。");
+                if (useBatch) Console.WriteLine("批量翻译的各批并行，只参考前文原文，批次交界处的人名和称呼可能不一致。");
                 var file = new FileInfo(source);
                 if (!file.Exists) throw new FileNotFoundException("找不到视频文件", source);
                 paths = store.GetPaths(file.FullName, file.Length);
@@ -62,12 +72,31 @@ internal static class TranslationCommands
                 }
                 else
                 {
-                    var selected = r.GetValue(route) is { } value ? ParseRoute(value) : null;
-                    var result = await new ProjectTranslation(store, settings).RunAsync(source, r.GetValue(force), routeOverride: selected,
-                        budget: budget, correlationPrefix: prefix, progress: Console.WriteLine, ct: ct);
-                    cues = result.Cues;
-                    Console.WriteLine(result.Skipped ? "命中翻译缓存。" : "翻译完成。");
-                    Console.WriteLine($"本次处理的批次中，共丢弃 {result.Batches.Sum(b => b.DiscardedSourceFixes)} 条 src_fix（含批缓存记录）。");
+                    var service = new ProjectTranslation(store, settings);
+                    if (useBatch)
+                    {
+                        var result = r.GetValue(resume)
+                            ? await service.ResumeMissingBatchAsync(source, r.GetValue(noWait), selected, budget, prefix, Console.WriteLine, ct)
+                            : await service.RunBatchAsync(source, r.GetValue(noWait), r.GetValue(force), selected,
+                            budget, prefix, Console.WriteLine, ct);
+                        if (result.Cues == null)
+                        {
+                            Console.WriteLine($"云端任务 {result.Job?.Name}（{result.Job?.State}），可再次运行 translate --batch 收集。");
+                            return 0;
+                        }
+                        cues = result.Cues;
+                        Console.WriteLine(result.Skipped ? "命中 batch 翻译缓存。" : "batch 翻译完成。");
+                        Console.WriteLine($"丢弃 {result.DiscardedSourceFixes} 条 src_fix。");
+                    }
+                    else
+                    {
+                        if (r.GetValue(noWait)) throw new ArgumentException("--no-wait 仅用于批量翻译。");
+                        var result = await service.RunAsync(source, r.GetValue(force), routeOverride: selected,
+                            budget: budget, correlationPrefix: prefix, progress: Console.WriteLine, ct: ct);
+                        cues = result.Cues;
+                        Console.WriteLine(result.Skipped ? "命中翻译缓存。" : "翻译完成。");
+                        Console.WriteLine($"本次处理的批次中，共丢弃 {result.Batches.Sum(b => b.DiscardedSourceFixes)} 条 src_fix（含批缓存记录）。");
+                    }
                     if (r.GetValue(dump))
                         foreach (var cue in cues.OrderBy(c => c.StartMs))
                         {
@@ -92,8 +121,10 @@ internal static class TranslationCommands
             }
             finally
             {
-                decimal? cost = paths == null ? 0m : await LlmCostBudget.ReadCostAsync(paths.Llm, prefix, CancellationToken.None);
-                Console.WriteLine($"本次费用 {cost?.ToString("$0.##########", CultureInfo.InvariantCulture) ?? "未知"}，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。");
+                var (known, unknown) = paths == null ? (0m, 0) : await LlmCostBudget.ReadCostsAsync(paths.Llm, prefix, CancellationToken.None);
+                string label = useBatch ? "本次已入账费用" : "本次费用";
+                string pending = unknown == 0 ? "" : $"，另有 {unknown} 行费用未知";
+                Console.WriteLine($"{label} {known.ToString("$0.##########", CultureInfo.InvariantCulture)}{pending}，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。");
             }
         });
         return command;
@@ -106,5 +137,52 @@ internal static class TranslationCommands
             !Enum.TryParse<LlmProvider>(parts[0], true, out var provider) || !Enum.IsDefined(provider))
             throw new ArgumentException(requireLevel ? "路由格式应为 provider:model:level" : "路由格式应为 provider:model[:level]");
         return new(provider, parts[1], parts.ElementAtOrDefault(2));
+    }
+
+    internal static Command Batch()
+    {
+        var root = new Command("batch", "管理本项目的 Vertex 批量翻译任务");
+        var source = new Argument<string>("video");
+        var display = new Option<string>("--job") { Required = true, Description = "未确认轮次的唯一显示名" };
+        var absent = new Option<bool>("--confirmed-absent") { Description = "已在 Vertex 控制台确认没有该同名任务" };
+        var abandon = new Command("abandon", "确认云端不存在同名任务后，放弃本地未确认的提交") { source, display, absent };
+        abandon.SetAction(async (r, ct) =>
+        {
+            try
+            {
+                var settings = await new SettingsStore().LoadAsync(ct);
+                var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+                await new ProjectTranslation(store, settings).AbandonBatchAsync(r.GetValue(source)!, r.GetValue(display)!,
+                    r.GetValue(absent), Console.WriteLine, ct);
+                return 0;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { Console.Error.WriteLine(ex.Message); return 1; }
+        });
+        root.Add(abandon);
+        foreach (bool cancel in new[] { false, true })
+        {
+            var video = new Argument<string>("video");
+            var job = new Option<string?>("--job") { Description = "只操作指定任务名，默认处理本项目待收集的任务" };
+            var command = new Command(cancel ? "cancel" : "status", cancel ? "取消进行中的任务" : "查询云端状态") { video, job };
+            command.SetAction(async (r, ct) =>
+            {
+                try
+                {
+                    var settings = await new SettingsStore().LoadAsync(ct);
+                    var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+                    var found = await new ProjectTranslation(store, settings).ManageBatchAsync(r.GetValue(video)!, cancel,
+                        r.GetValue(job), Console.WriteLine, ct);
+                    if (found.Length == 0) Console.WriteLine("没有匹配的已提交任务。");
+                    return 0;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Console.Error.WriteLine(ex.Message);
+                    return 1;
+                }
+            });
+            root.Add(command);
+        }
+        return root;
     }
 }

@@ -63,6 +63,53 @@ public sealed class SettingsAndModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task TranslationModeMigratesAndPersistsAsString()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, "{}", Ct);
+        var old = await store.LoadAsync(Ct);
+        Assert.Equal("Realtime", JsonSerializer.SerializeToElement(old, Json.AppSettings).GetProperty("translationMode").GetString());
+        await File.WriteAllTextAsync(store.FilePath, """{"translationMode":"Batch"}""", Ct);
+        await store.SaveAsync(await store.LoadAsync(Ct), Ct);
+        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(store.FilePath, Ct));
+        Assert.Equal("Batch", doc.RootElement.GetProperty("translationMode").GetString());
+    }
+
+    [Fact]
+    public void TranslationModeFlagsOverrideSettingsAndRejectConflicts()
+    {
+        var s = new AppSettings();
+        Assert.Equal(TranslationMode.Realtime, s.ResolveTranslationMode(false, false));
+        Assert.Equal(TranslationMode.Batch, s.ResolveTranslationMode(true, false));
+        s = s with { TranslationMode = TranslationMode.Batch };
+        Assert.Equal(TranslationMode.Batch, s.ResolveTranslationMode(false, false));
+        Assert.Equal(TranslationMode.Realtime, s.ResolveTranslationMode(false, true));
+        Assert.Contains("互斥", Assert.Throws<ArgumentException>(() => s.ResolveTranslationMode(true, true)).Message);
+        s = s with { Translate = new(LlmProvider.OpenRouter, "test") };
+        Assert.Contains("Vertex", Assert.Throws<ArgumentException>(() => s.ResolveTranslationMode(false, false)).Message);
+        Assert.Equal(TranslationMode.Batch, s.ResolveTranslationMode(false, false, LlmRoute.AnalysisDefault));
+        Assert.Equal(TranslationMode.Realtime, s.ResolveTranslationMode(false, true));
+    }
+
+    [Fact]
+    public async Task LegacyCustomPricingAndVertexSettingsGainBatchDefaults()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, """{"vertex":{"location":"eu"},"llmPricing":{"custom":{"input":2,"output":10}}}""", Ct);
+        var old = await store.LoadAsync(Ct);
+        Assert.Null(old.Vertex.BatchBucket);
+        Assert.Equal(("global", 60), (old.Vertex.BatchLocation, old.Vertex.BatchPollSeconds));
+        Assert.Equal(.5m, old.LlmPricing["custom"].BatchMultiplier);
+        old.LlmPricing["custom"] = old.LlmPricing["custom"] with { BatchMultiplier = .4m };
+        await store.SaveAsync(old with { Vertex = old.Vertex with
+            { BatchBucket = "gs://test-bucket/prefix", BatchPollSeconds = 15, BatchLocation = "us-central1" } }, Ct);
+        var updated = await store.LoadAsync(Ct);
+        Assert.Equal(("gs://test-bucket/prefix", 15, "us-central1"),
+            (updated.Vertex.BatchBucket, updated.Vertex.BatchPollSeconds, updated.Vertex.BatchLocation));
+        Assert.Equal(.4m, updated.LlmPricing["custom"].BatchMultiplier);
+    }
+
+    [Fact]
     public async Task LegacyPresetsInheritShortGroupThresholdAndPunctuationDefaults()
     {
         var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));

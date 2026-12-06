@@ -62,6 +62,19 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         }
     }
 
+    internal static async Task<FileStream> LockAsync(ProjectPaths paths, CancellationToken ct)
+    {
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            try { return Lock(paths); }
+            catch (IOException ex) when (ex.InnerException is IOException io && (io.HResult & 0xffff) is 32 or 33)
+            {
+                await Task.Delay(50, ct);
+            }
+        }
+    }
+
     internal async Task<Project> OpenAsync(FileInfo source, ProjectPaths paths, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

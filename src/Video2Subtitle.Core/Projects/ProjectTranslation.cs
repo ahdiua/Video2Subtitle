@@ -17,8 +17,13 @@ public sealed class TranslationIncompleteException(int unfinished, TranslationBa
     public TranslationBatchResult[] CompletedBatches { get; } = completed;
 }
 
-public sealed class ProjectTranslation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
+public sealed partial class ProjectTranslation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
+    private static string RenderPrompt(string template, string language, FilmBible bible, int limit, bool normalize) =>
+        template.Replace("{language}", language).Replace("{limit}", limit.ToString(CultureInfo.InvariantCulture))
+            .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible)) +
+            (normalize ? "\n句中停顿用空格，省略句末句号，保留？！…以及引号内作为内容的标点。" : "");
+
     public async Task<TranslationResult> RunAsync(string video, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         Action<string>? progress = null, CancellationToken ct = default)
@@ -56,10 +61,7 @@ public sealed class ProjectTranslation(ProjectStore store, AppSettings settings,
             progress($"全片参考疑有异常字符，请复核：{string.Join("、", fields)}。");
         bool normalize = options.NormalizeChinesePunctuation && chinese;
         string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
-        string Render(string prompt) => prompt.Replace("{language}", project.Options.TargetLanguage)
-            .Replace("{limit}", options.TranslationLimit.ToString(CultureInfo.InvariantCulture))
-            .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible)) +
-            (normalize ? "\n句中停顿用空格，省略句末句号，保留？！…以及引号内作为内容的标点。" : "");
+        string Render(string prompt) => RenderPrompt(prompt, project.Options.TargetLanguage, bible, options.TranslationLimit, normalize);
         string system = Render(template);
         var source = cues.Select(c =>
         {

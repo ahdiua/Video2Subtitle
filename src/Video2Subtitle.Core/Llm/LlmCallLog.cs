@@ -12,7 +12,10 @@ namespace Video2Subtitle.Core.Llm;
 internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Provider, string Model, string? ModelVersion,
     string? ThinkingLevel, string? CorrelationId, int Attempt, int? HttpStatus, long LatencyMs, LlmUsage? Usage,
     decimal? Cost, string? FinishReason, string Result, string? Error, string? BodyFile,
-    string? Location, long RetryDelayMs, string? NextLocation, string? PreferredLocation = null);
+    string? Location, long RetryDelayMs, string? NextLocation, string? PreferredLocation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? JobName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BatchEntry = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]

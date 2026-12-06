@@ -17,7 +17,7 @@ internal static class AtomicJson
     internal static Task WriteRawAsync(string path, byte[] contents, CancellationToken ct) =>
         WriteFileAsync(path, stream => stream.WriteAsync(contents, ct).AsTask(), ct);
 
-    private static async Task WriteFileAsync(string path, Func<Stream, Task> write, CancellationToken ct)
+    internal static async Task WriteFileAsync(string path, Func<Stream, Task> write, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
