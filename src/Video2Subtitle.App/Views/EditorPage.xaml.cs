@@ -13,6 +13,7 @@ public sealed partial class EditorPage : Page
     public EditorPage()
     {
         InitializeComponent();
+        Wave.ViewModel = ViewModel;
         Loaded += (_, _) =>
         {
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
@@ -149,7 +150,12 @@ public sealed partial class EditorPage : Page
         }
     }
 
-    private void Strip_SeekRequested(object? sender, long ms) => ViewModel.SeekToCommand.Execute(ms);
+    private void Strip_SeekRequested(object? sender, long ms)
+    {
+        ViewModel.SeekToCommand.Execute(ms);
+        // 点整片概览：波形视窗跟着移过去，以点击处为中心
+        ViewModel.TimelineStartMs = ms - ViewModel.TimelineSpanMs / 2;
+    }
 
     // ---- 拆分：可用性取决于原文框的光标位置 ----
     private void SplitCanExecuteChanged(object? sender, EventArgs e) => UpdateSplitButton();

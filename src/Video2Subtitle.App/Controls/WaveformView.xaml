@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    波形时间轴：片轴下方的可缩放细节视窗（默认 15 秒）。
+    自下而上：字幕块 → 波形（峰值淡、RMS 实）→ 边缘与编号 → 吸附提示 → 琥珀播放头。
+    拖边缘改起止、拖中间整块平移；Shift 推挤相邻条目，Alt 不吸附，Esc 取消。
+    滚轮平移，Ctrl+滚轮缩放；单击选中，Ctrl 加选，双击播放这一条；点空白处跳转、拖空白处平移。
+-->
+<UserControl
+    x:Class="Video2Subtitle.App.Controls.WaveformView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="True"
+    UseSystemFocusVisuals="False"
+    AutomationProperties.Name="波形时间轴">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 代码里按主题取色：读这些元素的画刷，切换主题时跟着变 -->
+        <StackPanel x:Name="Swatches" Visibility="Collapsed">
+            <Rectangle x:Name="SwBlock" Fill="{ThemeResource V2sLayer3Brush}" />
+            <Rectangle x:Name="SwInkPrimary" Fill="{ThemeResource V2sInkPrimaryBrush}" />
+            <Rectangle x:Name="SwInkSecondary" Fill="{ThemeResource V2sInkSecondaryBrush}" />
+            <Rectangle x:Name="SwInkTertiary" Fill="{ThemeResource V2sInkTertiaryBrush}" />
+            <Rectangle x:Name="SwAmber" Fill="{ThemeResource V2sAmberBrush}" />
+            <Rectangle x:Name="SwCoral" Fill="{ThemeResource V2sCoralBrush}" />
+            <Rectangle x:Name="SwCyan" Fill="{ThemeResource V2sCyanBrush}" />
+        </StackPanel>
+
+        <Grid
+            x:Name="Track"
+            Background="{ThemeResource V2sLayer1Brush}"
+            CornerRadius="4"
+            SizeChanged="Track_SizeChanged"
+            PointerPressed="Track_PointerPressed"
+            PointerMoved="Track_PointerMoved"
+            PointerReleased="Track_PointerReleased"
+            PointerCaptureLost="Track_PointerCaptureLost"
+            PointerExited="Track_PointerExited"
+            PointerWheelChanged="Track_PointerWheelChanged">
+            <Canvas x:Name="BlockLayer" IsHitTestVisible="False" />
+            <Rectangle x:Name="Midline" Height="1" VerticalAlignment="Top" Fill="{ThemeResource V2sStrokeBrush}" IsHitTestVisible="False" />
+            <Polygon x:Name="PeakShape" Fill="{ThemeResource V2sReelDoneBrush}" Opacity="0.22" IsHitTestVisible="False" />
+            <Polygon x:Name="RmsShape" Fill="{ThemeResource V2sReelDoneBrush}" Opacity="0.55" IsHitTestVisible="False" />
+            <Canvas x:Name="EdgeLayer" IsHitTestVisible="False" />
+
+            <Canvas IsHitTestVisible="False">
+                <Line x:Name="SnapLine" Stroke="{ThemeResource V2sInkPrimaryBrush}" StrokeThickness="1" StrokeDashArray="3,3" Visibility="Collapsed" />
+                <Border x:Name="DragBadge" Padding="5,1" CornerRadius="3" Background="{ThemeResource V2sLayer3Brush}" Visibility="Collapsed">
+                    <TextBlock x:Name="DragText" Style="{StaticResource V2sTimecodeTextStyle}" FontSize="11" Foreground="{ThemeResource V2sInkPrimaryBrush}" />
+                </Border>
+                <Rectangle x:Name="Playhead" Width="2" Fill="{ThemeResource V2sAmberBrush}" Visibility="Collapsed" />
+            </Canvas>
+
+            <TextBlock
+                x:Name="StatusText"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Style="{StaticResource V2sCaptionTextStyle}"
+                Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                IsHitTestVisible="False" />
+        </Grid>
+
+        <Canvas x:Name="Ruler" Grid.Row="1" Height="18" Margin="0,4,0,0" IsHitTestVisible="False" />
+    </Grid>
+</UserControl>

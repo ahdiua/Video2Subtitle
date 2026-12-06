@@ -30,6 +30,8 @@
             <Path x:Name="TranslatedPath" Fill="{ThemeResource V2sReelTranslatedBrush}" />
 
             <Canvas x:Name="PlayheadLayer" IsHitTestVisible="False">
+                <!-- 波形时间轴当前显示的范围 -->
+                <Border x:Name="Viewport" BorderBrush="{ThemeResource V2sInkTertiaryBrush}" BorderThickness="1" CornerRadius="2" Visibility="Collapsed" />
                 <Grid x:Name="Playhead" Width="9" Visibility="Collapsed">
                     <Rectangle Width="2" HorizontalAlignment="Center" Fill="{ThemeResource V2sAmberBrush}" />
                     <Rectangle Width="9" Height="4" VerticalAlignment="Top" RadiusX="1" RadiusY="1" Fill="{ThemeResource V2sAmberBrush}" />

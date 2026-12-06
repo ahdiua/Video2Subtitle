@@ -68,4 +68,12 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
     internal static bool IsCurrent(Project project, FileInfo audio, string hash) =>
         project.Stages.GetValueOrDefault(StageName.Extract) is { Status: StageStatus.Done } state &&
         state.InputHash == hash && audio.Exists && audio.Length > 0;
+
+    // 清单会先写入新轨号、偏移和 Running，FLAC 在成功后才替换。
+    internal static bool SameCompletedAudio(Project loaded, Project? current) =>
+        current != null && current.Id == loaded.Id && current.Options.AudioIndex == loaded.Options.AudioIndex &&
+        current.Media.AudioOffsetMs == loaded.Media.AudioOffsetMs && current.Media.DurationMs == loaded.Media.DurationMs &&
+        current.Media.AudioTracks.Any(t => t.AudioIndex == current.Options.AudioIndex && t.AudioOffsetMs == current.Media.AudioOffsetMs) &&
+        current.Stages.GetValueOrDefault(StageName.Extract) is { Status: StageStatus.Done } state &&
+        state == loaded.Stages.GetValueOrDefault(StageName.Extract) && state.InputHash == InputHash(current, current.Options.AudioIndex);
 }

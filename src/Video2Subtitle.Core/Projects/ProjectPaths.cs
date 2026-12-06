@@ -9,6 +9,7 @@ public sealed class ProjectPaths(string directory)
     public string DirectoryPath { get; } = Path.GetFullPath(directory);
     public string Manifest => Path.Combine(DirectoryPath, ProjectFile);
     public string Audio => Path.Combine(DirectoryPath, AudioFile);
+    public string Waveform => Path.Combine(DirectoryPath, "waveform.bin");
     public string Vad => Path.Combine(DirectoryPath, VadFile);
     public string Stt => Path.Combine(DirectoryPath, SttFolder);
     public string SttLog => Path.Combine(DirectoryPath, "stt.jsonl");

@@ -6,11 +6,14 @@ namespace Video2Subtitle.Core.Segmentation;
 
 public static class TimingPolisher
 {
+    public static long FrameSpanMs(MediaInfo media, int frames) =>
+        media.FrameRateNum > 0 && media.FrameRateDen > 0
+            ? (long)Math.Ceiling((double)frames * 1000 * media.FrameRateDen / media.FrameRateNum)
+            : (long)Math.Ceiling(frames * 1000d / 24);
+
     public static void Polish(IReadOnlyList<Cue> cues, Token[] tokens, VadResult vad, MediaInfo media, SegmentationOptions options)
     {
-        long gap = media.FrameRateNum > 0 && media.FrameRateDen > 0
-            ? (long)Math.Ceiling((double)options.MinGapFrames * 1000 * media.FrameRateDen / media.FrameRateNum)
-            : (long)Math.Ceiling(options.MinGapFrames * 1000d / 24);
+        long gap = FrameSpanMs(media, options.MinGapFrames);
         var steps = tokens.Zip(tokens.Skip(1), (a, b) => b.StartMs - a.StartMs).Where(s => s is > 0 and < 1000).Order().ToArray();
         long median = steps.Length > 0 ? steps[steps.Length / 2] : 100;
         var ends = vad.Speech.Select(s => s.EndMs).ToArray();

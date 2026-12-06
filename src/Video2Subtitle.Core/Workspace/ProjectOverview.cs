@@ -13,6 +13,8 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
     int DensityFrameMs, SpeechInterval[] Transcribed, SpeechInterval[] Translated, int CueCount, decimal KnownCost, bool HasPendingBatch = false)
 {
     public bool IsNew => Project == null;
+    // 保留相接的人声区间的分界，供校对吸附。Speech 是整片概览使用的并集。
+    public SpeechInterval[] VadSpeech { get; internal init; } = [];
 
     public static bool BatchPending(Project project) =>
         project.Stages.GetValueOrDefault(StageName.Translate) is { Status: StageStatus.Running, InputHash: { } hash }
@@ -51,7 +53,8 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
             long end = t.EndMs ?? (i + 1 < tokens.Length ? tokens[i + 1].StartMs : t.StartMs + 1);
             return new SpeechInterval(Clip(t.StartMs + offset), Clip(end + offset));
         });
-        var speech = vad?.Speech.Select(s => new SpeechInterval(Clip(s.StartMs + offset), Clip(s.EndMs + offset))) ?? [];
+        var speech = vad?.Speech.Select(s => new SpeechInterval(Clip(s.StartMs + offset), Clip(s.EndMs + offset)))
+            .Where(s => s.EndMs > s.StartMs).ToArray() ?? [];
         int frame = vad?.FrameMs is > 0 ? vad.FrameMs : 32;
         byte[] density = vad?.Probabilities ?? [];
         if (offset != 0 && density.Length > 0)
@@ -61,7 +64,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         }
         return new(p, stages, Merge(speech), density, frame, Merge(transcribed),
             Merge(cues.Where(c => !string.IsNullOrWhiteSpace(c.Translation)).Select(c => new SpeechInterval(c.StartMs, c.EndMs))),
-            cues.Length, cost, await HasBatchAsync(paths, p, ct));
+            cues.Length, cost, await HasBatchAsync(paths, p, ct)) { VadSpeech = speech };
     }
 
     internal static async Task<bool> HasBatchAsync(ProjectPaths paths, Project project, CancellationToken ct)

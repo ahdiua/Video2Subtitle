@@ -1,6 +1,9 @@
+using Video2Subtitle.Core.Audio;
+using Video2Subtitle.Core.Editing;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Xunit;
 
@@ -11,6 +14,7 @@ public sealed class ProjectStoreTests : IDisposable
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-store-");
     private readonly ProjectStore store;
     private readonly ProjectExtraction extraction;
+    private readonly AppSettings settings;
     private readonly StubRunner runner = new();
     private readonly string video;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -19,7 +23,7 @@ public sealed class ProjectStoreTests : IDisposable
     {
         video = Path.Combine(directory.FullName, "中文 作品.mkv");
         File.WriteAllBytes(video, [0, 1, 2]);
-        var settings = new AppSettings { ProjectsRoot = directory.FullName, FfmpegPath = video,
+        settings = new AppSettings { ProjectsRoot = directory.FullName, FfmpegPath = video,
             FfprobePath = video, Split = new(LlmProvider.OpenRouter, "custom-split") };
         var locator = new ToolLocator(settings);
         store = new(settings, new MediaProbe(locator, runner));
@@ -30,6 +34,7 @@ public sealed class ProjectStoreTests : IDisposable
     {
         public int Extractions;
         public int Probes;
+        public int WaveformDecodes;
         public Func<CancellationToken, Task>? OnExtract;
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
         {
@@ -41,6 +46,13 @@ public sealed class ProjectStoreTests : IDisposable
                       {"index":1,"codec_type":"audio","start_time":"0.010"},
                       {"index":2,"codec_type":"audio","start_time":"0.020"}],"format":{"duration":"3"}}
                     """, "");
+            }
+            if (request.StdoutHandler is { } consume)
+            {
+                WaveformDecodes++;
+                using var pcm = new MemoryStream(Enumerable.Repeat((byte)44, 320).ToArray());
+                await consume(pcm, ct);
+                return new(0, "", "");
             }
             Extractions++;
             await File.WriteAllTextAsync(request.ArgumentList[^1], $"音轨 {Extractions}", ct);
@@ -172,6 +184,90 @@ public sealed class ProjectStoreTests : IDisposable
         finally { release.SetResult(); }
         Assert.Equal(0, (await first).Project.Options.AudioIndex);
         Assert.Equal(1, runner.Extractions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReopenedEditorRejectsOldTrackAfterCancelledOrFailedExtraction(bool cancel)
+    {
+        var a = await extraction.ExtractAsync(video, 0, false, null, Ct);
+        var editor = new EditorStore(store, settings);
+        var cache = new WaveformCache(new(settings), runner);
+        Token[] words = [new("词", 50, 70)];
+        var vad = new VadResult(3000, 32, new byte[94], [new(40, 80)]);
+        string vadHash = ProjectTranscription.VadHash(a.Project.Stages[StageName.Extract].InputHash!, new());
+        await store.RunStageAsync(a.Project, StageName.Vad, vadHash, async token =>
+        {
+            await AtomicJson.WriteAsync(a.Paths.Vad, vad, SttJsonContext.Default.VadResult, token);
+            return vad;
+        }, Ct);
+        string sttHash = ProjectTranscription.SttInputs(a.Project, settings, vadHash, new(Keyterms: ["词"])).Hash;
+        await store.RunStageAsync(a.Project, StageName.Transcribe, sttHash, async token =>
+        {
+            await store.WriteTokensAsync(a.Project, words, token);
+            return words;
+        }, Ct);
+        await store.WriteCuesAsync(a.Project, [new() { Id = 1, Source = "词", StartMs = 60, EndMs = 180 }], Ct);
+        var first = await editor.LoadAsync(a.Project, Ct);
+        Assert.Equal(words, first.Tokens);
+        Assert.Equal(new SpeechInterval(50, 90), Assert.Single(first.Overview.VadSpeech));
+        Assert.Equal(1, (await cache.LoadAsync(a.Paths, first.Project, Ct)).Sample(10, 20, 1)[0].Peak);
+        var stamp = File.GetLastWriteTimeUtc(a.Paths.Audio);
+        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        runner.OnExtract = token =>
+        {
+            if (!cancel) throw new IOException("解码失败");
+            canceled.Cancel();
+            return Task.FromCanceled(token);
+        };
+        Task SwitchAsync() => extraction.ExtractAsync(video, 1, false, null, canceled.Token);
+        if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(SwitchAsync);
+        else await Assert.ThrowsAsync<IOException>(SwitchAsync);
+
+        var reopened = await editor.LoadAsync(a.Project, Ct);
+        Assert.Equal(1, reopened.Project.Options.AudioIndex);
+        Assert.Equal(20, reopened.Project.Media.AudioOffsetMs);
+        Assert.Equal(cancel ? StageStatus.Pending : StageStatus.Failed, reopened.Project.Stages[StageName.Extract].Status);
+        Assert.Equal(first.Cues, reopened.Cues);
+        Assert.True(File.Exists(a.Paths.Tokens) && File.Exists(a.Paths.Vad) && File.Exists(a.Paths.Waveform));
+        Assert.Equal(stamp, File.GetLastWriteTimeUtc(a.Paths.Audio));
+        Assert.Empty(reopened.Tokens);
+        Assert.Empty(reopened.Overview.VadSpeech);
+        await Assert.ThrowsAsync<AudioTrackUnavailableException>(() => cache.LoadAsync(a.Paths, reopened.Project, Ct));
+        await Assert.ThrowsAsync<AudioTrackUnavailableException>(() => cache.LoadAsync(a.Paths, first.Project, Ct));
+        Assert.Equal(1, runner.WaveformDecodes);
+
+        runner.OnExtract = null;
+        var b = await extraction.ExtractAsync(video, 1, false, null, Ct);
+        // 即使两轨文件大小和修改时间相同，也只能命中自己的缓存。
+        File.SetLastWriteTimeUtc(b.Paths.Audio, stamp);
+        Assert.Equal(1, (await cache.LoadAsync(b.Paths, b.Project, Ct)).Sample(20, 30, 1)[0].Peak);
+        Assert.Equal(2, runner.WaveformDecodes);
+        var extracted = await editor.LoadAsync(a.Project, Ct);
+        Assert.Empty(extracted.Tokens);
+        Assert.Empty(extracted.Overview.VadSpeech);
+        b.Project.Stages[StageName.Vad] = new(StageStatus.Done, DateTimeOffset.UtcNow,
+            ProjectTranscription.VadHash(b.Project.Stages[StageName.Extract].InputHash!, new()));
+        await AtomicJson.WriteAsync(b.Paths.Vad, vad with { Speech = [new(100, 200)] }, SttJsonContext.Default.VadResult, Ct);
+        await store.SaveAsync(b.Project, Ct);
+        var analyzed = await editor.LoadAsync(a.Project, Ct);
+        Assert.Equal(new SpeechInterval(120, 220), Assert.Single(analyzed.Overview.VadSpeech));
+        Assert.Empty(analyzed.Tokens);
+    }
+
+    [Fact]
+    public async Task DoneWithPreviousTrackFingerprintCannotServeCachedWaveform()
+    {
+        var a = await extraction.ExtractAsync(video, 0, false, null, Ct);
+        var cache = new WaveformCache(new(settings), runner);
+        await cache.LoadAsync(a.Paths, a.Project, Ct);
+        a.Project.Options = a.Project.Options with { AudioIndex = 1 };
+        a.Project.Media = a.Project.Media with { AudioOffsetMs = 20 };
+        await store.SaveAsync(a.Project, Ct);
+        var loaded = await new EditorStore(store, settings).LoadAsync(a.Project, Ct);
+        await Assert.ThrowsAsync<AudioTrackUnavailableException>(() => cache.LoadAsync(a.Paths, loaded.Project, Ct));
+        Assert.Equal(1, runner.WaveformDecodes);
     }
 
     public void Dispose() => directory.Delete(true);

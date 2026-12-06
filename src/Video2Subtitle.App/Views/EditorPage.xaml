@@ -89,19 +89,27 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <controls:FilmStrip
-                x:Name="Strip"
-                Height="64"
-                Margin="32,12,32,0"
-                IsSeekEnabled="True"
-                SeekRequested="Strip_SeekRequested"
-                DurationMs="{x:Bind ViewModel.DurationMs, Mode=OneWay}"
-                Speech="{x:Bind ViewModel.Speech, Mode=OneWay}"
-                Density="{x:Bind ViewModel.Density, Mode=OneWay}"
-                DensityFrameMs="{x:Bind ViewModel.DensityFrameMs, Mode=OneWay}"
-                Transcribed="{x:Bind ViewModel.Translated, Mode=OneWay}"
-                Translated="{x:Bind ViewModel.Translated, Mode=OneWay}"
-                PlayheadMs="{x:Bind ViewModel.PlayheadMs, Mode=OneWay}" />
+            <!-- 整片概览（框出波形视窗的范围）+ 可缩放的波形时间轴 -->
+            <StackPanel Margin="32,12,32,0" Spacing="8">
+                <controls:FilmStrip
+                    x:Name="Strip"
+                    Height="64"
+                    IsSeekEnabled="True"
+                    SeekRequested="Strip_SeekRequested"
+                    DurationMs="{x:Bind ViewModel.DurationMs, Mode=OneWay}"
+                    Speech="{x:Bind ViewModel.Speech, Mode=OneWay}"
+                    Density="{x:Bind ViewModel.Density, Mode=OneWay}"
+                    DensityFrameMs="{x:Bind ViewModel.DensityFrameMs, Mode=OneWay}"
+                    Transcribed="{x:Bind ViewModel.Translated, Mode=OneWay}"
+                    Translated="{x:Bind ViewModel.Translated, Mode=OneWay}"
+                    PlayheadMs="{x:Bind ViewModel.PlayheadMs, Mode=OneWay}"
+                    ViewportStartMs="{x:Bind ViewModel.TimelineStartMs, Mode=OneWay}"
+                    ViewportSpanMs="{x:Bind ViewModel.TimelineSpanMs, Mode=OneWay}" />
+                <controls:WaveformView
+                    x:Name="Wave"
+                    Height="112"
+                    Visibility="{x:Bind app:Ui.Show(ViewModel.HasCues), Mode=OneWay}" />
+            </StackPanel>
 
             <!-- 工具栏 -->
             <Grid Grid.Row="1" Padding="24,14,32,14" ColumnSpacing="8">

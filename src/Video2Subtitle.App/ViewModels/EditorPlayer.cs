@@ -80,7 +80,11 @@ public sealed partial class EditorViewModel
         videoHost = handle;
         PlayerCommandsChanged();
         if (handle != 0) AutoLoadVideo();
-        else if (IsEmbeddedPlayer && player is { } active) _ = PauseHiddenAsync(active);
+        else if (IsEmbeddedPlayer && player is { } active)
+        {
+            CancelBoundaryDrag();
+            _ = PauseHiddenAsync(active);
+        }
     }
 
     private async Task PauseHiddenAsync(IPreviewPlayer active)
@@ -203,7 +207,7 @@ public sealed partial class EditorViewModel
         IsPlayerPaused = value.Paused;
         IsMuted = value.Muted;
         SetPlayerStatus($"{Timecode.Format(value.PositionMs)} / {Timecode.Format(DurationMs)[..^3]}");
-        var cue = PlaybackEditing.Follow(buffer.Cues, value, FollowPlayback && seekDelay == null && starting == null,
+        var cue = PlaybackEditing.Follow(buffer.Cues, value, FollowPlayback && drag == null && seekDelay == null && starting == null,
             lastEdit == 0 ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(lastEdit));
         if (cue != null && cue.Id != SelectedCue?.Id && rows.TryGetValue(cue.Id, out var row) && Cues.Contains(row))
         {
@@ -297,6 +301,8 @@ public sealed partial class EditorViewModel
     private async Task ClosePlayerAsync(IPreviewPlayer? expected)
     {
         if (expected != null && player != expected) return;
+        CancelBoundaryDrag();
+        scrubCancellation?.Cancel();
         CancelSeek();
         starting?.Cancel();
         if (player != null) _ = player.RequestStop();

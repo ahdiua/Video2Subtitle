@@ -61,6 +61,18 @@ public sealed partial class FilmStrip : UserControl
     public static readonly DependencyProperty IsSeekEnabledProperty = DependencyProperty.Register(
         nameof(IsSeekEnabled), typeof(bool), typeof(FilmStrip), new PropertyMetadata(false));
 
+    public static readonly DependencyProperty ViewportStartMsProperty = DependencyProperty.Register(
+        nameof(ViewportStartMs), typeof(long), typeof(FilmStrip), new PropertyMetadata(0L, OnPlayheadChanged));
+
+    public static readonly DependencyProperty ViewportSpanMsProperty = DependencyProperty.Register(
+        nameof(ViewportSpanMs), typeof(long), typeof(FilmStrip), new PropertyMetadata(0L, OnPlayheadChanged));
+
+    /// <summary>波形时间轴视窗的起点（毫秒）。</summary>
+    public long ViewportStartMs { get => (long)GetValue(ViewportStartMsProperty); set => SetValue(ViewportStartMsProperty, value); }
+
+    /// <summary>波形时间轴视窗的跨度（毫秒），0 表示不显示视窗框。</summary>
+    public long ViewportSpanMs { get => (long)GetValue(ViewportSpanMsProperty); set => SetValue(ViewportSpanMsProperty, value); }
+
     public long DurationMs { get => (long)GetValue(DurationMsProperty); set => SetValue(DurationMsProperty, value); }
 
     /// <summary>VAD 检出的人声区间。</summary>
@@ -243,8 +255,27 @@ public sealed partial class FilmStrip : UserControl
         return duration >= 3_600_000 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
     }
 
+    private void PlaceViewport()
+    {
+        var width = Track.ActualWidth;
+        if (ViewportSpanMs <= 0 || DurationMs <= 0 || width <= 0)
+        {
+            Viewport.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        // 至少 6px 宽，整片很长时也看得见
+        var left = Math.Round(Math.Clamp((double)ViewportStartMs / DurationMs, 0, 1) * width);
+        var w = Math.Max(6, Math.Round((double)ViewportSpanMs / DurationMs * width));
+        Viewport.Visibility = Visibility.Visible;
+        Viewport.Width = Math.Min(w, Math.Max(6, width - left));
+        Viewport.Height = Track.ActualHeight;
+        Canvas.SetLeft(Viewport, Math.Min(left, width - Viewport.Width));
+    }
+
     private void PlacePlayhead()
     {
+        PlaceViewport();
         var width = Track.ActualWidth;
         if (PlayheadMs < 0 || DurationMs <= 0 || width <= 0)
         {

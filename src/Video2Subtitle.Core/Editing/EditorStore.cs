@@ -23,7 +23,21 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
     {
         var paths = store.GetPaths(project);
         var overview = await ProjectOverview.ReadAsync(paths, null, ct);
-        var tokens = File.Exists(paths.Tokens) ? await store.ReadTokensAsync(project, ct) : [];
+        // 始终用产生概览的磁盘快照。会话中的项目可能还停在上一次抽音。
+        project = overview.Project ?? project;
+        var tokens = project.Stages.GetValueOrDefault(StageName.Transcribe)?.Status == StageStatus.Done && File.Exists(paths.Tokens)
+            ? await store.ReadTokensAsync(project, ct) : [];
+        var current = File.Exists(paths.Manifest) ? await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct) : null;
+        bool SameStage(StageName stage) => project.Stages.GetValueOrDefault(stage) is { Status: StageStatus.Done, InputHash.Length: > 0 } state &&
+            state == current?.Stages.GetValueOrDefault(stage);
+        // 重抽先原子重置下游阶段；重新 VAD 也会先使转写失效。跨文件读取前后核对同一次完成记录。
+        bool vadCurrent = ProjectExtraction.SameCompletedAudio(project, current) && SameStage(StageName.Vad);
+        if (!vadCurrent) overview = overview with { VadSpeech = [], Speech = [], Density = [] };
+        if (!vadCurrent || !SameStage(StageName.Transcribe))
+        {
+            tokens = [];
+            overview = overview with { Transcribed = [] };
+        }
         bool hasBible = File.Exists(paths.Bible);
         if (!File.Exists(paths.Cues)) return new(project, [], tokens, "", overview, hasBible);
         var (cues, hash) = await ReadSnapshotAsync(paths.Cues, null, ct);

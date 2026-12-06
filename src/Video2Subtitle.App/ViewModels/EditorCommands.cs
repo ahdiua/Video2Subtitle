@@ -42,7 +42,14 @@ public sealed partial class EditorViewModel
         session.OpeningChanged += CommandsChanged;
         session.OpeningChanged += AutoLoadVideo;
         host.RunningChanged += RunningChanged;
-        settings.ClosingChanged += _ => CommandsChanged();
+        settings.ClosingChanged += closing =>
+        {
+            CommandsChanged();
+            if (closing) waveformLoad?.Cancel();
+            else if (!loading && WaveformStatus is WaveformStatus.Unloaded or WaveformStatus.Generating &&
+                document != null && session.Paths != null)
+                _ = LoadWaveformAsync(session.Paths, document.Project);
+        };
         settings.Changed += Render;
         settings.Changed += RefreshPreview;
         settings.Changed += UpdatePlayerMode;
@@ -79,7 +86,7 @@ public sealed partial class EditorViewModel
     public bool HasMultipleSelection => buffer.Selection.Length > 1;
     public string MergeText => HasMultipleSelection ? $"合并 {buffer.Selection.Length} 条" : "与下一条合并";
     public string RetranslateText => HasMultipleSelection ? $"重新翻译 {buffer.Selection.Length} 条" : "重新翻译";
-    public IReadOnlyList<CueRowViewModel> SelectedRows => DemoSelected ? new[] { SelectedCue! } :
+    public IReadOnlyList<CueRowViewModel> SelectedRows =>
         buffer.Selection.Where(rows.ContainsKey).Select(id => rows[id]).ToArray();
     [ObservableProperty] public partial string EditStartText { get; set; } = "";
     [ObservableProperty] public partial string EditEndText { get; set; } = "";
@@ -91,8 +98,8 @@ public sealed partial class EditorViewModel
     [ObservableProperty] public partial bool IsRetranslating { get; set; }
     [ObservableProperty] public partial int DensityFrameMs { get; set; } = 32;
 
-    private SegmentationOptions Timing => document?.Project.Options.Preset == Preset.Lecture ? settings!.Current.Lecture : settings!.Current.Anime;
-    private bool Chinese => EditorBuffer.Chinese(document!.Project.Options.TargetLanguage);
+    private SegmentationOptions Timing => document?.Project.Options.Preset == Preset.Lecture ? settings!.Current.Lecture : settings?.Current.Anime ?? new();
+    private bool Chinese => document == null || EditorBuffer.Chinese(document.Project.Options.TargetLanguage);
 
     private void SessionChanged()
     {
@@ -101,8 +108,17 @@ public sealed partial class EditorViewModel
             if (HasPlayer) _ = ClosePlayerAsync();
             return;
         }
-        if (p.Id == document?.Project.Id && session.Store == loadedStore && document.Project.VideoPath == p.VideoPath ||
-            p.Id == loadingId && session.Store == loadingStore) return;
+        if (p.Id == loadingId && session.Store == loadingStore) return;
+        if (p.Id == document?.Project.Id && session.Store == loadedStore && document.Project.VideoPath == p.VideoPath)
+        {
+            var previous = document.Project;
+            if (previous.Options.AudioIndex == p.Options.AudioIndex && previous.Media.AudioOffsetMs == p.Media.AudioOffsetMs &&
+                previous.Stages.GetValueOrDefault(StageName.Extract) == p.Stages.GetValueOrDefault(StageName.Extract)) return;
+            waveformLoad?.Cancel();
+            ClearTimelineAudio("音轨或抽音状态已变化，正在等待当前音轨的数据。");
+            if (IsEditable && !HasPendingSave) _ = LoadAsync(preserveHistory: true);
+            return;
+        }
         _ = LoadAsync();
     }
 
@@ -120,12 +136,17 @@ public sealed partial class EditorViewModel
         var store = loadingStore = session.Store!;
         loading = true;
         CommandsChanged();
+        BeginTimelineLoad(store.GetPaths(p).DirectoryPath);
         var service = new EditorStore(store, () => settings!.Current);
         try
         {
             if (IsEmbeddedPlayer && HasPlayer && (reopenVideo || document?.Project.VideoPath != p.VideoPath || !File.Exists(p.VideoPath)))
                 await ClosePlayerAsync();
-            var data = await Task.Run(() => service.LoadAsync(p, CancellationToken.None));
+            var (data, points) = await Task.Run(async () =>
+            {
+                var loaded = await service.LoadAsync(p, CancellationToken.None);
+                return (loaded, new TimelineSnapPoints(loaded.Tokens, loaded.Project.Media.AudioOffsetMs, loaded.Overview.VadSpeech));
+            });
             if (loadVersion != version || session.Project?.Id != p.Id) return;
             bool same = document?.Project.Id == p.Id;
             bool resetSelection = ConflictText.Length != 0;
@@ -142,10 +163,14 @@ public sealed partial class EditorViewModel
             autosave = new(WriteSnapshotAsync);
             autosave.Failed += SaveFailed;
             var overview = data.Overview;
-            DurationMs = p.Media.DurationMs;
+            DurationMs = data.Project.Media.DurationMs;
             Density = overview.Density;
             DensityFrameMs = overview.DensityFrameMs;
             Speech = overview.Speech.Select(r => new TimeRangeMs(r.StartMs, r.EndMs)).ToArray();
+            snapPoints = points;
+            initialCues = data.Cues.ToDictionary(c => c.Id);
+            editedIds = data.Project.EditorChangedIds.ToHashSet();
+            _ = LoadWaveformAsync(store.GetPaths(p), data.Project);
             ConflictText = ErrorText = TimingError = "";
             if (!preserveHistory) SavedText = "";
             if (!same) StatusText = SearchText = RetranslateHint = "";
@@ -161,7 +186,18 @@ public sealed partial class EditorViewModel
         catch (Exception ex)
         {
             if (version != loadVersion) return;
-            if (document?.Project.Id != p.Id) { document = null; buffer = new([]); Cues.Clear(); SelectedCue = null; }
+            if (document?.Project.Id != p.Id || loadedStore != store)
+            {
+                document = null;
+                buffer = new([]);
+                foreach (var row in rows.Values) row.PropertyChanged -= RowChanged;
+                rows.Clear();
+                Cues.Clear();
+                SelectedCue = null;
+                PublishTimeline();
+            }
+            WaveformStatusText = "无法载入当前项目的波形";
+            WaveformStatus = WaveformStatus.Unavailable;
             ErrorText = Safe(ex);
         }
         finally
@@ -234,6 +270,7 @@ public sealed partial class EditorViewModel
     private void Edited()
     {
         NotifyEditing();
+        if (settings == null) { Render(); return; }
         RefreshPreview();
         StatusText = "";
         SavedText = "等待自动保存";
@@ -243,14 +280,13 @@ public sealed partial class EditorViewModel
 
     partial void OnSelectedCueChanged(CueRowViewModel? value)
     {
-        if (!rendering && document != null) SetSelection(value == null ? Array.Empty<CueRowViewModel>() : new[] { value });
-        else if (settings == null) CommandsChanged();
+        if (!rendering && rows.Count > 0) SetSelection(value == null ? Array.Empty<CueRowViewModel>() : new[] { value });
+        else if (!rendering && settings == null) CommandsChanged();
     }
 
     public void SetSelection(IReadOnlyList<CueRowViewModel> selection)
     {
-        if (settings == null) { SelectedCue = selection.FirstOrDefault(); return; }
-        if (rendering || document == null) return;
+        if (rendering || rows.Count == 0) return;
         var ids = selection.Select(c => c.Id).Where(rows.ContainsKey).Distinct().ToArray();
         if (buffer.Selection.SequenceEqual(ids) && SelectedCue?.Id == ids.Cast<int?>().FirstOrDefault()) return;
         buffer.Select(ids);
@@ -263,7 +299,13 @@ public sealed partial class EditorViewModel
 
     private void Render()
     {
-        if (document == null || rendering) return;
+        if (rendering) return;
+        if (drag != null) CancelBoundaryDrag();
+        if (document == null)
+        {
+            if (settings == null && rows.Count > 0) RenderDemoTimeline();
+            return;
+        }
         rendering = true;
         try
         {
@@ -314,6 +356,7 @@ public sealed partial class EditorViewModel
             var visibleIds = visible.Select(r => r.Id).ToHashSet();
             buffer.Select(buffer.Selection.Where(visibleIds.Contains));
             SelectedCue = buffer.Selection.Length == 0 ? null : rows[buffer.Selection[0]];
+            PublishTimeline();
             CountText = EditorBuffer.CountText(visible.Count, ids.Count, ShowIssuesOnly || !string.IsNullOrWhiteSpace(SearchText));
             IssueCountText = $"{issues:N0} 条待处理";
             Translated = buffer.Cues.Where(c => !string.IsNullOrWhiteSpace(c.Translation)).Select(c => new TimeRangeMs(c.StartMs, c.EndMs)).ToArray();
@@ -339,6 +382,7 @@ public sealed partial class EditorViewModel
 
     private void CommandsChanged()
     {
+        if (drag != null && !IsEditable) CancelBoundaryDrag();
         PlayerCommandsChanged();
         OnPropertyChanged(nameof(IsEditable));
         OnPropertyChanged(nameof(ReadOnlyText));
@@ -382,7 +426,7 @@ public sealed partial class EditorViewModel
 
     private bool DemoSelected => settings == null && SelectedCue != null;
     private bool CanSelect() => DemoSelected || IsEditable && buffer.Selection.Length > 0;
-    private bool CanSingle() => IsEditable && buffer.Selection.Length == 1;
+    private bool CanSingle() => document != null && IsEditable && buffer.Selection.Length == 1;
     private bool CanMerge() => DemoSelected || CanSelect() && buffer.CanMerge;
     private bool CanSplit(int caret) => CanSingle() && SelectedCue != null && CueEditing.CanSplit(buffer.Cues.Single(c => c.Id == SelectedCue.Id), caret);
     private bool CanFix() => (DemoSelected || CanSingle()) && SelectedCue?.HasSourceFix == true;

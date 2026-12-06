@@ -1,4 +1,5 @@
 using Video2Subtitle.App.Controls;
+using Video2Subtitle.Core.Audio;
 
 namespace Video2Subtitle.App.ViewModels;
 
@@ -98,7 +99,7 @@ internal static class SampleData
         var index = 211;
         foreach (var (start, end, ja, zh) in lines)
         {
-            vm.Cues.Add(new CueRowViewModel { Index = index++, StartMs = ParseClock(start), EndMs = ParseClock(end), Source = ja, Translation = zh });
+            vm.Cues.Add(new CueRowViewModel { Id = index, Index = index++, StartMs = ParseClock(start), EndMs = ParseClock(end), Source = ja, Translation = zh });
         }
 
         vm.Cues[19].Issue = "原文疑似识别错误";
@@ -112,7 +113,22 @@ internal static class SampleData
         vm.CountText = "412 条";
         vm.IssueCountText = "7 条待处理";
         vm.SavedText = "已自动保存";
+        vm.InitializeDemoTimeline(WaveformData.FromCells(DemoCells(vm), new() { DurationMs = vm.DurationMs }));
         return vm;
+    }
+
+    private static IEnumerable<WaveformColumn> DemoCells(EditorViewModel vm)
+    {
+        int i = 0;
+        var noise = new Random(4);
+        for (long t = 0; t < vm.DurationMs; t += WaveformData.CellMs)
+        {
+            while (i < vm.Cues.Count && t >= vm.Cues[i].EndMs) i++;
+            if (i == vm.Cues.Count || t < vm.Cues[i].StartMs) { yield return default; continue; }
+            double syllable = Math.Abs(Math.Sin((t - vm.Cues[i].StartMs) / 94d));
+            float peak = (float)((0.35 + i % 4 * .15) * syllable * (.55 + .45 * noise.NextDouble()));
+            yield return new(peak, peak * .58f);
+        }
     }
 
     public static BibleViewModel Bible()
