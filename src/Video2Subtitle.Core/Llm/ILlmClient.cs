@@ -6,13 +6,17 @@ namespace Video2Subtitle.Core.Llm;
 
 public interface ILlmClient
 {
+    /// <summary>向下传递请求预算，在实际 HTTP 发送及每次重试时使用同一份额度。</summary>
     Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct);
 }
 
 public enum LlmPurpose { Split, Analyze, Translate, Judge, Ping }
 
 public sealed record LlmRequest(LlmRoute Route, string System, string User, int MaxOutputTokens, LlmPurpose Purpose,
-    string? CorrelationId = null);
+    string? CorrelationId = null)
+{
+    public LlmCostBudget? Budget { get; init; }
+}
 
 /// <summary>Input 包含 Cached，Output 与 Thoughts 分开计数。</summary>
 public sealed record LlmUsage(long Input, long Output, long Thoughts, long Cached);
@@ -39,11 +43,11 @@ public sealed class LlmRouter : ILlmClient
     private readonly VertexGeminiClient vertex;
     private readonly OpenRouterChatClient openRouter;
 
-    public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null)
+    public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null, LlmCostBudget? budget = null)
     {
         var log = new LlmCallLog(settings.LogLlmBodies, project);
-        vertex = new(settings, log, http);
-        openRouter = new(settings, log, http);
+        vertex = new(settings, log, http) { Budget = budget };
+        openRouter = new(settings, log, http) { Budget = budget };
     }
 
     public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)

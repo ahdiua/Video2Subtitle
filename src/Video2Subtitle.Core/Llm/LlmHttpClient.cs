@@ -23,6 +23,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         { Timeout = Timeout.InfiniteTimeSpan };
     private readonly HttpClient client = http ?? Shared;
     protected AppSettings Settings { get; } = settings;
+    internal LlmCostBudget? Budget { get; init; }
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
     protected abstract JsonObject Payload(LlmRequest request, LlmSchema schema);
     protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct);
@@ -51,22 +52,43 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         bool router = request.Route.Provider == LlmProvider.OpenRouter;
         string location = retry.Location;
         using var lease = await LlmRouteLimiter.EnterAsync(request.Route, location, Settings.LlmMaxConcurrency, ct);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(300));
-        var endpoint = await EndpointAsync(request.Route, location, timeout.Token);
-        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
-        {
-            Content = new StringContent(payload, Encoding.UTF8, "application/json")
-        };
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
-        DateTimeOffset started = DateTimeOffset.UtcNow;
-        var clock = Stopwatch.StartNew();
         int? status = null;
         string? raw = null, error = null;
         string outcome = "失败";
         LlmCompletion? completion = null;
         decimal? cost = null;
         TimeSpan? wait = null;
+        decimal reservation = 0;
+        var budget = request.Budget ?? Budget;
+        if (budget != null)
+        {
+            if (!Settings.LlmPricing.TryGetValue(request.Route.Model, out var price) ||
+                price.Input <= 0 || price.Output <= 0 || price.RegionalMultiplier <= 0)
+                throw new LlmBudgetException("模型没有可用于预算控制的单价");
+            // 按完整 JSON 的 UTF-8 字节数估计输入上界，并预留协议开销。
+            long inputBound = Encoding.UTF8.GetByteCount(payload) + 1024L;
+            reservation = price.Estimate(new(inputBound, request.MaxOutputTokens, 0, 0), !router && location != "global");
+            await budget.ReserveAsync(reservation, ct);
+        }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(300));
+        using var message = new HttpRequestMessage();
+        LlmEndpoint endpoint;
+        try
+        {
+            endpoint = await EndpointAsync(request.Route, location, timeout.Token);
+            message.Method = HttpMethod.Post;
+            message.RequestUri = endpoint.Uri;
+            message.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
+        }
+        catch
+        {
+            budget?.Settle(reservation, 0);
+            throw;
+        }
+        DateTimeOffset started = DateTimeOffset.UtcNow;
+        var clock = Stopwatch.StartNew();
         try
         {
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -125,6 +147,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         }
         finally
         {
+            budget?.Settle(reservation, cost ?? (status is >= 400 ? 0m : null));
             await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(),
                 request.Route.Provider.ToString().ToLowerInvariant(), request.Route.Model, completion?.Version,
                 router ? null : request.Route.ThinkingLevel?.ToUpperInvariant(), request.CorrelationId, attempt, status,

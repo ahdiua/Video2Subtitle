@@ -14,6 +14,7 @@ public sealed record SttRoute(SttProvider Provider = SttProvider.OpenRouter, str
 
 public sealed record SegmentationOptions
 {
+    public long StartLeadMs { get; init; } = 160;
     public int SourceSoftLimit { get; init; } = 16;
     public int SourceHardLimit { get; init; } = 24;
     public int TranslationLimit { get; init; } = 20;

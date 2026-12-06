@@ -1,0 +1,69 @@
+using System.Text.Json;
+
+namespace Video2Subtitle.Core.Llm;
+
+public sealed class LlmBudgetException(string reason) : Exception(reason);
+
+public sealed class LlmCostBudget
+{
+    public decimal Limit { get; }
+    private decimal spent, reserved;
+    private readonly object sync = new();
+    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public LlmCostBudget(decimal limit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        Limit = limit;
+    }
+
+    // 每个 HTTP 尝试各自预留。并行批占用额度时，等它们结算后再判断。
+    internal async Task ReserveAsync(decimal amount, CancellationToken ct)
+    {
+        while (true)
+        {
+            Task wait;
+            lock (sync)
+            {
+                if (spent >= Limit || spent + amount > Limit)
+                    throw new LlmBudgetException("剩余预算不足以覆盖下一次模型请求");
+                if (spent + reserved + amount <= Limit)
+                {
+                    reserved += amount;
+                    return;
+                }
+                wait = changed.Task;
+            }
+            await wait.WaitAsync(ct);
+        }
+    }
+
+    internal void Settle(decimal reservation, decimal? charged)
+    {
+        lock (sync)
+        {
+            reserved -= reservation;
+            spent += charged ?? reservation;
+            changed.SetResult();
+            changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
+    // 按本次组合的关联 ID 前缀归集，含失败组合中已产生的费用和格式重试。
+    public static async Task<decimal?> ReadCostAsync(string path, string correlationPrefix, CancellationToken ct)
+    {
+        if (!File.Exists(path)) return 0;
+        decimal sum = 0;
+        await foreach (string line in File.ReadLinesAsync(path, ct))
+        {
+            using var doc = JsonDocument.Parse(line);
+            var row = doc.RootElement;
+            if (!row.TryGetProperty("correlationId", out var id) ||
+                id.GetString()?.StartsWith(correlationPrefix + "/", StringComparison.Ordinal) != true) continue;
+            if (row.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number) sum += cost.GetDecimal();
+            else if (!row.TryGetProperty("httpStatus", out var status) || status.ValueKind != JsonValueKind.Number ||
+                status.GetInt32() is >= 200 and < 300) return null;
+        }
+        return sum;
+    }
+}

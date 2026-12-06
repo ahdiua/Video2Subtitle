@@ -86,6 +86,23 @@ public sealed class LlmClientTests : IDisposable
     }
 
     [Fact]
+    public async Task BudgetStopsBeforeSendingAndKeepsEarlierPaidResponseInJournal()
+    {
+        var handler = new Handler((_, _) => Task.FromResult(Reply()));
+        using var http = new HttpClient(handler);
+        var client = new VertexGeminiClient(new(), new(false, Paths), http,
+            (_, _, _) => Task.FromResult(new LlmEndpoint(new("https://example.invalid"), key)))
+        {
+            Budget = new LlmCostBudget(.02m)
+        };
+        var request = Request with { CorrelationId = "combo/batch", MaxOutputTokens = 100 };
+        var first = await Generate(client, request);
+        await Assert.ThrowsAsync<LlmBudgetException>(() => Generate(client, request with { MaxOutputTokens = 4000 }));
+        Assert.Equal(1, handler.Count);
+        Assert.Equal(first.Cost, await LlmCostBudget.ReadCostAsync(Paths.Llm, "combo", Ct));
+    }
+
+    [Fact]
     public async Task RejectsUnsupportedThinkingBeforeAuthentication()
     {
         var settings = new AppSettings { Vertex = new() { CredentialsPath = "nonexistent" } };
