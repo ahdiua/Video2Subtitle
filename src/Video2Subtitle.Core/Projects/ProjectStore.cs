@@ -190,22 +190,12 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         WriteCuesAsync(project, cues, null, ct);
 
     // 编辑器可在模型运行时保存。只在读回最新字幕、合并和原子替换时串行化写入。
-    internal Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, CancellationToken ct) =>
-        WriteCuesAsync(project, cues, merge, false, ct);
-
-    internal async Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, bool backup, CancellationToken ct)
+    internal async Task<Cue[]> WriteCuesAsync(Project project, Cue[] cues, Func<Cue[], Cue[]>? merge, CancellationToken ct)
     {
         var paths = GetPaths(project);
         Directory.CreateDirectory(paths.DirectoryPath);
         using var lease = await LockCueFileAsync(paths, ct);
         if (merge != null) cues = merge(File.Exists(paths.Cues) ? await ReadCuesAsync(project, ct) : []);
-        if (backup && File.Exists(paths.Cues))
-        {
-            string name = $"cues-backup-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}-{Guid.NewGuid():N}.json";
-            File.Copy(paths.Cues, Path.Combine(paths.DirectoryPath, name));
-            foreach (string old in Directory.GetFiles(paths.DirectoryPath, "cues-backup-*.json").OrderDescending(StringComparer.Ordinal).Skip(5))
-                File.Delete(old);
-        }
         await AtomicJson.WriteAsync(paths.Cues, cues, V2sJsonContext.Readable.CueArray, ct);
         return cues;
     }

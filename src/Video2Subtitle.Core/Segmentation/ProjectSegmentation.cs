@@ -172,7 +172,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                         Translator.UpdateFlags(cue, options);
                     }
                     return result.Cues;
-                }, true, ct);
+                }, ct);
                 project.EditorChangedIds = [];
                 await SetState(StageStatus.Done, ct);
             }

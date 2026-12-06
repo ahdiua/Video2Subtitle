@@ -310,7 +310,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         });
 
     [Fact]
-    public async Task ResegmentationWarnsAboutSourceEditsAndKeepsLastFiveOriginalFiles()
+    public async Task ResegmentationWarnsAboutSourceEdits()
     {
         using var http = new HttpClient(new BatchHandler());
         var real = OfflineRunner(settings, OfflineLlm(), http);
@@ -318,20 +318,13 @@ public sealed class ProjectTranscriptionTests : IDisposable
         var p = await store.OpenOrCreateAsync(video, Ct);
         var editor = new EditorStore(store, settings);
         var force = new PipelineOptions(FromStage: StageName.Segment);
-        var expected = new List<string>();
-        var paths = store.GetPaths(p);
-        for (int i = 0; i < 6; i++)
-        {
-            var doc = await editor.LoadAsync(p, Ct);
-            var cue = CueEditing.Source(doc.Cues[0], $"原文校对{i}");
-            await editor.SaveAsync(p, doc.FileHash, [cue], Ct);
-            var plan = await new RunPlanner(store, settings).PlanAsync(video, force, Ct);
-            Assert.Contains("重新断句会替换校对页的 1 处人工修改", plan.RerunReason);
-            expected.Add(await File.ReadAllTextAsync(paths.Cues, Ct));
-            Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, force, ct: Ct)).Outcome);
-        }
-        var backups = Directory.GetFiles(paths.DirectoryPath, "cues-backup-*.json").Order(StringComparer.Ordinal);
-        Assert.Equal(expected.Skip(1), backups.Select(File.ReadAllText));
+        var doc = await editor.LoadAsync(p, Ct);
+        await editor.SaveAsync(p, doc.FileHash, [CueEditing.Source(doc.Cues[0], "原文校对")], Ct);
+        var plan = await new RunPlanner(store, settings).PlanAsync(video, force, Ct);
+        Assert.Contains("重新断句会替换校对页的 1 处人工修改", plan.RerunReason);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, force, ct: Ct)).Outcome);
+        // 确认框是唯一的保护，重新断句不留备份文件
+        Assert.Empty(Directory.GetFiles(store.GetPaths(p).DirectoryPath, "cues-backup-*.json"));
     }
 
     private static LlmSplitterTests.Fake OfflineLlm() => new(r => r.Purpose == LlmPurpose.Analyze ?

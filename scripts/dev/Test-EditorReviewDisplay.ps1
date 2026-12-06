@@ -39,14 +39,15 @@ try {
         $vmType.GetField('document',$flags).SetValue($vm,$doc)
         $vmType.GetField('draft',$flags).SetValue($vm,$doc.Bible)
         [void]$vmType.GetMethod('RefreshInfo',$flags).Invoke($vm,$null)
-        if (($evidence -ne 'unknown' -and !$vm.AnalyzedText.Contains($actual.ToLocalTime().ToString('HH:mm'))) -or
-            ($evidence -eq 'log' -and !$vm.AnalyzedText.Contains('最近分析调用')) -or
-            ($evidence -eq 'unknown' -and $vm.AnalyzedText -match '\d{2}:\d{2}')) {
-            $failures += 'AnalysisDisplayNeverUsesAdoptionTime'
+        # 只显示生成模型，不显示时间；模型依次取分析记录、调用日志、项目路由
+        $model = @{ stamp = 'analysis-model'; log = 'logged-model'; unknown = 'gemini-4-argon' }[$evidence]
+        # 样例 bible 没有生成记录，会带「 · 已手动修改」后缀
+        if (-not $vm.AnalyzedText.StartsWith("$model 生成") -or $vm.AnalyzedText -match '\d{2}:\d{2}') {
+            $failures += "AnalysisDisplayShowsModelOnly($evidence)"
         }
     }
     if ($failures.Count) { throw ($failures -join ', ') }
-    '通过 SampleInspectorUsesSelectedTimecodes、AnalysisDisplayNeverUsesAdoptionTime'
+    '通过 SampleInspectorUsesSelectedTimecodes、AnalysisDisplayShowsModelOnly'
 } finally {
     $context.Unload()
 }

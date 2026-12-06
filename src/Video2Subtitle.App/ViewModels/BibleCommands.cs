@@ -153,10 +153,9 @@ public sealed partial class BibleViewModel
             AffectedText = "概要或基调有改动，" + AffectedText;
         if (IsDirty && !document.BaselineMatches)
             AffectedText += "。无法核实原译文的全片输入，可选择重译全片并确认费用。";
-        AnalyzedText = document.Project.LastAnalysis is { } actual
-            ? $"{actual.Time.ToLocalTime():M 月 d 日 HH:mm} 分析 · {actual.Model}"
-            : document.LastLoggedAnalysis is { } logged ? $"{logged.Time.ToLocalTime():M 月 d 日 HH:mm} 最近分析调用 · {logged.Model}"
-            : "已有全片参考 · 分析时间未记录";
+        // 只说明出处：哪个模型生成、是否改过。旧项目没有记录模型时退回调用日志，再退回项目路由。
+        string model = document.Project.LastAnalysis?.Model ?? document.LastLoggedAnalysis?.Model ?? document.Project.Options.Analyze.Model;
+        AnalyzedText = $"{model} 生成";
         if (BibleStore.IsManual(document.Project, draft)) AnalyzedText += " · 已手动修改";
         NotifyState();
     }

@@ -123,7 +123,7 @@ internal static class SampleData
         {
             Synopsis = "名字被「暴食」夺走后，尤里乌斯被所有人遗忘，只有昴还记得他。昴一边自嘲一边逼尤里乌斯振作，两人重新并肩。另一边，拉姆在为出发做准备，质问昴为什么非要亲自去。",
             Tone = "热血、直来直去的激励对白。昴说话粗鲁随意，尤里乌斯措辞文雅克制，拉姆毒舌。",
-            AnalyzedText = "12 月 6 日 01:43 分析  Gemini 4 Argon",
+            AnalyzedText = "gemini-4-argon 生成 · 已手动修改",
             IsDirty = true,
         };
         (string, string, string, string)[] characters =
