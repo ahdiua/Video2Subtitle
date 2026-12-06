@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
+using Video2Subtitle.Core.Workspace;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
@@ -24,21 +26,63 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         var source = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = ProjectStore.Lock(paths);
-        var project = await ProjectStore.ReadSegmentedAsync(source, paths, ct);
-        var files = OutputFiles(source.FullName, options);
-        string preset = options.Style ?? settings.StylePreset;
-        var style = AssStyle.Load(preset);
-        var layout = options.Layout ?? settings.Layout;
-        if (!Enum.IsDefined(layout)) throw new ArgumentException("未知字幕布局。");
-        int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        var project = await store.ReadSegmentedAsync(source, paths, ct);
+        return await ExportLockedAsync(project, options, force, null, ct);
+    }
+
+    public async Task<ExportResult> ReexportAsync(string video, PipelineOptions options, RunPlan reviewed, CancellationToken ct)
+    {
+        var file = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(file.FullName, file.Length);
+        using var pipeline = ProjectStore.Lock(paths, ".pipeline.lock");
+        using var manifest = ProjectStore.Lock(paths);
+        using var subtitles = await ProjectStore.LockCueFileAsync(paths, ct);
+        RunPlan current;
+        try { current = await new RunPlanner(store, settings).PlanAsync(video, options, ct); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or ArgumentException or InvalidOperationException or FileNotFoundException or DirectoryNotFoundException)
+        { throw new InvalidOperationException(RunPlan.ChangedMessage, ex); }
+        if (reviewed.First is not (null or StageName.Export) || current.First is not (null or StageName.Export) ||
+            reviewed.CuesHash == null || reviewed.CuesHash != current.CuesHash)
+            throw new InvalidOperationException(RunPlan.ChangedMessage);
+        var project = await store.ReadSegmentedAsync(file, paths, ct);
+        project.Options = ProjectStages.EffectiveOptions(project, options, settings);
+        return await ExportLockedAsync(project, options.Export ?? new(), true, reviewed.CuesHash, ct);
+    }
+
+    private async Task<ExportResult> ExportLockedAsync(Project project, ExportOptions options, bool force, string? reviewedCues, CancellationToken ct)
+    {
         var cues = await store.ReadCuesAsync(project, ct);
         string cuesHash = CuesHash(cues);
+        if (reviewedCues != null && reviewedCues != cuesHash) throw new InvalidOperationException(RunPlan.ChangedMessage);
         if (ExpectedCuesHash != null && ExpectedCuesHash != cuesHash)
             throw new InvalidOperationException("翻译完成后字幕已变化，导出已中止。如需导出当前编辑版本，可单独运行 v2s export。");
-        var inputs = new ExportInputs(cuesHash, layout, preset, style, files, project.Media.Width, project.Media.Height,
-            limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 2);
+        var inputs = Inputs(project, settings, options, cuesHash);
+        var files = inputs.Paths;
         string hash = InputHash(inputs);
+        var (observed, current) = await InspectOutputsAsync(project, inputs, hash, ct);
+        if (!force && current) return new(files, true);
+        return await store.RunStageAsync(project, StageName.Export, hash, async token =>
+        {
+            foreach (string file in files)
+            {
+                if (options.Overwrite || observed[file] == null) continue;
+                if (!project.ExportedFileHashes.TryGetValue(file, out var prior)) throw Refuse(file, "不是本项目导出的文件");
+                if (prior != observed[file]) throw Refuse(file, "这份字幕导出后被修改过");
+            }
+            foreach (string file in files)
+                await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], token);
+            return new ExportResult(files, false);
+        }, ct);
+
+        string Render(string file, CancellationToken token) => IsAss(file)
+            ? AssWriter.Write(cues, project.Media, inputs.Layout, inputs.Style, inputs.TranslationLimit, inputs.SourceLanguage, inputs.TargetLanguage, token)
+            : SrtWriter.Write(cues, inputs.Layout, token);
+    }
+
+    internal static async Task<(Dictionary<string, string?> Observed, bool Current)> InspectOutputsAsync(Project project,
+        ExportInputs inputs, string hash, CancellationToken ct)
+    {
+        var files = inputs.Paths;
         var state = project.Stages.GetValueOrDefault(StageName.Export);
         var recorded = new Dictionary<string, string>(project.ExportedFileHashes, StringComparer.OrdinalIgnoreCase);
         project.ExportedFileHashes = recorded;
@@ -58,26 +102,21 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         {
             throw OutputError(ex);
         }
-        if (!force && state is { Status: StageStatus.Done } && state.InputHash == hash &&
-            files.All(f => observed[f] != null && recorded.GetValueOrDefault(f) == observed[f]))
-            return new(files, true);
+        return (observed, state is { Status: StageStatus.Done } && state.InputHash == hash &&
+            files.All(f => observed[f] != null && recorded.GetValueOrDefault(f) == observed[f]));
+    }
 
-        return await store.RunStageAsync(project, StageName.Export, hash, async token =>
-        {
-            foreach (string file in files)
-            {
-                if (options.Overwrite || observed[file] == null) continue;
-                if (!recorded.TryGetValue(file, out var prior)) throw Refuse(file, "不是本项目导出的文件");
-                if (prior != observed[file]) throw Refuse(file, "这份字幕导出后被修改过");
-            }
-            foreach (string file in files)
-                await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], token);
-            return new ExportResult(files, false);
-        }, ct);
-
-        string Render(string file, CancellationToken token) => IsAss(file)
-            ? AssWriter.Write(cues, project.Media, layout, style, limit, inputs.SourceLanguage, inputs.TargetLanguage, token)
-            : SrtWriter.Write(cues, layout, token);
+    internal static ExportInputs Inputs(Project project, AppSettings settings, ExportOptions options, string cuesHash)
+    {
+        var files = OutputFiles(project.VideoPath, options);
+        string preset = options.Style ?? settings.StylePreset;
+        var style = AssStyle.Load(preset);
+        var layout = options.Layout ?? settings.Layout;
+        if (!Enum.IsDefined(layout)) throw new ArgumentException("未知字幕布局。");
+        int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        return new ExportInputs(cuesHash, layout, preset, style, files, project.Media.Width, project.Media.Height,
+            limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 2);
     }
 
     private async Task WriteOutputAsync(Project project, string file, byte[] bytes, string? observed, CancellationToken ct)
@@ -143,7 +182,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
     internal static string CuesHash(Cue[] cues) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(cues, V2sJsonContext.Default.CueArray)));
 
-    private static string InputHash(ExportInputs inputs) =>
+    internal static string InputHash(ExportInputs inputs) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inputs, ExportJson.Default.ExportInputs)));
 
     private static async Task<string?> ExistingHashAsync(string file, CancellationToken ct)

@@ -27,11 +27,8 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
         var track = project.Media.AudioTracks.FirstOrDefault(t => t.AudioIndex == index)
             ?? throw new ArgumentException($"找不到音轨 {index}");
         var audio = new FileInfo(paths.Audio);
-        var identity = FormattableString.Invariant(
-            $"{project.VideoSize}/{project.VideoMtimeUtc.UtcTicks}/0:a:{index}");
-        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
-        if (!force && project.Stages.TryGetValue(StageName.Extract, out var state) &&
-            state.Status == StageStatus.Done && state.InputHash == hash && audio.Exists && audio.Length > 0)
+        var hash = InputHash(project, index);
+        if (!force && IsCurrent(project, audio, hash))
             return new(project, paths, true, audio.Length);
 
         project.Options = project.Options with { AudioIndex = index };
@@ -60,4 +57,15 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
             throw;
         }
     }
+
+    internal static string InputHash(Project project, int index)
+    {
+        var identity = FormattableString.Invariant(
+            $"{project.VideoSize}/{project.VideoMtimeUtc.UtcTicks}/0:a:{index}");
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+    }
+
+    internal static bool IsCurrent(Project project, FileInfo audio, string hash) =>
+        project.Stages.GetValueOrDefault(StageName.Extract) is { Status: StageStatus.Done } state &&
+        state.InputHash == hash && audio.Exists && audio.Length > 0;
 }

@@ -1,0 +1,120 @@
+using System.Text.Json;
+using Video2Subtitle.Core.Audio;
+using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Serialization;
+
+namespace Video2Subtitle.Core.Workspace;
+
+public sealed record StageOverview(StageName Stage, WorkspaceStageState State, DateTimeOffset? Updated, string? Error);
+public sealed record RecentProject(string Title, string Summary, string When, string VideoPath, bool Missing);
+public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, SpeechInterval[] Speech, byte[] Density,
+    int DensityFrameMs, SpeechInterval[] Transcribed, SpeechInterval[] Translated, int CueCount, decimal KnownCost, bool HasPendingBatch = false)
+{
+    public bool IsNew => Project == null;
+
+    public static bool BatchPending(Project project) =>
+        project.Stages.GetValueOrDefault(StageName.Translate) is { Status: StageStatus.Running, InputHash: { } hash }
+        && hash.StartsWith("batch-write-", StringComparison.Ordinal);
+
+    public static async Task<ProjectOverview> ReadAsync(ProjectPaths paths, RunPlan? plan, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Project? p = File.Exists(paths.Manifest) ? await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct) : null;
+        var stages = Enum.GetValues<StageName>().Select(s =>
+        {
+            var item = p?.Stages.GetValueOrDefault(s);
+            var state = item?.Status switch
+            {
+                StageStatus.Done when plan?.Stages.Contains(s) == true => WorkspaceStageState.Stale,
+                StageStatus.Done => WorkspaceStageState.Done, StageStatus.Failed => WorkspaceStageState.Failed,
+                StageStatus.Running => WorkspaceStageState.Stopped, _ => WorkspaceStageState.Pending
+            };
+            return new StageOverview(s, state, item?.UpdatedUtc, item?.Error);
+        }).ToArray();
+        if (p == null) return new(null, stages, [], [], 32, [], [], 0, 0);
+
+        var vad = await ReadArtifact(paths.Vad, SttJsonContext.Default.VadResult, ct);
+        var tokens = await ReadArtifact(paths.Tokens, V2sJsonContext.Default.TokenArray, ct) ?? [];
+        var cues = await ReadArtifact(paths.Cues, V2sJsonContext.Default.CueArray, ct) ?? [];
+        var (cost, _) = await LlmCostBudget.ReadCostsAsync(paths.Llm, null, false, ct);
+        var (sttCost, _) = await LlmCostBudget.ReadCostsAsync(paths.SttLog, null, false, ct);
+        cost += sttCost;
+
+        long offset = p.Media.AudioOffsetMs;
+        long Clip(long t) => Math.Clamp(t, 0, p.Media.DurationMs);
+        var transcribed = tokens.Select((t, i) =>
+        {
+            long end = t.EndMs ?? (i + 1 < tokens.Length ? tokens[i + 1].StartMs : t.StartMs + 1);
+            return new SpeechInterval(Clip(t.StartMs + offset), Clip(end + offset));
+        });
+        var speech = vad?.Speech.Select(s => new SpeechInterval(Clip(s.StartMs + offset), Clip(s.EndMs + offset))) ?? [];
+        int frame = vad?.FrameMs is > 0 ? vad.FrameMs : 32;
+        byte[] density = vad?.Probabilities ?? [];
+        if (offset != 0 && density.Length > 0)
+        {
+            int shift = (int)Math.Clamp(offset / frame, -density.Length, p.Media.DurationMs / frame);
+            density = shift < 0 ? density[-shift..] : [.. new byte[shift], .. density];
+        }
+        return new(p, stages, Merge(speech), density, frame, Merge(transcribed),
+            Merge(cues.Where(c => !string.IsNullOrWhiteSpace(c.Translation)).Select(c => new SpeechInterval(c.StartMs, c.EndMs))),
+            cues.Length, cost, await HasBatchAsync(paths, p, ct));
+    }
+
+    internal static async Task<bool> HasBatchAsync(ProjectPaths paths, Project project, CancellationToken ct)
+    {
+        if (BatchPending(project)) return true;
+        var runs = await ProjectTranslation.ReadRunsAsync(Path.Combine(paths.DirectoryPath, "batch"), ct);
+        return runs.Any(r => ProjectTranslation.IsOutstanding(r.Run) && r.Run.Rounds.Count > 0);
+    }
+
+    private static async Task<T?> ReadArtifact<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type,
+        CancellationToken ct) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        try { return await AtomicJson.ReadAsync(path, type, ct); }
+        catch (JsonException) { return null; } // 中断或旧项目的损坏缓存交给对应阶段重建。
+    }
+
+    private static SpeechInterval[] Merge(IEnumerable<SpeechInterval> ranges)
+    {
+        List<SpeechInterval> result = [];
+        foreach (var r in ranges.Where(r => r.EndMs > r.StartMs).OrderBy(r => r.StartMs))
+            if (result.Count == 0 || result[^1].EndMs < r.StartMs) result.Add(r);
+            else if (r.EndMs > result[^1].EndMs) result[^1] = result[^1] with { EndMs = r.EndMs };
+        return result.ToArray();
+    }
+
+    public static async Task<RecentProject[]> RecentAsync(string root, CancellationToken ct)
+    {
+        if (!Directory.Exists(root)) return [];
+        var manifests = Directory.EnumerateDirectories(root).Select(d => new FileInfo(Path.Combine(d, ProjectPaths.ProjectFile)))
+            .Where(f => f.Exists).OrderByDescending(f => f.LastWriteTimeUtc);
+        List<RecentProject> result = [];
+        foreach (var manifest in manifests)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var p = await AtomicJson.ReadAsync(manifest.FullName, V2sJsonContext.Default.Project, ct);
+                var first = Enum.GetValues<StageName>().Where(s => p.Stages.GetValueOrDefault(s)?.Status != StageStatus.Done).Cast<StageName?>().FirstOrDefault();
+                string summary;
+                if (await HasBatchAsync(new(manifest.DirectoryName!), p, ct)) summary = "等待云端批量结果";
+                else if (first == null)
+                {
+                    var cues = await ReadArtifact(new ProjectPaths(manifest.DirectoryName!).Cues, V2sJsonContext.Default.CueArray, ct);
+                    summary = $"已完成 · {cues?.Length ?? 0} 条";
+                }
+                else summary = first == StageName.Extract && p.Stages.Values.All(s => s.Status == StageStatus.Pending)
+                    ? "新项目" : $"停在{WorkspaceProgress.Name(first.Value)}";
+                bool missing = !File.Exists(p.VideoPath);
+                result.Add(new(Path.GetFileNameWithoutExtension(p.VideoPath), missing ? summary + " · 视频已移动或删除" : summary,
+                    manifest.LastWriteTime.ToString("MM月dd日 HH:mm"), p.VideoPath, missing));
+                if (result.Count == 8) break;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        }
+        return result.ToArray();
+    }
+}

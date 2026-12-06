@@ -20,21 +20,33 @@ public sealed class TranslationIncompleteException(int unfinished, TranslationBa
 public sealed partial class ProjectTranslation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
     internal Action<int, int>? BatchProgress { get; init; }
-    private static string RenderPrompt(string template, string language, FilmBible bible, int limit, bool normalize) =>
+    internal static string RenderPrompt(string template, string language, FilmBible bible, int limit, bool normalize) =>
         template.Replace("{language}", language).Replace("{limit}", limit.ToString(CultureInfo.InvariantCulture))
             .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible)) +
             (normalize ? "\n句中停顿用空格，省略句末句号，保留？！…以及引号内作为内容的标点。" : "");
+
+    internal static TranslationInputs Inputs(Cue[] cues, LlmRoute route, string system, SegmentationOptions options, bool normalize)
+    {
+        var source = cues.Select(c =>
+        {
+            bool edited = Translator.HasEditedTranslation(c);
+            return new TranslationCueInput(c.Id, c.Source, c.StartMs, c.EndMs, edited,
+                edited ? c.Translation : null, edited ? c.SourceFix : null);
+        }).ToArray();
+        return new TranslationInputs(source, route, TranslationText.Hash(system), options.TranslationLimit,
+            options.CpsWarningThreshold, normalize, 3);
+    }
 
     public async Task<TranslationResult> RunAsync(string video, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         Action<string>? progress = null, CancellationToken ct = default)
     {
-        var route = routeOverride ?? settings.Translate;
-        route.ValidateServiceTier();
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
         using var lease = ProjectStore.Lock(paths);
-        var project = await ProjectStore.ReadSegmentedAsync(file, paths, ct);
+        var project = await store.ReadSegmentedAsync(file, paths, ct);
+        var route = routeOverride ?? project.Options.Translate;
+        route.ValidateServiceTier();
         var cues = await store.ReadCuesAsync(project, ct);
         if (cues.Select(c => c.Id).Distinct().Count() != cues.Length)
             throw new InvalidDataException("字幕包含重复 id。");
@@ -65,17 +77,9 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
         string Render(string prompt) => RenderPrompt(prompt, project.Options.TargetLanguage, bible, options.TranslationLimit, normalize);
         string system = Render(template);
-        var source = cues.Select(c =>
-        {
-            bool edited = Translator.HasEditedTranslation(c);
-            return new TranslationCueInput(c.Id, c.Source, c.StartMs, c.EndMs, edited,
-                edited ? c.Translation : null, edited ? c.SourceFix : null);
-        }).ToArray();
-        var inputs = new TranslationInputs(source, route, TranslationText.Hash(system), options.TranslationLimit,
-            options.CpsWarningThreshold, normalize, 3);
+        var inputs = Inputs(cues, route, system, options, normalize);
         string hash = TranslationText.Hash(inputs, TranslationJson.Default.TranslationInputs);
-        if (!evaluation && !force && project.Stages.GetValueOrDefault(StageName.Translate) is { Status: StageStatus.Done } state &&
-            state.InputHash == hash && cues.All(c => Translator.HasEditedTranslation(c) || !string.IsNullOrWhiteSpace(c.Translation)))
+        if (!evaluation && !force && await IsCompleteAsync(project, paths, cues, bible, route, options, false, ct))
             return new(cues, [], true);
         if (force && !evaluation) project.TranslationCacheGeneration = Guid.NewGuid();
         TranslationBatchCache? cache = null;

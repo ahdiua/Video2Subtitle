@@ -62,16 +62,8 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         VadOptions options, bool force, IProgress<TranscriptionProgress>? progress, CancellationToken ct)
     {
         string audioHash = CompletedHash(project, StageName.Extract);
-        var hash = Hash(new VadInputs(audioHash, SileroVad.ModelVersion, options), SttJsonContext.Default.VadInputs);
-        if (!force && IsDone(project, StageName.Vad, hash) && File.Exists(paths.Vad))
-        {
-            try
-            {
-                var cached = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
-                if (cached.IsComplete()) return (cached, hash, true);
-            }
-            catch (JsonException) { /* 从项目音轨重新计算损坏的缓存。 */ }
-        }
+        var hash = VadHash(audioHash, options);
+        if (!force && await ReadVadCacheAsync(project, paths, hash, ct) is { } cached) return (cached, hash, true);
         progress?.Report(new(StageName.Vad));
         var analysis = await store.RunStageAsync(project, StageName.Vad, hash, async token =>
         {
@@ -100,23 +92,14 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         TimeSpan vadElapsed, Stopwatch total, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
-        var preset = options.Preset ?? project.Options.Preset;
-        var style = options.Style ?? (preset == Preset.Anime ? settings.Anime : settings.Lecture).TranscribeStyle;
-        if (style is not ("verbatim" or "clean")) throw new ArgumentException("转写风格必须是 verbatim 或 clean");
-        var language = options.Language ?? project.Options.SourceLanguage;
-        var stt = new SttOptions(project.Options.Stt.Model, language, style,
-            options.Keyterms?.Where(k => !string.IsNullOrWhiteSpace(k)).ToArray() ?? []);
-        project.Options = project.Options with { Preset = preset, SourceLanguage = language };
-        var hash = Hash(new TranscribeInputs(vadHash, options.TargetChunkMs, stt, 1), SttJsonContext.Default.TranscribeInputs);
+        var (stt, hash) = SttInputs(project, settings, vadHash, options);
+        project.Options = project.Options with { Preset = options.Preset ?? project.Options.Preset, SourceLanguage = stt.Language };
         bool cached = !options.Force && IsDone(project, StageName.Transcribe, hash) && File.Exists(paths.Tokens);
         if (cached && reuseTokens)
         {
-            try
-            {
-                var tokens = await store.ReadTokensAsync(project, ct);
-                return new(paths, tokens, 0, 0, 0, 0, vadElapsed, clock.Elapsed, total.Elapsed) { Skipped = true };
-            }
-            catch (JsonException) { cached = false; }
+            var tokens = await ReadTokenCacheAsync(project, paths, store, hash, ct);
+            if (tokens != null) return new(paths, tokens, 0, 0, 0, 0, vadElapsed, clock.Elapsed, total.Elapsed) { Skipped = true };
+            cached = false;
         }
 
         var plan = ChunkPlanner.Plan(analysis, options.TargetChunkMs);
@@ -145,7 +128,41 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         }
     }
 
-    private static bool IsDone(Project project, StageName stage, string hash) =>
+    internal static async Task<VadResult?> ReadVadCacheAsync(Project project, ProjectPaths paths, string hash, CancellationToken ct)
+    {
+        if (!IsDone(project, StageName.Vad, hash) || !File.Exists(paths.Vad)) return null;
+        try
+        {
+            var vad = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
+            return vad.IsComplete() ? vad : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    internal static async Task<Token[]?> ReadTokenCacheAsync(Project project, ProjectPaths paths, ProjectStore store, string hash, CancellationToken ct)
+    {
+        if (!IsDone(project, StageName.Transcribe, hash) || !File.Exists(paths.Tokens)) return null;
+        try { return await store.ReadTokensAsync(project, ct); }
+        catch (JsonException) { return null; }
+    }
+
+    internal static string VadHash(string audioHash, VadOptions options) =>
+        Hash(new VadInputs(audioHash, SileroVad.ModelVersion, options), SttJsonContext.Default.VadInputs);
+
+    internal static (SttOptions Options, string Hash) SttInputs(Project project, AppSettings settings, string vadHash, TranscriptionOptions options,
+        SttRoute? route = null)
+    {
+        var preset = options.Preset ?? project.Options.Preset;
+        var style = options.Style ?? (preset == Preset.Anime ? settings.Anime : settings.Lecture).TranscribeStyle;
+        if (style is not ("verbatim" or "clean")) throw new ArgumentException("转写风格必须是 verbatim 或 clean");
+        var language = options.Language ?? project.Options.SourceLanguage;
+        var stt = new SttOptions((route ?? project.Options.Stt).Model, language, style,
+            options.Keyterms?.Where(k => !string.IsNullOrWhiteSpace(k)).ToArray() ?? []);
+        var hash = Hash(new TranscribeInputs(vadHash, options.TargetChunkMs, stt, 1), SttJsonContext.Default.TranscribeInputs);
+        return (stt, hash);
+    }
+
+    internal static bool IsDone(Project project, StageName stage, string hash) =>
         project.Stages.GetValueOrDefault(stage) is { Status: StageStatus.Done } state && state.InputHash == hash;
 
     private static string CompletedHash(Project project, StageName stage) =>

@@ -11,10 +11,30 @@ public sealed partial class ProjectPage : Page
     public ProjectPage()
     {
         InitializeComponent();
+        // VM 是单例，页面每次导航都会重建，订阅随页面加载和卸载成对出现
+        Loaded += (_, _) =>
+        {
+            ViewModel.Log.CollectionChanged += Log_CollectionChanged;
+            UpdateLogPlaceholder();
+        };
+        Unloaded += (_, _) => ViewModel.Log.CollectionChanged -= Log_CollectionChanged;
     }
 
-    // 接入 DI 之前先用样例数据，codex 接入时改为从容器取同一实例
-    public ProjectViewModel ViewModel { get; } = SampleData.Project();
+    public ProjectViewModel ViewModel { get; } = App.Get<ProjectViewModel>();
+
+    private void Log_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => UpdateLogPlaceholder();
+
+    private void UpdateLogPlaceholder()
+    {
+        var empty = ViewModel.Log.Count == 0;
+        LogPlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        LogList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void Recent_ItemClick(object sender, ItemClickEventArgs args)
+    {
+        if (args.ClickedItem is RecentProjectItem item) await ViewModel.OpenVideoCommand.ExecuteAsync(item.VideoPath);
+    }
 
     private void Page_DragOver(object sender, DragEventArgs e)
     {

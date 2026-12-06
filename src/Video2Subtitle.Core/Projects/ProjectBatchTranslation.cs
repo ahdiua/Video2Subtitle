@@ -26,15 +26,6 @@ public sealed partial class ProjectTranslation
     private async Task<BatchTranslationResult> RunBatchCoreAsync(string video, bool noWait, bool force, bool resumeMissing,
         LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, CancellationToken ct)
     {
-        var route = routeOverride ?? settings.Translate;
-        settings.ResolveTranslationMode(batch: true, realtime: false, route);
-        var bucket = GcsPath.Parse(settings.Vertex.BatchBucket);
-        string location = settings.Vertex.BatchLocation;
-        VertexBatchClient.ValidateLocation(location);
-        if (settings.Vertex.BatchPollSeconds < 1) throw new ArgumentException("vertex.batchPollSeconds 必须为正数。");
-        var cloud = Cloud();
-        var jobs = new VertexBatchClient(cloud);
-        var gcs = new GcsClient(cloud);
         string correlation = correlationPrefix ?? Guid.NewGuid().ToString("N");
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
@@ -47,22 +38,45 @@ public sealed partial class ProjectTranslation
                 result = await StepAsync();
             if (recheck) { recheck = false; continue; }
             if (result.Cues != null || noWait || result.Job?.State == "JOB_STATE_PAUSED") return result;
+            progress?.Invoke("云端处理中");
             await BatchDelay(TimeSpan.FromSeconds(settings.Vertex.BatchPollSeconds), ct);
         }
 
         async Task<BatchTranslationResult> StepAsync()
         {
-            var project = await ProjectStore.ReadSegmentedAsync(file, paths, ct);
+            var project = await store.ReadSegmentedAsync(file, paths, ct);
+            var route = routeOverride ?? project.Options.Translate;
+            var timing = project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
             string folder = Path.Combine(paths.DirectoryPath, "batch");
             var states = await ReadRunsAsync(folder, ct);
             var legacy = BatchReceiptCompatibility.Files(folder);
             if (resumeMissing && states.Length == 0)
                 throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : "没有 v2 batch 历史，无法按缺项续译。");
-            var outstanding = states.Where(s => !s.Run.Committed && !s.Run.StoppedLocally &&
-                s.Run.Rounds.LastOrDefault() is not { Cleaned: true, Job.Successful: false }).ToArray();
+            var outstanding = states.Where(s => IsOutstanding(s.Run)).ToArray();
+            if (!force && !resumeMissing && outstanding.Length == 0 && File.Exists(paths.Bible) &&
+                project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done)
+            {
+                var savedCues = await store.ReadCuesAsync(project, ct);
+                var savedBible = await store.ReadBibleAsync(project, ct);
+                var (_, _, analysisHash) = ProjectAnalysis.Inputs(project.Options.TargetLanguage, savedCues, project.Options.Analyze);
+                if (project.PendingBibleHash == null && ProjectAnalysis.InspectExisting(project, savedBible, ref analysisHash, out _) &&
+                    await IsCompleteAsync(project, paths, savedCues, savedBible, route, timing, true, ct))
+                {
+                    var completed = states.FirstOrDefault(s => s.Run.Committed && s.Run.WriteHash == project.Stages[StageName.Translate].InputHash).Run;
+                    return new(completed?.Rounds.LastOrDefault()?.Job, savedCues, completed?.Discarded ?? 0, true);
+                }
+            }
+            settings.ResolveTranslationMode(true, false, route);
+            var bucket = GcsPath.Parse(settings.Vertex.BatchBucket);
+            string location = settings.Vertex.BatchLocation;
+            VertexBatchClient.ValidateLocation(location);
+            if (settings.Vertex.BatchPollSeconds < 1) throw new ArgumentException("vertex.batchPollSeconds 必须为正数。");
+            var cloud = Cloud();
+            var jobs = new VertexBatchClient(cloud);
+            var gcs = new GcsClient(cloud);
             var cues = await store.ReadCuesAsync(project, ct);
             if (cues.Select(c => c.Id).Distinct().Count() != cues.Length) throw new InvalidDataException("字幕包含重复 id。");
-            var options = project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
+            var options = timing;
             if (options.TranslationLimit <= 0 || !double.IsFinite(options.CpsWarningThreshold) || options.CpsWarningThreshold <= 0)
                 throw new ArgumentException("译文字数上限和读速阈值必须为正数。");
             bool fixedBible = resumeMissing || waitingHash != null || outstanding.Length != 0 || legacy.Length > 0 && !force;
@@ -74,10 +88,8 @@ public sealed partial class ProjectTranslation
             bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
             bool normalize = chinese && options.NormalizeChinesePunctuation;
             string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
-            string system = RenderPrompt(template, project.Options.TargetLanguage, bible, options.TranslationLimit, normalize)
-                + "\n这是独立的批量请求。previous 和 following 仅含原文，edited 为全片人工接管条目，仅供参考。";
-            string Identity(Cue[] input) => BatchTranslationData.CloudIdentity(route,
-                BatchTranslationData.Requests(input, system, route, 1).Select(r => r.Body), ct);
+            string system = RenderBatchPrompt(template, project.Options.TargetLanguage, bible, options.TranslationLimit, normalize);
+            string Identity(Cue[] input) => CloudIdentity(input, system, route, ct);
             string currentHash = Identity(cues);
             string hash = currentHash;
             if (outstanding.Length == 1 && outstanding[0].Run.CloudHash != hash &&
@@ -104,14 +116,7 @@ public sealed partial class ProjectTranslation
             var latest = outstanding.Length > 0 ? outstanding[0] : states.FirstOrDefault(s => s.Run.CloudHash == hash || s.Run.AppliedCloudHash == hash);
             var active = latest.Run;
             var legacyNames = legacy.Select(p => Path.GetFileName(p)!).ToArray();
-            TranslationBatchRun? legacyResult = null;
-            if (!force)
-                foreach (string path in legacy)
-                {
-                    if (active?.ConfirmedLegacyFiles?.Contains(Path.GetFileName(path), StringComparer.Ordinal) == true) continue;
-                    var verified = await BatchReceiptCompatibility.CompletedAsync(path, currentHash, ct);
-                    if (legacyResult == null || verified.Started > legacyResult.Started) legacyResult = verified;
-                }
+            var legacyResult = force ? null : await VerifiedLegacyAsync(legacy, active, currentHash, ct);
             if (active == null && legacyResult != null)
             {
                 if (resumeMissing) throw new InvalidOperationException(BatchReceiptCompatibility.Hint);
@@ -122,7 +127,8 @@ public sealed partial class ProjectTranslation
                 {
                     cues = await WriteResultsAsync(project, cues, legacyResult, options, chinese, ct);
                     project.InvalidateAfter(StageName.Translate);
-                    project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, fingerprint);
+                    project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, fingerprint)
+                    { TranslationInputHash = CompletionHash(project, cues, bible, route, timing) };
                     await store.SaveLockedAsync(project, CancellationToken.None);
                 }
                 return new(legacyResult.Rounds[^1].Job, cues, legacyResult.Discarded, true);
@@ -227,7 +233,9 @@ public sealed partial class ProjectTranslation
                 active.Committed = true;
                 active.AppliedCloudHash = Identity(committed);
                 await Save();
-                await SetStage(StageStatus.Done);
+                project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, writeHash)
+                { TranslationInputHash = CompletionHash(project, committed, bible, route, timing) };
+                await store.SaveLockedAsync(project, CancellationToken.None);
                 return new(job, committed, active.Discarded, false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -239,7 +247,30 @@ public sealed partial class ProjectTranslation
     }
 
 
-    private static string WriteFingerprint(string hash, string runId, Cue[] cues, SegmentationOptions options, bool chinese)
+    internal static bool IsOutstanding(TranslationBatchRun run) => !run.Committed && !run.StoppedLocally &&
+        run.Rounds.LastOrDefault() is not { Cleaned: true, Job.Successful: false };
+
+    internal static string CloudIdentity(Cue[] cues, string system, LlmRoute route, CancellationToken ct) =>
+        BatchTranslationData.CloudIdentity(route, BatchTranslationData.Requests(cues, system, route, 1).Select(r => r.Body), ct);
+
+    internal static async Task<TranslationBatchRun?> VerifiedLegacyAsync(string[] files, TranslationBatchRun? active,
+        string identity, CancellationToken ct)
+    {
+        TranslationBatchRun? latest = null;
+        foreach (var path in files)
+        {
+            if (active?.ConfirmedLegacyFiles?.Contains(Path.GetFileName(path), StringComparer.Ordinal) == true) continue;
+            var verified = await BatchReceiptCompatibility.CompletedAsync(path, identity, ct);
+            if (latest == null || verified.Started > latest.Started) latest = verified;
+        }
+        return latest;
+    }
+
+    internal static string RenderBatchPrompt(string template, string language, FilmBible bible, int limit, bool normalize) =>
+        RenderPrompt(template, language, bible, limit, normalize)
+        + "\n这是独立的批量请求。previous 和 following 仅含原文，edited 为全片人工接管条目，仅供参考。";
+
+    internal static string WriteFingerprint(string hash, string runId, Cue[] cues, SegmentationOptions options, bool chinese)
     {
         var inputs = new BatchWriteInputs(hash, runId, cues.Select(c => new TranslationCueInput(c.Id, c.Source, c.StartMs, c.EndMs,
             Translator.HasEditedTranslation(c), Translator.HasEditedTranslation(c) ? c.Translation : null,
@@ -287,7 +318,7 @@ public sealed partial class ProjectTranslation
             c with { Flags = c.Flags & ~CueFlags.Edited }).ToArray()) == run.CloudHash;
     }
 
-    private static async Task<(string Path, TranslationBatchRun Run)[]> ReadRunsAsync(string folder, CancellationToken ct)
+    internal static async Task<(string Path, TranslationBatchRun Run)[]> ReadRunsAsync(string folder, CancellationToken ct)
     {
         if (!Directory.Exists(folder)) return [];
         List<(string Path, TranslationBatchRun Run)> states = [];

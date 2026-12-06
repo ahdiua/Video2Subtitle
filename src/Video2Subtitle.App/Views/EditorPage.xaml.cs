@@ -10,12 +10,11 @@ public sealed partial class EditorPage : Page
     public EditorPage()
     {
         InitializeComponent();
-        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
-        Loaded += (_, _) => SyncSelection();
+        Loaded += (_, _) => { ViewModel.PropertyChanged += ViewModel_PropertyChanged; SyncSelection(); };
+        Unloaded += (_, _) => ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
     }
 
-    // 接入 DI 之前先用样例数据
-    public EditorViewModel ViewModel { get; } = SampleData.Editor();
+    public EditorViewModel ViewModel { get; } = App.Get<EditorViewModel>();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

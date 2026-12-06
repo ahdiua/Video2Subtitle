@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Video2Subtitle.App.Controls;
 
 namespace Video2Subtitle.App.ViewModels;
@@ -28,14 +27,7 @@ internal static class SampleData
         vm.VideoText = "1920 × 1080  23.976 fps";
         vm.AudioText = "日语 AAC 立体声";
         vm.DurationMs = duration;
-        if (LoadRealVad() is { } real)
-        {
-            (vm.Speech, vm.Density) = real;
-        }
-        else
-        {
-            vm.Speech = [.. Speech(duration)];
-        }
+        vm.Speech = [.. Speech(duration)];
         vm.Transcribed = [new(0, duration)];
         // 翻译按 4 段并行推进，每段各自从段首往后显影
         vm.Translated =
@@ -66,10 +58,7 @@ internal static class SampleData
     public static EditorViewModel Editor()
     {
         var vm = new EditorViewModel { DurationMs = 1_420_063 };
-        if (LoadRealVad() is { } real)
-        {
-            (vm.Speech, vm.Density) = real;
-        }
+        vm.Speech = [.. Speech(vm.DurationMs)];
 
         vm.Translated = [new(0, vm.DurationMs)];
         // 原文取自第 67 话 16:01–17:42 的实际识别结果（含一处识别错误「櫻井」），译文为样例
@@ -168,7 +157,10 @@ internal static class SampleData
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var vm = new SettingsViewModel
         {
-            OpenRouterKeyStatus = "已从环境变量 OR_API 读取",
+            OpenRouterKeyStatus = "已从环境变量 OR_API 读取。",
+            AiStudioKeyStatus = "已从环境变量 GEMINI_API_KEY 读取。",
+            FfprobeStatus = "从 PATH 找到 ffprobe 9.0.2。",
+            ProjectsRootStatus = "项目根目录可以写入。",
             VertexCredentialsPath = @"D:\Keys\vertex-service-account.json",
             VertexCredentialsStatus = "服务账号有效",
             FfmpegStatus = "从 PATH 找到 ffmpeg 9.0.2",
@@ -186,34 +178,6 @@ internal static class SampleData
     {
         var parts = text.Split(':');
         return (long)((int.Parse(parts[0]) * 60 + double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)) * 1000);
-    }
-
-    /// <summary>如果本机跑过第 67 话的 v2s transcribe，就用它真实的 vad.json，片轴看起来就是这一集的指纹。</summary>
-    private static (TimeRangeMs[] Speech, byte[] Density)? LoadRealVad()
-    {
-        try
-        {
-            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Video2Subtitle", "projects");
-            var dir = Directory.Exists(root)
-                ? Directory.EnumerateDirectories(root).FirstOrDefault(d => Path.GetFileName(d).Contains("Re Zero", StringComparison.Ordinal)
-                    && File.Exists(Path.Combine(d, "vad.json")))
-                : null;
-            if (dir is null)
-            {
-                return null;
-            }
-
-            using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir, "vad.json")));
-            var density = doc.RootElement.GetProperty("probabilities").GetBytesFromBase64();
-            var speech = doc.RootElement.GetProperty("speech").EnumerateArray()
-                .Select(s => new TimeRangeMs(s.GetProperty("startMs").GetInt64(), s.GetProperty("endMs").GetInt64()))
-                .ToArray();
-            return (speech, density);
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
-        {
-            return null;
-        }
     }
 
     /// <summary>

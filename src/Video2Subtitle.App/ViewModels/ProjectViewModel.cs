@@ -14,6 +14,8 @@ public enum StageVisualState
     Done,
     Failed,
     Skipped,
+    Stopped,
+    Stale,
 }
 
 public sealed partial class StageItemViewModel : ObservableObject
@@ -34,7 +36,8 @@ public sealed partial class StageItemViewModel : ObservableObject
     public partial string Detail { get; set; } = "";
 }
 
-public sealed record RecentProjectItem(string Title, string Summary, string When, string VideoPath);
+public sealed record RecentProjectItem(string Title, string Summary, string When, string VideoPath, bool Missing = false);
+public sealed record ProjectLogLine(string Time, string Stage, string Message, bool IsError);
 
 public sealed partial class ProjectViewModel : ObservableObject
 {
@@ -89,12 +92,12 @@ public sealed partial class ProjectViewModel : ObservableObject
     [ObservableProperty]
     public partial int AudioTrackIndex { get; set; }
 
-    public string[] SourceLanguages { get; } = ["自动检测", "日语", "英语", "中文"];
+    public ObservableCollection<string> SourceLanguages { get; } = ["自动检测", "日语", "英语", "中文"];
 
     [ObservableProperty]
     public partial int SourceLanguageIndex { get; set; }
 
-    public string[] TargetLanguages { get; } = ["简体中文", "繁体中文"];
+    public ObservableCollection<string> TargetLanguages { get; } = ["简体中文", "繁体中文"];
 
     [ObservableProperty]
     public partial int TargetLanguageIndex { get; set; }
@@ -132,17 +135,4 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     public ObservableCollection<RecentProjectItem> Recent { get; } = [];
 
-    /// <summary>参数为视频路径（拖放时传入）；为 null 时由实现弹出文件选择框。</summary>
-    [RelayCommand]
-    private Task OpenVideoAsync(string? path) => Task.CompletedTask;
-
-    [RelayCommand]
-    private void Start()
-    {
-    }
-
-    [RelayCommand]
-    private void Cancel()
-    {
-    }
 }

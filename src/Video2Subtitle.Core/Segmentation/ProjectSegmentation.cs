@@ -52,20 +52,12 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         var tokens = await store.ReadTokensAsync(project, ct);
         var vad = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
         if (!vad.IsComplete()) throw new InvalidDataException("VAD 缓存不完整。");
-        var breaker = new WordBreaker();
-        var groups = PreSplitter.Groups(tokens, options).Select((s, i) => new SplitGroup(i + 1, s, tokens, breaker)).ToArray();
+        var groups = Groups(tokens, options);
         string? prompt = noLlm ? null : LoadPrompt(format);
-        var inputs = new SplitInputs(Hash(JsonSerializer.SerializeToUtf8Bytes(tokens, V2sJsonContext.Default.TokenArray)),
-            Hash(JsonSerializer.SerializeToUtf8Bytes(vad, SttJsonContext.Default.VadResult)),
-            new(options.SourceSoftLimit, options.SourceHardLimit, options.MinDurationMs, options.MaxDurationMs,
-                options.PreSplitPauseMs, options.SentenceEndPauseMs, options.StartLeadMs, options.MinGapFrames, options.ChainingThresholdMs,
-                noLlm ? null : options.LlmSplitMinLength),
-            prompt == null ? null : new SplitModelInputs(route, format, Hash(Encoding.UTF8.GetBytes(prompt))),
-            BoundaryHash(groups), project.Media, 5);
-        string hash = Hash(JsonSerializer.SerializeToUtf8Bytes(inputs, SplitJson.Default.SplitInputs));
+        var inputs = Inputs(tokens, vad, options, prompt, route, format, groups, project.Media);
+        string hash = InputHash(inputs);
         var state = project.Stages.GetValueOrDefault(StageName.Segment);
-        if (!evaluation && !force && state?.Status == StageStatus.Done && File.Exists(paths.Cues) &&
-            (state.InputHash == hash || MatchesV4(state.InputHash, inputs, selected, options)))
+        if (!evaluation && !force && IsCurrent(state, paths, hash, inputs, selected, options))
         {
             bool presetChanged = selected != project.Options.Preset;
             if (presetChanged)
@@ -73,7 +65,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                 project.Options = project.Options with { Preset = selected };
                 project.InvalidateAfter(StageName.Analyze);
             }
-            if (state.InputHash != hash || presetChanged) await SetState(StageStatus.Done, ct);
+            if (state!.InputHash != hash || presetChanged) await SetState(StageStatus.Done, ct);
             return new(await store.ReadCuesAsync(project, ct), [], [], [], [], true);
         }
 
@@ -196,6 +188,30 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         }
     }
     private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    internal static SplitInputs Inputs(Token[] tokens, VadResult vad, SegmentationOptions options, string? prompt,
+        LlmRoute route, SplitFormat format, SplitGroup[] groups, MediaInfo media)
+    {
+        return new SplitInputs(Hash(JsonSerializer.SerializeToUtf8Bytes(tokens, V2sJsonContext.Default.TokenArray)),
+            Hash(JsonSerializer.SerializeToUtf8Bytes(vad, SttJsonContext.Default.VadResult)),
+            new(options.SourceSoftLimit, options.SourceHardLimit, options.MinDurationMs, options.MaxDurationMs,
+                options.PreSplitPauseMs, options.SentenceEndPauseMs, options.StartLeadMs, options.MinGapFrames, options.ChainingThresholdMs,
+                prompt == null ? null : options.LlmSplitMinLength),
+            prompt == null ? null : new SplitModelInputs(route, format, Hash(Encoding.UTF8.GetBytes(prompt))),
+            BoundaryHash(groups), media, 5);
+    }
+
+    internal static string InputHash(SplitInputs inputs) => Hash(JsonSerializer.SerializeToUtf8Bytes(inputs, SplitJson.Default.SplitInputs));
+
+    internal static SplitGroup[] Groups(Token[] tokens, SegmentationOptions options)
+    {
+        var breaker = new WordBreaker();
+        return PreSplitter.Groups(tokens, options).Select((s, i) => new SplitGroup(i + 1, s, tokens, breaker)).ToArray();
+    }
+
+    internal static bool IsCurrent(StageState? state, ProjectPaths paths, string hash, SplitInputs inputs, Preset preset, SegmentationOptions options) =>
+        state?.Status == StageStatus.Done && File.Exists(paths.Cues) &&
+        (state.InputHash == hash || MatchesV4(state.InputHash, inputs, preset, options));
 
     private static bool MatchesV4(string? hash, SplitInputs inputs, Preset preset, SegmentationOptions options)
     {

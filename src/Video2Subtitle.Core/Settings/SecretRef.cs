@@ -11,12 +11,13 @@ public sealed class SecretRef(string reference)
     private bool IsEnvironment => value.StartsWith("env:", StringComparison.Ordinal);
     private bool IsProtected => value.StartsWith("dpapi:", StringComparison.Ordinal);
 
+    public static SecretRef Unconfigured { get; } = new("");
     public static SecretRef Protect(string key) => new("dpapi:" + Dpapi.Protect(key));
 
     public string? Resolve() => IsProtected ? Dpapi.Unprotect(value[6..]) : !IsEnvironment ? value : value.Length > 4
         ? Environment.GetEnvironmentVariable(value[4..]) : null;
 
-    internal string? ResolveEnvironment() => IsEnvironment ? Resolve() : null;
+    public string? Reference => IsEnvironment || IsProtected ? value : null;
     internal string? ResolveStored() => IsEnvironment || IsProtected ? Resolve() : null;
 
     public override string ToString()
@@ -33,7 +34,7 @@ public sealed class SecretRef(string reference)
 
         public override void Write(Utf8JsonWriter writer, SecretRef secret, JsonSerializerOptions options)
         {
-            if (!secret.IsEnvironment && !secret.IsProtected)
+            if (secret.value.Length != 0 && !secret.IsEnvironment && !secret.IsProtected)
                 throw new JsonException("保存设置时请使用环境变量引用或 DPAPI 密文");
             writer.WriteStringValue(secret.value);
         }

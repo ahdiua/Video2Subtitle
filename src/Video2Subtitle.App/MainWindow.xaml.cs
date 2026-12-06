@@ -5,6 +5,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using Video2Subtitle.App.Views;
+using Video2Subtitle.App.Services;
+using Video2Subtitle.App.ViewModels;
+using Video2Subtitle.Core.Workspace;
 using Windows.UI;
 using WinRT.Interop;
 
@@ -31,12 +34,16 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtons();
-        // 开发期可用环境变量指定初始主题；运行中由设置页切换
-        ApplyTheme(Environment.GetEnvironmentVariable("V2S_THEME") switch
+        var preferences = App.Get<SettingsViewModel>();
+        void UpdateTheme() => ApplyTheme(Environment.GetEnvironmentVariable("V2S_THEME") switch
         {
-            "Light" => ElementTheme.Light,
-            _ => ElementTheme.Dark,
+            "Light" => ElementTheme.Light, "Dark" => ElementTheme.Dark,
+            _ => preferences.ThemeIndex switch { 1 => ElementTheme.Light, 2 => ElementTheme.Default, _ => ElementTheme.Dark }
         });
+        UpdateTheme();
+        preferences.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(preferences.ThemeIndex)) UpdateTheme(); };
+        AppWindow.Closing += OnClosing;
+        Closed += (_, _) => Application.Current.Exit();
 
         SizeWindow(1440, 900, minWidth: 1024, minHeight: 680);
         // 开发期可用 V2S_PAGE 指定初始页面，便于截图自查
@@ -47,6 +54,31 @@ public sealed partial class MainWindow : Window
             case "settings": SettingsButton_Click(this, new RoutedEventArgs()); break;
             default: NavBar.SelectedItem = NavProject; break;
         }
+    }
+
+    private bool closing, readyToClose;
+
+    private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (readyToClose || !closing && App.Get<PipelineHost>().Active == null && !App.Get<WorkspaceSettings>().HasPendingSave) return;
+        args.Cancel = true;
+        if (closing) return;
+        closing = true;
+        try
+        {
+            var host = App.Get<PipelineHost>();
+            if (host.Active is { } active)
+            {
+                if (!await DesktopDialogs.ShowAsync("停止处理并退出", "进度已保存，下次打开可从中断处继续。批量任务会继续在云端运行。", "停止并退出")) return;
+                host.Cancel();
+                try { await active.WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (Exception ex) when (ex is OperationCanceledException or TimeoutException) { }
+            }
+            await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
+            readyToClose = true;
+            DispatcherQueue.TryEnqueue(Close);
+        }
+        finally { closing = false; }
     }
 
     public void ApplyTheme(ElementTheme theme)

@@ -11,7 +11,7 @@ public sealed partial class BiblePage : Page
         InitializeComponent();
     }
 
-    public BibleViewModel ViewModel { get; } = SampleData.Bible();
+    public BibleViewModel ViewModel { get; } = App.Get<BibleViewModel>();
 
     // ItemsRepeater 会把行数据设为 DataContext，删除按钮从这里取行
     private void RemoveCharacter_Click(object sender, RoutedEventArgs e)

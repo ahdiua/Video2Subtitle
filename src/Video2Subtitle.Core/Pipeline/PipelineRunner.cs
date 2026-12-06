@@ -9,7 +9,17 @@ namespace Video2Subtitle.Core.Pipeline;
 
 public sealed record PipelineOptions(Preset? Preset = null, string? SourceLanguage = null, string? TargetLanguage = null,
     StageName? FromStage = null, bool Batch = false, bool Realtime = false, bool NoWait = false,
-    decimal? MaxCost = null, ExportOptions? Export = null);
+    decimal? MaxCost = null, ExportOptions? Export = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? AudioIndex { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SttRoute? Stt { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LlmRoute? Split { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseSettingsModels { get; init; }
+}
 public enum PipelineEvent { Started, Progress, Ended }
 public enum PipelineOutcome { Completed, WaitingForCloud, Failed }
 public sealed record PipelineProgress(StageName Stage, PipelineEvent Event, int Completed, int Total, decimal TotalCost, string Message);
@@ -43,7 +53,7 @@ public sealed class PipelineRunner
         IProgress<PipelineProgress>? progress = null, CancellationToken ct = default)
     {
         var timer = Stopwatch.StartNew();
-        var mode = settings.ResolveTranslationMode(options.Batch, options.Realtime);
+        var mode = settings.SelectTranslationMode(options.Batch, options.Realtime);
         if (options.NoWait && mode != TranslationMode.Batch) throw new ArgumentException("--no-wait 需要批量翻译模式。");
         if (options.FromStage is { } from && !Enum.IsDefined(from)) throw new ArgumentException("未知流水线阶段。");
         var export = options.Export ?? new();
@@ -110,7 +120,9 @@ public sealed class PipelineRunner
                 states[stage] = StageStatus.Failed;
                 Notify(PipelineEvent.Ended, $"失败：{ex.Message}");
                 otherCost += currentCost;
-                return Result(PipelineOutcome.Failed, ex.Message);
+                string reason = ex is TranslationIncompleteException { InnerException: { } cause }
+                    ? $"{ex.Message} {cause.Message}" : ex.Message;
+                return Result(PipelineOutcome.Failed, reason);
             }
         }
         return Result(PipelineOutcome.Completed);

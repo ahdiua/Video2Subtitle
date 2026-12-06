@@ -12,14 +12,24 @@ public static class Ui
 
     public static Visibility ShowText(string? value) => string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
 
+    public static bool Not(bool value) => !value;
+
+    /// <summary>失效的条目（如视频已移走的最近项目）压暗显示。</summary>
+    public static double Dim(bool value) => value ? 0.45 : 1;
+
     public static Visibility ShowStage(StageVisualState state, StageVisualState target) =>
         state == target ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility HideStage(StageVisualState state, StageVisualState target) =>
         state == target ? Visibility.Collapsed : Visibility.Visible;
 
-    /// <summary>未开始的阶段整体压暗，让视线落在正在做和做完的部分。</summary>
-    public static double StageOpacity(StageVisualState state) => state == StageVisualState.Pending ? 0.4 : 1;
+    /// <summary>未开始的阶段整体压暗，让视线落在正在做和做完的部分；需要重跑的稍暗。</summary>
+    public static double StageOpacity(StageVisualState state) => state switch
+    {
+        StageVisualState.Pending => 0.4,
+        StageVisualState.Stale => 0.7,
+        _ => 1,
+    };
 
     public static double Percent(double fraction) => double.IsNaN(fraction) ? 0 : fraction * 100;
 

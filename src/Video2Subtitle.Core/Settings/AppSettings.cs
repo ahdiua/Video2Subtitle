@@ -64,12 +64,21 @@ public sealed record SegmentationOptions
 
 public sealed record AppSettings
 {
+    public int ThemeIndex { get; init; }
+    public decimal MaxCostPerRun { get; init; }
+    public bool MpvDisableUpscale { get; init; } = true;
     public TranslationMode TranslationMode { get; init; } = TranslationMode.Realtime;
-    public TranslationMode ResolveTranslationMode(bool batch, bool realtime, LlmRoute? routeOverride = null)
+    public TranslationMode SelectTranslationMode(bool batch, bool realtime)
     {
         if (batch && realtime) throw new ArgumentException("--batch 与 --realtime 互斥。");
         var mode = batch ? TranslationMode.Batch : realtime ? TranslationMode.Realtime : TranslationMode;
         if (!Enum.IsDefined(mode)) throw new ArgumentException("translationMode 应为 Realtime 或 Batch。");
+        return mode;
+    }
+
+    public TranslationMode ResolveTranslationMode(bool batch, bool realtime, LlmRoute? routeOverride = null)
+    {
+        var mode = SelectTranslationMode(batch, realtime);
         var route = routeOverride ?? Translate;
         route.ValidateServiceTier();
         if (mode == TranslationMode.Batch && route.Provider == LlmProvider.AiStudio)

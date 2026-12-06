@@ -1,9 +1,10 @@
-﻿# 构建 App（可选）、按指定主题/样例/页面启动并截图，用于 UI 自查。
-# 用法：.\scripts\dev\Shoot-App.ps1 -Out project-dark [-Theme Light] [-Demo empty] [-Page editor] [-NoBuild]
+# 构建 App（可选）、按指定主题/样例/页面启动并截图，用于 UI 自查。
+# 用法：.\scripts\dev\Shoot-App.ps1 -Out project-dark [-Theme Light] [-Demo empty|real] [-Open <视频>] [-Page editor] [-NoBuild]
 param(
     [Parameter(Mandatory)] [string] $Out,
     [ValidateSet('Dark', 'Light')] [string] $Theme = 'Dark',
-    [string] $Demo,
+    [ValidateSet('sample', 'empty', 'batch', 'real')] [string] $Demo = 'sample',
+    [string] $Open,
     [ValidateSet('project', 'editor', 'bible', 'settings')] [string] $Page = 'project',
     [switch] $NoBuild
 )
@@ -21,7 +22,10 @@ if (-not $NoBuild) {
     if ($warn) { $warn }
 }
 
-$env:V2S_THEME = $Theme; $env:V2S_DEMO = $Demo; $env:V2S_PAGE = $Page
+$env:V2S_THEME = $Theme; $env:V2S_PAGE = $Page
+# real：读真实设置和项目（可配合 -Open 直接打开视频）；其余为内存样例
+$env:V2S_DEMO = $Demo -eq 'real' ? $null : $Demo
+$env:V2S_OPEN = $Open
 $p = Start-Process $exe -PassThru
 $deadline = (Get-Date).AddSeconds(20)
 while ((Get-Date) -lt $deadline -and ($p.Refresh(), $p.MainWindowHandle)[1] -eq 0) { Start-Sleep -Milliseconds 300 }

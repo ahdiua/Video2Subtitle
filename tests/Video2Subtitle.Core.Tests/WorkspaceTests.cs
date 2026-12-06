@@ -1,0 +1,343 @@
+using System.Net;
+using System.Text.Json;
+using Video2Subtitle.Core.Audio;
+using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
+using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
+using Xunit;
+
+namespace Video2Subtitle.Core.Tests;
+
+public sealed class WorkspaceTests : IDisposable
+{
+    private readonly DirectoryInfo temp = Directory.CreateTempSubdirectory("v2s-workspace-");
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly string env = "V2S_TEST_" + Guid.NewGuid().ToString("N");
+    private readonly string secret = Guid.NewGuid().ToString("N");
+
+    [Fact]
+    public async Task OverviewReadsFilmIntervalsLedgerAndStageStatesWithoutCreatingNewProjects()
+    {
+        var paths = new ProjectPaths(Path.Combine(temp.FullName, "fixture"));
+        var empty = await ProjectOverview.ReadAsync(paths, null, Ct);
+        Assert.Null(empty.Project);
+        Assert.False(Directory.Exists(paths.DirectoryPath));
+        var project = new Project { Id = "offline", VideoPath = "film.mp4", Media = new() { DurationMs = 1000 } };
+        project.ResetStages();
+        project.Stages[StageName.Segment] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        project.Stages[StageName.Analyze] = new(StageStatus.Failed, DateTimeOffset.UtcNow, Error: "分析失败");
+        await AtomicJson.WriteAsync(paths.Manifest, project, V2sJsonContext.Default.Project, Ct);
+        await AtomicJson.WriteAsync(paths.Vad, new(1000, 32, [0, 127, 255], [new(10, 160)]), SttJsonContext.Default.VadResult, Ct);
+        await AtomicJson.WriteAsync(paths.Tokens, [new("分", 10, 50), new("开", 80, null), new("读", 120, 160)], V2sJsonContext.Default.TokenArray, Ct);
+        await AtomicJson.WriteAsync(paths.Cues, [new() { Id = 1, Source = "甲", Translation = "一", StartMs = 10, EndMs = 50 },
+            new() { Id = 2, Source = "乙", StartMs = 80, EndMs = 160 }], V2sJsonContext.Default.CueArray, Ct);
+        await File.WriteAllTextAsync(paths.SttLog, """{"cost":0.02}""", Ct);
+        await File.WriteAllTextAsync(paths.Llm, """{"cost":0.1,"correlationId":"other/run"}""", Ct);
+        var result = await ProjectOverview.ReadAsync(paths, new([StageName.Segment], false), Ct);
+        Assert.Equal(.12m, result.KnownCost);
+        Assert.Equal(2, result.CueCount);
+        Assert.Equal(new byte[] { 0, 127, 255 }, result.Density);
+        Assert.Equal([new(10, 160)], result.Speech);
+        Assert.Equal([new(10, 50), new(80, 160)], result.Transcribed);
+        Assert.Equal([new(10, 50)], result.Translated);
+        Assert.Equal(WorkspaceStageState.Stale, result.Stages[(int)StageName.Segment].State);
+        Assert.Equal("分析失败", result.Stages[(int)StageName.Analyze].Error);
+        Assert.NotNull(result.Stages[(int)StageName.Segment].Updated);
+    }
+
+    [Fact]
+    public async Task RecentOrdersNewestEightAndLabelsMissingVideosAndWaitingJobs()
+    {
+        for (int i = 0; i < 10; i++)
+        {
+            var paths = new ProjectPaths(Path.Combine(temp.FullName, $"project{i}"));
+            var p = new Project { Id = i.ToString(), VideoPath = Path.Combine(temp.FullName, $"video{i}.mp4") };
+            p.ResetStages();
+            if (i == 9) p.Stages[StageName.Translate] = new(StageStatus.Running, DateTimeOffset.UtcNow, "batch-write-offline");
+            await AtomicJson.WriteAsync(paths.Manifest, p, V2sJsonContext.Default.Project, Ct);
+            File.SetLastWriteTimeUtc(paths.Manifest, DateTime.UtcNow.AddDays(i - 10));
+            if (i != 9) await File.WriteAllTextAsync(p.VideoPath, "", Ct);
+        }
+        var items = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        Assert.Equal(8, items.Length);
+        Assert.Equal("video9", items[0].Title);
+        Assert.True(items[0].Missing);
+        Assert.Contains("等待云端", items[0].Summary);
+        Assert.False(items[1].Missing);
+        Assert.Equal("video2", items[^1].Title);
+    }
+
+    [Fact]
+    public async Task ReferencesDpapiAndMetadataNeverReturnKeyMaterial()
+    {
+        var reference = new SecretRef("env:" + env);
+        Assert.Contains("未设置", SettingsChecks.Key(reference));
+        Environment.SetEnvironmentVariable(env, secret);
+        Assert.Equal($"已从环境变量 {env} 读取。", SettingsChecks.Key(reference));
+        Assert.DoesNotContain(secret, SettingsChecks.Key(new(secret)));
+        var protectedKey = SecretRef.Protect(secret);
+        Assert.Contains("可以解密", SettingsChecks.Key(protectedKey));
+        Assert.Contains("无法解密", SettingsChecks.Key(new("dpapi:invalid")));
+        var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
+        await store.SaveAsync(new() { OpenRouterKeyRef = protectedKey }, Ct);
+        Assert.DoesNotContain(secret, await File.ReadAllTextAsync(store.FilePath, Ct));
+        var s = await store.LoadAsync(Ct);
+        Assert.Equal(secret, s.OpenRouterKeyRef.Resolve());
+        Assert.DoesNotContain(secret, SettingsChecks.Redact($"密钥是 {secret}", s));
+        string path = Path.Combine(temp.FullName, "account.json");
+        var vertex = new VertexSettings { CredentialsPath = path };
+        Assert.False((await SettingsChecks.AccountAsync(vertex, Ct)).Valid);
+        await File.WriteAllTextAsync(path, """{"type":"other"}""", Ct);
+        Assert.False((await SettingsChecks.AccountAsync(vertex, Ct)).Valid);
+        await WriteAccount(path);
+        var account = await SettingsChecks.AccountAsync(vertex, Ct);
+        Assert.True(account.Valid);
+        Assert.Equal(("offline", "test@example.invalid"), (account.ProjectId, account.Email));
+        Assert.DoesNotContain(secret, account.ToString());
+        Assert.Contains("可以写入", SettingsChecks.ProjectsDirectory(temp.FullName));
+        Assert.Contains("无法写入", SettingsChecks.ProjectsDirectory(path));
+        Assert.Contains("9.1", SettingsChecks.Tool(new Diagnostics.ToolStatus("ffmpeg", "tools/ffmpeg", "9.1", null)));
+    }
+
+    private Task WriteAccount(string path) => File.WriteAllTextAsync(path, $$"""
+        {"type":"service_account","project_id":"offline","client_email":"test@example.invalid","private_key":"{{secret}}"}
+        """, Ct);
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(401)]
+    [InlineData(403)]
+    [InlineData(0)]
+    public async Task ConnectionChecksOnlyQueryMetadataAndSuppressResponseAndExceptionBodies(int status)
+    {
+        string path = Path.Combine(temp.FullName, "sa.json");
+        await WriteAccount(path);
+        Environment.SetEnvironmentVariable(env, secret);
+        var reference = new SecretRef("env:" + env);
+        var settings = new AppSettings { OpenRouterKeyRef = reference, AiStudio = new() { ApiKey = reference },
+            Vertex = new() { CredentialsPath = path } };
+        var handler = new MetadataHandler(secret, status);
+        using var http = new HttpClient(handler);
+        var tester = new ConnectionTester(http) { GetAccess = (_, _) => status == 200 ?
+            Task.FromResult(new VertexAccess("offline", secret)) : throw new HttpRequestException(secret) };
+        var result = await tester.TestAsync(settings, Ct);
+        Assert.Equal(2, handler.Paths.Count);
+        Assert.Contains("https://openrouter.ai/api/v1/key", handler.Paths);
+        Assert.Contains("https://generativelanguage.googleapis.com/v1beta/models", handler.Paths);
+        Assert.True(handler.CorrectHeaders);
+        Assert.DoesNotContain(secret, result.ToString());
+        string expected = status switch { 200 => "成功", 0 => "网络", _ => status.ToString() };
+        Assert.Contains(expected, result.OpenRouter);
+        Assert.Contains(expected, result.AiStudio);
+        Assert.Contains(status == 200 ? "已取得" : "失败", result.Vertex);
+    }
+
+    private sealed class MetadataHandler(string secret, int status) : HttpMessageHandler
+    {
+        public List<string> Paths { get; } = [];
+        public bool CorrectHeaders { get; private set; } = true;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Paths.Add(request.RequestUri!.AbsoluteUri);
+            CorrectHeaders &= request.Method == HttpMethod.Get && request.Content == null &&
+                (request.RequestUri.Host.StartsWith("openrouter") ? request.Headers.Authorization?.Parameter == secret :
+                request.Headers.GetValues("x-goog-api-key").Single() == secret);
+            if (status == 0) throw new HttpRequestException(secret);
+            return Task.FromResult(new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(secret) });
+        }
+    }
+
+    [Fact]
+    public void ProgressMapsUnitsCloudWaitAndTerminalStates()
+    {
+        var p = new PipelineProgress(StageName.Transcribe, PipelineEvent.Progress, 3, 5, .24m, "转写");
+        var display = WorkspaceProgress.Map(p);
+        Assert.Equal(("3 / 5 块", .6, "$0.24"), (display.Detail, display.Progress, display.CostText));
+        Assert.Equal("3 / 5 批", WorkspaceProgress.Map(p with { Stage = StageName.Translate }).Detail);
+        Assert.Contains("12 分钟", WorkspaceProgress.Map(p, TimeSpan.FromMinutes(12)).Detail);
+        Assert.Equal(WorkspaceStageState.Stopped, WorkspaceProgress.Map(p with { Event = PipelineEvent.Ended, Message = "已取消，可续跑" }).State);
+        Assert.Equal(WorkspaceStageState.Failed, WorkspaceProgress.Map(p with { Event = PipelineEvent.Ended, Message = "失败：测试" }).State);
+        Assert.True(double.IsNaN(WorkspaceProgress.Map(p with { Event = PipelineEvent.Started }).Progress));
+    }
+
+    [Fact]
+    public void InvalidNumericFieldsExplainEachRejectedValue()
+    {
+        var invalid = new SettingsLimits(61, 4, double.NaN, 5, 2, 31, -1);
+        Assert.All(new[] { invalid.SourceSoftLimitError, invalid.SourceHardLimitError, invalid.TranslationLimitError,
+            invalid.MaxDurationSecError, invalid.CpsWarningError, invalid.MaxCostPerRunError }, e => Assert.NotEmpty(e));
+        Assert.Empty(invalid.MinDurationSecError);
+        Assert.NotEmpty((invalid with { SourceSoftLimit = 4.5 }).SourceSoftLimitError);
+        Assert.Empty((invalid with { MaxCostPerRun = 0 }).MaxCostPerRunError);
+    }
+
+    [Fact]
+    public async Task HostAllowsOnlyOneRunAndReleasesItAfterCancellation()
+    {
+        var host = new PipelineHost();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = host.RunAsync(async token =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        }, Ct);
+        await started.Task.WaitAsync(Ct);
+        Assert.NotNull(host.Active);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RunAsync(_ => throw new NotSupportedException(), Ct));
+        host.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        Assert.Null(host.Active);
+        var result = new PipelineResult(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus>(), 0, 0, TimeSpan.Zero, []);
+        Assert.Same(result, await host.RunAsync(_ => Task.FromResult(result), Ct));
+    }
+
+    [Fact]
+    public async Task DebounceAndCloseFlushPersistOnlyLatestSettings()
+    {
+        var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
+        var service = new WorkspaceSettings(store, new());
+        int notifications = 0;
+        service.Changed += () => notifications++;
+        service.Update(service.Current with { ThemeIndex = 1 });
+        service.Update(service.Current with { ThemeIndex = 2, MaxCostPerRun = .5m });
+        Assert.False(File.Exists(store.FilePath));
+        await Task.Delay(750, Ct);
+        Assert.Equal(.5m, (await store.LoadAsync(Ct)).MaxCostPerRun);
+        service.Update(service.Current with { MpvDisableUpscale = false });
+        await service.FlushAsync(Ct);
+        var result = await store.LoadAsync(Ct);
+        Assert.Equal(2, result.ThemeIndex);
+        Assert.False(result.MpvDisableUpscale);
+        Assert.Equal(3, notifications);
+    }
+
+    [Fact]
+    public async Task FlushIncludesEditsMadeWhileWriting()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
+        var service = new WorkspaceSettings(store, new()) { WriteSnapshot = async (s, ct) =>
+        {
+            entered.TrySetResult();
+            await resume.Task.WaitAsync(ct);
+            await store.SaveAsync(s, ct);
+        } };
+        service.Update(service.Current with { ThemeIndex = 1 });
+        var flushing = service.FlushAsync(Ct);
+        await entered.Task.WaitAsync(Ct);
+        service.Update(service.Current with { ThemeIndex = 2 });
+        resume.SetResult();
+        await flushing;
+        Assert.Equal(2, (await store.LoadAsync(Ct)).ThemeIndex);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InvalidReferenceBlocksOnlyStagesUsingThatProvider(bool google)
+    {
+        var bad = new SecretRef("");
+        var settings = google ? new AppSettings { AiStudio = new() { ApiKey = bad } } :
+            new AppSettings { OpenRouterKeyRef = bad };
+        var service = new WorkspaceSettings(null, settings);
+        var options = new ProjectOptions();
+        var stage = google ? StageName.Translate : StageName.Transcribe;
+        var route = options.Translate with { Provider = google ? LlmProvider.AiStudio : LlmProvider.OpenRouter };
+        Assert.NotEmpty(service.RunErrorFor(options with { Translate = route }, new([stage], false)));
+        Assert.Empty(service.RunErrorFor(options, new([StageName.Translate], false)));
+        Assert.Empty(service.RunErrorFor(options, new([StageName.Export], false)));
+    }
+
+    [Theory]
+    [InlineData(0, "$0.00")]
+    [InlineData(2.014647, "$2.01")]
+    [InlineData(0.000204, "$0.0002")]
+    [InlineData(0.01, "$0.01")]
+    public void CostUsesDisplayPrecision(double amount, string expected)
+    {
+        Assert.Equal(expected, WorkspaceProgress.Cost((decimal)amount));
+        Assert.Equal("本次 " + expected, WorkspaceProgress.RunCost((decimal)amount));
+    }
+
+    [Fact]
+    public async Task ClearingEitherReferenceCannotResurrectStoredAccountAfterRestart()
+    {
+        Environment.SetEnvironmentVariable(env, secret);
+        var previous = new SecretRef("env:" + env);
+        var settings = new AppSettings { OpenRouterKeyRef = previous, AiStudio = new() { ApiKey = previous } };
+        var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
+        await store.SaveAsync(settings, Ct);
+        var service = new WorkspaceSettings(store, settings);
+        service.Update(settings with { OpenRouterKeyRef = SettingsChecks.KeyReference(""),
+            AiStudio = settings.AiStudio with { ApiKey = SettingsChecks.KeyReference("invalid input") } });
+        await service.FlushAsync(Ct);
+        var disk = await store.LoadAsync(Ct);
+        Assert.Null(disk.OpenRouterKeyRef.ResolveStored());
+        Assert.Null(disk.AiStudio.ApiKey.ResolveStored());
+        using var http = new HttpClient(new MetadataHandler(secret, 200));
+        var result = await new ConnectionTester(http).TestAsync(disk with { Vertex = new() { CredentialsPath = Path.Combine(temp.FullName, "absent") } }, Ct);
+        Assert.Equal(SettingsChecks.Key(disk.OpenRouterKeyRef), result.OpenRouter);
+        Assert.Equal(SettingsChecks.Key(disk.AiStudio.ApiKey), result.AiStudio);
+        Assert.DoesNotContain("invalid input", await File.ReadAllTextAsync(store.FilePath, Ct));
+    }
+
+    [Fact]
+    public async Task ClosingFreezesEditsAndFailedSaveReopensWorkspace()
+    {
+        var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
+        bool fail = true;
+        var service = new WorkspaceSettings(store, new()) { WriteSnapshot = (s, ct) =>
+            fail ? throw new IOException("测试写入失败") : store.SaveAsync(s, ct) };
+        service.FlushRequested += () => service.SetClosing(true);
+        service.Update(service.Current with { ThemeIndex = 1 });
+        var error = await Assert.ThrowsAsync<IOException>(() => service.FlushAsync(Ct));
+        Assert.Contains("写入失败", error.Message);
+        Assert.False(service.IsClosing);
+        service.Update(service.Current with { ThemeIndex = 2 });
+        fail = false;
+        await service.FlushAsync(Ct);
+        service.Update(service.Current with { ThemeIndex = 0 });
+        Assert.True(service.IsClosing);
+        Assert.Equal(2, service.Current.ThemeIndex);
+        Assert.Equal(2, (await store.LoadAsync(Ct)).ThemeIndex);
+        var host = new PipelineHost(service);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RunAsync(_ => throw new NotSupportedException(), Ct));
+    }
+
+    [Fact]
+    public async Task ClosingSeesInFlightWriteEvenWhenDraftReturnsToSavedValue()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
+        var original = new AppSettings();
+        var service = new WorkspaceSettings(store, original) { WriteSnapshot = async (s, ct) =>
+        {
+            entered.TrySetResult();
+            await resume.Task.WaitAsync(ct);
+            await store.SaveAsync(s, ct);
+        } };
+        service.Update(original with { ThemeIndex = 2 });
+        var flush = service.FlushAsync(Ct);
+        await entered.Task.WaitAsync(Ct);
+        service.Update(original);
+        bool pending = service.HasPendingSave;
+        resume.SetResult();
+        await flush;
+        Assert.True(pending);
+        Assert.Equal(original.ThemeIndex, (await store.LoadAsync(Ct)).ThemeIndex);
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable(env, null);
+        temp.Delete(true);
+    }
+}

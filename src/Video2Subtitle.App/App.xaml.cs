@@ -1,45 +1,85 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
-using Windows.ApplicationModel;
-using Windows.ApplicationModel.Activation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
+using Video2Subtitle.App.Services;
+using Video2Subtitle.App.ViewModels;
+using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace Video2Subtitle.App;
 
-namespace Video2Subtitle.App
+public partial class App : Application
 {
-    /// <summary>
-    /// Provides application-specific behavior to supplement the default Application class.
-    /// </summary>
-    public partial class App : Application
+    private static ServiceProvider services = null!;
+    internal static MainWindow Window { get; private set; } = null!;
+    internal static T Get<T>() where T : notnull => services.GetRequiredService<T>();
+    private WorkspaceSettings? settings;
+    private readonly object logLock = new();
+
+    public App()
     {
-        private Window? _window;
+        UnhandledException += (_, e) => { e.Handled = true; Report(e.Exception); };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Report(ex); };
+        TaskScheduler.UnobservedTaskException += (_, e) => { e.SetObserved(); Report(e.Exception); };
+        InitializeComponent();
+    }
 
-        /// <summary>
-        /// Initializes the singleton application object.  This is the first line of authored code
-        /// executed, and as such is the logical equivalent of main() or WinMain().
-        /// </summary>
-        public App()
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        bool demo = Environment.GetEnvironmentVariable("V2S_DEMO") is "sample" or "empty" or "batch";
+        SettingsStore? store = demo ? null : new();
+        Exception? loadError = null;
+        AppSettings initial = new();
+        if (store != null)
         {
-            InitializeComponent();
+            try { initial = await store.LoadAsync(CancellationToken.None); }
+            catch (Exception ex) { loadError = ex; store = null; }
         }
+        settings = new(store, initial);
+        settings.SaveFailed += Report;
+        services = new ServiceCollection()
+            .AddSingleton(settings)
+            .AddSingleton<ProjectSession>()
+            .AddSingleton<PipelineHost>()
+            .AddSingleton(_ => new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) })
+            .AddSingleton<ConnectionTester>()
+            .AddSingleton(_ => SampleData.Editor())
+            .AddSingleton(_ => SampleData.Bible())
+            .AddSingleton(sp => demo ? SampleData.Project() :
+                new ProjectViewModel(settings, sp.GetRequiredService<ProjectSession>(), sp.GetRequiredService<PipelineHost>()))
+            .AddSingleton(sp =>
+            {
+                if (!demo) return new SettingsViewModel(settings, sp.GetRequiredService<ConnectionTester>());
+                var sample = SampleData.Settings();
+                sample.ThemeIndex = Environment.GetEnvironmentVariable("V2S_THEME") == "Light" ? 1 : 0;
+                return sample;
+            })
+            .BuildServiceProvider();
+        Window = new MainWindow();
+        Window.Activate();
+        if (loadError != null) Report(new InvalidDataException("设置文件读取失败。本次使用临时设置，请检查 settings.json。", loadError));
+        await Task.WhenAll(Get<ProjectViewModel>().InitializeAsync(), Get<SettingsViewModel>().InitializeAsync());
+        // 开发期：V2S_OPEN 指定启动后直接打开的视频，便于截图自查
+        if (!demo && Environment.GetEnvironmentVariable("V2S_OPEN") is { Length: > 0 } open)
+            await Get<ProjectViewModel>().OpenVideoCommand.ExecuteAsync(open);
+    }
 
-        /// <summary>
-        /// Invoked when the application is launched.
-        /// </summary>
-        /// <param name="args">Details about the launch request and process.</param>
-        protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    private void Report(Exception error)
+    {
+        string reason = SettingsChecks.Redact(error.Message, settings?.Current ?? new());
+        string path = Path.Combine(SettingsStore.AppDirectory, "logs", $"app-{DateTime.Now:yyyy-MM-dd}.log");
+        try
         {
-            _window = new MainWindow();
-            _window.Activate();
+            lock (logLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.AppendAllText(path, $"{DateTimeOffset.Now:O} {error.GetType().Name} {reason.ReplaceLineEndings(" ")}{Environment.NewLine}");
+            }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { path += "（写入失败）"; }
+        Window?.DispatcherQueue.TryEnqueue(async () =>
+        {
+            try { await DesktopDialogs.ShowAsync("应用遇到错误", $"{reason}\n\n日志位置：{path}"); }
+            catch (Exception) { /* 窗口关闭时无法再显示对话框，诊断已落盘。 */ }
+        });
     }
 }

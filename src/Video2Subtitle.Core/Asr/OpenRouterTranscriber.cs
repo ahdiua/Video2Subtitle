@@ -23,7 +23,7 @@ public sealed class OpenRouterTranscriber : ITranscriber
 
     public async Task<TranscriptionResponse> TranscribeAsync(string chunkAudioPath, SttOptions options, CancellationToken ct)
     {
-        var key = keyRef.ResolveEnvironment();
+        var key = keyRef.ResolveStored();
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c <= ' ' || c > '~'))
             throw new InvalidOperationException("OpenRouter 密钥未设置或格式无效");
         var audio = await File.ReadAllBytesAsync(chunkAudioPath, ct);

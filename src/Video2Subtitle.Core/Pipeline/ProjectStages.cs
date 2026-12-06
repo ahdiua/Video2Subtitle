@@ -10,11 +10,16 @@ using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Segmentation;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
 
 namespace Video2Subtitle.Core.Pipeline;
 
 internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : IPipelineStages
 {
+    internal RunPlan? Reviewed { get; init; }
+    internal IProcessRunner Process { get; init; } = new ProcessRunner();
+    internal ITranscriber? Transcriber { get; init; }
+    internal ILlmClient? Llm { get; init; }
     internal ProjectTranslation? TranslationService { get; init; }
     public IDisposable LockRun(string video)
     {
@@ -33,7 +38,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         switch (stage)
         {
             case StageName.Extract:
-                var extractor = new AudioExtractor(new(settings), new ProcessRunner());
+                var extractor = new AudioExtractor(new(settings), Process);
                 var extraction = await new ProjectExtraction(store, extractor).ExtractAsync(video, null, force,
                     new InlineProgress<double>(p => Count((int)(100 * p), 100)), ct);
                 return new(extraction.Skipped);
@@ -44,15 +49,15 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, $"转写 {p.Completed}/{p.Total} 块", p.TotalCost)), ct);
                 return new(stt.Skipped, OtherCost: stt.Cost);
             case StageName.Segment:
-                var split = await new ProjectSegmentation(store, settings) { BatchProgress = Count }.RunAsync(video,
+                var split = await new ProjectSegmentation(store, settings, Llm) { BatchProgress = Count }.RunAsync(video,
                     options.Preset, false, SplitFormat.Ids, force, ct, budget: run.Budget, correlationPrefix: run.Correlation);
                 return new(split.Skipped);
             case StageName.Analyze:
-                var analysis = await new ProjectAnalysis(store, settings) { PartProgress = Count }.RunAsync(video,
+                var analysis = await new ProjectAnalysis(store, settings, Llm) { PartProgress = Count }.RunAsync(video,
                     force, budget: run.Budget, correlationPrefix: run.Correlation, ct: ct);
                 return new(analysis.Skipped);
             case StageName.Translate:
-                var service = TranslationService ?? new ProjectTranslation(store, settings) { BatchProgress = Count };
+                var service = TranslationService ?? new ProjectTranslation(store, settings, Llm) { BatchProgress = Count };
                 if (run.Mode == TranslationMode.Batch)
                 {
                     var file = ProjectStore.SourceFile(video);
@@ -92,8 +97,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
     private ProjectTranscription Transcription()
     {
         var tools = new ToolLocator(settings);
-        var process = new ProcessRunner();
-        return new(store, new AudioExtractor(tools, process), new SileroVad(tools, process), new OpenRouterTranscriber(settings), settings);
+        return new(store, new AudioExtractor(tools, Process), new SileroVad(tools, Process), Transcriber ?? new OpenRouterTranscriber(settings), settings);
     }
 
     public async Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct)
@@ -103,14 +107,42 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = ProjectStore.Lock(paths);
         var project = await store.OpenAsync(source, paths, ct);
-        var updated = project.Options with
+        var updated = EffectiveOptions(project, options, settings);
+        // 以锁内清单中的路由校验。已完成的翻译无需满足新执行方式的供应商条件。
+        bool invalidKey = !SettingsChecks.ValidReference(settings.OpenRouterKeyRef) || !SettingsChecks.ValidReference(settings.AiStudio.ApiKey);
+        if (Reviewed != null || invalidKey || run.Mode == TranslationMode.Batch && updated.Translate.Provider != LlmProvider.Vertex)
+        {
+            var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
+            if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
+            if ((Reviewed != null || invalidKey) && WorkspaceSettings.KeyErrorFor(settings, updated, current) is { Length: > 0 } error)
+                throw new InvalidOperationException(error);
+        }
+        bool changed = updated != project.Options;
+        project.Options = updated;
+        var first = PrepareCheckpoint(run, project, source, ref changed);
+        if (changed) await store.SaveLockedAsync(project, ct);
+        return first;
+    }
+
+    internal static ProjectOptions EffectiveOptions(Project project, PipelineOptions options, AppSettings settings) =>
+        project.Options with
         {
             Preset = options.Preset ?? project.Options.Preset,
             SourceLanguage = options.SourceLanguage ?? project.Options.SourceLanguage,
+            AudioIndex = options.AudioIndex ?? project.Options.AudioIndex,
+            Stt = options.Stt ?? (options.UseSettingsModels ? settings.Stt : project.Options.Stt),
+            Split = options.Split ?? (options.UseSettingsModels ? settings.Split : project.Options.Split),
+            Analyze = options.UseSettingsModels ? settings.Analyze : project.Options.Analyze,
+            Translate = options.UseSettingsModels ? settings.Translate : project.Options.Translate,
+            Layout = options.Export?.Layout ?? project.Options.Layout,
+            ExportFormat = options.Export?.Format ?? project.Options.ExportFormat,
             TargetLanguage = options.TargetLanguage ?? project.Options.TargetLanguage
         };
-        bool changed = updated != project.Options;
-        project.Options = updated;
+
+    internal StageName? PrepareCheckpoint(PipelineRun run, Project project, FileInfo source, ref bool changed)
+    {
+        var options = run.Options;
+        var updated = project.Options;
         StageName? first = options.FromStage;
         if (first.HasValue)
         {
@@ -143,7 +175,6 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
                 first = first == StageName.Export ? null : first + 1;
         }
-        if (changed) await store.SaveLockedAsync(project, ct);
         return first;
     }
 

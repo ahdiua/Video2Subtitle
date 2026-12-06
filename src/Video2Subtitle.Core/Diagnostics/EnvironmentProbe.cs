@@ -24,13 +24,17 @@ public static class EnvironmentProbe
     {
         cancellationToken.ThrowIfCancellationRequested();
         var tools = await Task.WhenAll(new[] { "ffmpeg", "ffprobe", "mpv" }.Select(name =>
-            ProbeToolAsync(name, locator.Find(name), runner, cancellationToken)));
+            ProbeToolAsync(name, locator, runner, cancellationToken)));
         return new(tools, isApiKeySet);
     }
 
-    private static async Task<ToolStatus> ProbeToolAsync(string name, string? path, IProcessRunner runner,
+    private static async Task<ToolStatus> ProbeToolAsync(string name, ToolLocator locator, IProcessRunner runner,
         CancellationToken cancellationToken)
     {
+        string? path;
+        try { path = locator.Find(name); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        { return new(name, null, null, "工具路径无效"); }
         if (!File.Exists(path))
             return new(name, path, null, "未找到可执行文件");
         try

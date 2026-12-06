@@ -6,8 +6,9 @@ namespace Video2Subtitle.Core.Settings;
 
 public sealed class SettingsStore(string? filePath = null)
 {
-    internal static string AppDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Video2Subtitle");
+    public static string AppDirectory => Path.Combine(
+        Environment.GetEnvironmentVariable("LOCALAPPDATA") is { } path && Path.IsPathFullyQualified(path)
+            ? path : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Video2Subtitle");
     public string FilePath { get; } = filePath ?? Path.Combine(AppDirectory, "settings.json");
 
     public async Task<AppSettings> LoadAsync(CancellationToken ct)

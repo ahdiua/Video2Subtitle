@@ -337,7 +337,7 @@ public sealed partial class ProjectTranslationTests
     }
 
     [Fact]
-    public async Task BatchAndRealtimeCachesRemainIndependentWhenSwitchingModes()
+    public async Task SwitchingModesReusesCompletedCuesAndForceStillSubmits()
     {
         await WriteCues(4);
         await store.WriteBibleAsync(project, Bible, Ct);
@@ -348,9 +348,10 @@ public sealed partial class ProjectTranslationTests
         var handler = new BatchHandler();
         using var http = new HttpClient(handler);
         var batch = BatchService(http);
-        Assert.Equal("翻译1", (await batch.RunBatchAsync(Video, ct: Ct)).Cues![0].Translation);
-        Assert.Equal("译文1", (await sync.RunAsync(Video, ct: Ct)).Cues[0].Translation);
-        Assert.Equal("翻译1", (await batch.RunBatchAsync(Video, ct: Ct)).Cues![0].Translation);
+        Assert.Equal("译文1", (await batch.RunBatchAsync(Video, ct: Ct)).Cues![0].Translation);
+        Assert.Empty(handler.Sent);
+        Assert.Equal("翻译1", (await batch.RunBatchAsync(Video, force: true, ct: Ct)).Cues![0].Translation);
+        Assert.Equal("翻译1", (await sync.RunAsync(Video, ct: Ct)).Cues[0].Translation);
         Assert.Equal(4, realtime.TranslateCalls);
         Assert.Single(handler.Jobs);
     }
@@ -400,6 +401,28 @@ public sealed partial class ProjectTranslationTests
         Assert.Equal(before, await File.ReadAllBytesAsync(Paths.Cues, Ct));
         Assert.NotNull((await service.RunBatchAsync(Video, ct: Ct)).Cues);
         Assert.Empty(handler.Objects);
+    }
+
+    [Fact]
+    public async Task LocalPollingCancellationLeavesCloudJobCollectable()
+    {
+        await WriteCues(4);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        var handler = new BatchHandler { PollsBeforeFinish = 2 };
+        using var http = new HttpClient(handler);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var waiter = new ProjectTranslation(store, BatchSettings)
+        {
+            BatchHttp = VertexBatchTests.Cloud(http),
+            BatchDelay = (_, token) => { stop.Cancel(); return Task.FromCanceled(token); }
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter.RunBatchAsync(Video, ct: stop.Token));
+        Assert.True(Workspace.ProjectOverview.BatchPending(await Manifest()));
+        Assert.Single(handler.Jobs);
+        var resumed = await BatchService(http).RunBatchAsync(Video, ct: Ct);
+        Assert.NotNull(resumed.Cues);
+        Assert.Single(handler.Jobs);
+        Assert.DoesNotContain(handler.Sent, r => r.Url.Contains(":cancel"));
     }
 
     [Fact]

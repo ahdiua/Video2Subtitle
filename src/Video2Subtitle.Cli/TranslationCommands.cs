@@ -45,7 +45,7 @@ internal static class TranslationCommands
             try
             {
                 var selected = !analyze && r.GetValue(route) is { } value ? LlmRoute.Parse(value) : null;
-                useBatch = !analyze && settings.ResolveTranslationMode(r.GetValue(batch), r.GetValue(realtime), selected) == TranslationMode.Batch;
+                useBatch = !analyze && settings.SelectTranslationMode(r.GetValue(batch), r.GetValue(realtime)) == TranslationMode.Batch;
                 if (!analyze && r.GetValue(resume) && (!useBatch || r.GetValue(force)))
                     throw new ArgumentException("--resume-missing 仅用于批量续译，与全量重译 --force 互斥。");
                 if (useBatch) Console.WriteLine("批量翻译的各批并行，只参考前文原文，批次交界处的人名和称呼可能不一致。");

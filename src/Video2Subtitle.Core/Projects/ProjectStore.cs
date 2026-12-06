@@ -81,9 +81,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         Project project;
         if (File.Exists(paths.Manifest))
         {
-            project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
-            if (!string.Equals(source.FullName, project.VideoPath, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("目录中的项目属于其他视频");
+            project = await ReadManifestAsync(paths, source.FullName, true, ct);
             if (source.Length == project.VideoSize && source.LastWriteTimeUtc == project.VideoMtimeUtc)
                 return project;
         }
@@ -117,11 +115,33 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     internal Task SaveLockedAsync(Project project, CancellationToken ct) =>
         AtomicJson.WriteAsync(GetPaths(project).Manifest, project, V2sJsonContext.Readable.Project, ct);
 
-    internal static async Task<Project> ReadSegmentedAsync(FileInfo video, ProjectPaths paths, CancellationToken ct)
+    internal async Task<Project> ReadManifestAsync(ProjectPaths paths, string video, bool saveMigration, CancellationToken ct)
+    {
+        var project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
+        if (!string.Equals(video, project.VideoPath, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("目录中的项目属于其他视频");
+        var original = project.Options;
+        var options = original ?? new ProjectOptions();
+        var filled = options with
+        {
+            Stt = original?.Stt ?? settings.Stt, Split = original?.Split ?? settings.Split,
+            Analyze = original?.Analyze ?? settings.Analyze, Translate = original?.Translate ?? settings.Translate
+        };
+        if (filled != original)
+        {
+            project.Options = filled;
+            try { await ProjectModelMigration.RebindVerifiedStagesAsync(project, original, paths, settings, ct); }
+            catch (System.Text.Json.JsonException) { /* 损坏的缓存留给阶段检查，不据此认领旧结果。 */ }
+            if (saveMigration) await AtomicJson.WriteAsync(paths.Manifest, project, V2sJsonContext.Readable.Project, ct);
+        }
+        return project;
+    }
+
+    internal async Task<Project> ReadSegmentedAsync(FileInfo video, ProjectPaths paths, CancellationToken ct)
     {
         if (File.Exists(paths.Manifest))
         {
-            var project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
+            var project = await ReadManifestAsync(paths, video.FullName, true, ct);
             if (string.Equals(video.FullName, project.VideoPath, StringComparison.OrdinalIgnoreCase) &&
                 video.Length == project.VideoSize && video.LastWriteTimeUtc == project.VideoMtimeUtc &&
                 project.Stages.GetValueOrDefault(StageName.Segment)?.Status == StageStatus.Done)
@@ -169,7 +189,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         return cues;
     }
 
-    private static async Task<FileStream> LockCueFileAsync(ProjectPaths paths, CancellationToken ct)
+    internal static async Task<FileStream> LockCueFileAsync(ProjectPaths paths, CancellationToken ct)
     {
         string path = Path.Combine(paths.DirectoryPath, ".cues.lock");
         while (true)

@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Video2Subtitle.App.ViewModels;
@@ -17,16 +16,6 @@ public sealed partial class SettingsPage : Page
 
         Loaded += (_, _) =>
         {
-            // 主题选项反映窗口当前的选择；之后改动立即作用到窗口根元素，
-            // 标题栏按钮由 MainWindow 跟随实际主题自行更新
-            ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
-            ViewModel.ThemeIndex = WindowRoot?.RequestedTheme switch
-            {
-                ElementTheme.Light => 1,
-                ElementTheme.Default => 2,
-                _ => 0,
-            };
-            ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             SelectIndex(0);
             // 开发期：V2S_DEMO=batch 预选批量翻译；V2S_SECTION 跳到指定分节，便于截图自查
             if (Environment.GetEnvironmentVariable("V2S_DEMO") == "batch")
@@ -40,24 +29,21 @@ public sealed partial class SettingsPage : Page
         };
     }
 
-    public SettingsViewModel ViewModel { get; } = SampleData.Settings();
+    public SettingsViewModel ViewModel { get; } = App.Get<SettingsViewModel>();
 
-    private FrameworkElement? WindowRoot => XamlRoot?.Content as FrameworkElement;
+    // 密钥原文只经过命令参数，用完立即清空输入框，不绑定到 VM
+    private void SaveOpenRouterKey_Click(object sender, RoutedEventArgs e) => SaveKey(OpenRouterKeyBox, ViewModel.SaveOpenRouterKeyCommand);
 
-    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void SaveAiStudioKey_Click(object sender, RoutedEventArgs e) => SaveKey(AiStudioKeyBox, ViewModel.SaveAiStudioKeyCommand);
+
+    private static void SaveKey(PasswordBox box, System.Windows.Input.ICommand command)
     {
-        if (e.PropertyName == nameof(SettingsViewModel.ThemeIndex))
+        if (box.Password.Length > 0)
         {
-            if (WindowRoot is { } root)
-            {
-                root.RequestedTheme = ViewModel.ThemeIndex switch
-                {
-                    1 => ElementTheme.Light,
-                    2 => ElementTheme.Default,
-                    _ => ElementTheme.Dark,
-                };
-            }
+            command.Execute(box.Password);
         }
+
+        box.Password = "";
     }
 
     // 点索引：把对应分节滚到顶部

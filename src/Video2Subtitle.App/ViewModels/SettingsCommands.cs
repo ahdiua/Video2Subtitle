@@ -1,0 +1,226 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Video2Subtitle.App.Services;
+using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
+
+namespace Video2Subtitle.App.ViewModels;
+
+public sealed partial class SettingsViewModel
+{
+    private readonly WorkspaceSettings? service;
+    private readonly ConnectionTester? tester;
+    private CancellationTokenSource? checks;
+    private int connectionVersion;
+    [ObservableProperty] public partial string FfprobePath { get; set; } = "";
+    [ObservableProperty] public partial string FfprobeStatus { get; set; } = "";
+    [ObservableProperty] public partial string ProjectsRootStatus { get; set; } = "";
+    [ObservableProperty] public partial double MaxCostPerRun { get; set; }
+    [ObservableProperty] public partial bool IsTesting { get; set; }
+    [ObservableProperty] public partial string TranslationModeError { get; set; } = "";
+    [ObservableProperty] public partial string MaxCostPerRunError { get; set; } = "";
+    [ObservableProperty] public partial string SourceSoftLimitError { get; set; } = "";
+    [ObservableProperty] public partial string SourceHardLimitError { get; set; } = "";
+    [ObservableProperty] public partial string TranslationLimitError { get; set; } = "";
+    [ObservableProperty] public partial string MinDurationSecError { get; set; } = "";
+    [ObservableProperty] public partial string MaxDurationSecError { get; set; } = "";
+    [ObservableProperty] public partial string CpsWarningError { get; set; } = "";
+    [ObservableProperty] public partial string RouteError { get; set; } = "";
+    [ObservableProperty] public partial string SttModelError { get; set; } = "";
+
+    public SettingsViewModel() { }
+
+    internal SettingsViewModel(WorkspaceSettings service, ConnectionTester tester)
+    {
+        (this.service, this.tester) = (service, tester);
+        var s = service.Current;
+        ThemeIndex = s.ThemeIndex;
+        OpenRouterKeyRef = s.OpenRouterKeyRef.Reference ?? "";
+        AiStudioKeyRef = s.AiStudio.ApiKey.Reference ?? "";
+        SttModel = s.Stt.Model;
+        VertexCredentialsPath = s.Vertex.CredentialsPath ?? "";
+        VertexProjectId = s.Vertex.ProjectId ?? "";
+        VertexLocation = s.Vertex.Location;
+        VertexBatchBucket = s.Vertex.BatchBucket ?? "";
+        TranslationModeIndex = (int)s.TranslationMode;
+        FfmpegPath = s.FfmpegPath ?? "";
+        FfprobePath = s.FfprobePath ?? "";
+        MpvPath = s.MpvPath ?? "";
+        MpvDisableUpscale = s.MpvDisableUpscale;
+        ProjectsRoot = s.ProjectsRoot;
+        MaxCostPerRun = (double)s.MaxCostPerRun;
+        var a = s.Anime;
+        SourceSoftLimit = a.SourceSoftLimit;
+        SourceHardLimit = a.SourceHardLimit;
+        TranslationLimit = a.TranslationLimit;
+        MinDurationSec = a.MinDurationMs / 1000d;
+        MaxDurationSec = a.MaxDurationMs / 1000d;
+        CpsWarning = a.CpsWarningThreshold;
+        UseFansubPunctuation = a.NormalizeChinesePunctuation;
+        AddRoute("翻译", "逐批翻译台词", s.Translate);
+        AddRoute("全片分析", "生成剧情概要、角色和术语表", s.Analyze);
+        AddRoute("断句", "在候选切点里挑选断句位置", s.Split);
+        PropertyChanged += FieldChanged;
+        void AddRoute(string purpose, string description, LlmRoute route)
+        {
+            var row = new LlmRouteRow { Purpose = purpose, Description = description, ProviderIndex = (int)route.Provider,
+                Model = route.Model, ThinkingIndex = Array.FindIndex(ThinkingLevelNames, l => l.Equals(route.ThinkingLevel, StringComparison.OrdinalIgnoreCase)),
+                ServiceTierIndex = (int)route.ServiceTier };
+            Routes.Add(row);
+            row.PropertyChanged += (_, e) => { if (e.PropertyName != nameof(row.IsAiStudio)) SaveFields(); };
+        }
+    }
+
+    internal async Task InitializeAsync()
+    {
+        if (service == null) return;
+        ValidateMode(service.Current);
+        await RefreshChecksAsync();
+    }
+
+    private async void FieldChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        string? name = args.PropertyName;
+        if (name == null || name.EndsWith("Error") || name.EndsWith("Status") || name is nameof(IsTesting) or nameof(IsBatchTranslation)) return;
+        SaveFields();
+        if (name is nameof(OpenRouterKeyRef) or nameof(AiStudioKeyRef) or nameof(VertexCredentialsPath) or nameof(VertexProjectId)
+            or nameof(FfmpegPath) or nameof(FfprobePath) or nameof(MpvPath) or nameof(ProjectsRoot))
+            await RefreshChecksAsync();
+    }
+
+    private void ValidateMode(AppSettings proposed)
+    {
+        try { proposed.ResolveTranslationMode(false, false); TranslationModeError = ""; }
+        catch (ArgumentException) { TranslationModeError = proposed.Translate.Provider == LlmProvider.AiStudio ?
+            "批量翻译仅支持 Vertex。请改用实时翻译，并为 AI Studio 选择 Flex 档。" : "批量翻译需要 Vertex 翻译路由。"; }
+    }
+
+    private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private void SaveFields()
+    {
+        if (service!.IsClosing) return;
+        var s = service.Current;
+        var limits = new SettingsLimits(SourceSoftLimit, SourceHardLimit, TranslationLimit, MinDurationSec, MaxDurationSec, CpsWarning, MaxCostPerRun);
+        SourceSoftLimitError = limits.SourceSoftLimitError;
+        SourceHardLimitError = limits.SourceHardLimitError;
+        TranslationLimitError = limits.TranslationLimitError;
+        MinDurationSecError = limits.MinDurationSecError;
+        MaxDurationSecError = limits.MaxDurationSecError;
+        CpsWarningError = limits.CpsWarningError;
+        MaxCostPerRunError = limits.MaxCostPerRunError;
+        SttModelError = string.IsNullOrWhiteSpace(SttModel) ? "请输入转写模型 ID。" : "";
+        RouteError = "";
+        LlmRoute Route(LlmRouteRow row, LlmRoute original)
+        {
+            if ((uint)row.ProviderIndex >= ProviderNames.Length || (uint)row.ServiceTierIndex >= row.ServiceTiers.Length ||
+                row.ThinkingIndex < -1 || row.ThinkingIndex >= ThinkingLevelNames.Length || string.IsNullOrWhiteSpace(row.Model))
+            {
+                RouteError = $"请检查{row.Purpose}路由的提供方、模型和档位。";
+                return original;
+            }
+            return original with { Provider = (LlmProvider)row.ProviderIndex, Model = row.Model.Trim(),
+                ThinkingLevel = row.ThinkingIndex == -1 ? null : ThinkingLevelNames[row.ThinkingIndex],
+                ServiceTier = row.IsAiStudio ? (ServiceTier)row.ServiceTierIndex : ServiceTier.Standard };
+        }
+        var anime = s.Anime;
+        bool lengths = SourceSoftLimitError == "" && SourceHardLimitError == "";
+        bool durations = MinDurationSecError == "" && MaxDurationSecError == "";
+        var proposed = s with
+        {
+            ThemeIndex = ThemeIndex is >= 0 and <= 2 ? ThemeIndex : s.ThemeIndex,
+            Stt = SttModelError == "" ? s.Stt with { Model = SttModel.Trim() } : s.Stt,
+            OpenRouterKeyRef = OpenRouterKeyRef == s.OpenRouterKeyRef.Reference ? s.OpenRouterKeyRef : SettingsChecks.KeyReference(OpenRouterKeyRef),
+            AiStudio = s.AiStudio with { ApiKey = AiStudioKeyRef == s.AiStudio.ApiKey.Reference ? s.AiStudio.ApiKey : SettingsChecks.KeyReference(AiStudioKeyRef) },
+            Vertex = s.Vertex with { CredentialsPath = Optional(VertexCredentialsPath), ProjectId = Optional(VertexProjectId),
+                Location = Optional(VertexLocation) ?? "global", BatchBucket = Optional(VertexBatchBucket) },
+            Translate = Route(Routes[0], s.Translate), Analyze = Route(Routes[1], s.Analyze), Split = Route(Routes[2], s.Split),
+            TranslationMode = TranslationModeIndex is 0 or 1 ? (TranslationMode)TranslationModeIndex : s.TranslationMode,
+            Anime = anime with { SourceSoftLimit = lengths ? (int)SourceSoftLimit : anime.SourceSoftLimit,
+                SourceHardLimit = lengths ? (int)SourceHardLimit : anime.SourceHardLimit,
+                MinDurationMs = durations ? (long)Math.Round(MinDurationSec * 1000) : anime.MinDurationMs,
+                MaxDurationMs = durations ? (long)Math.Round(MaxDurationSec * 1000) : anime.MaxDurationMs,
+                TranslationLimit = TranslationLimitError == "" ? (int)TranslationLimit : anime.TranslationLimit,
+                CpsWarningThreshold = CpsWarningError == "" ? CpsWarning : anime.CpsWarningThreshold,
+                NormalizeChinesePunctuation = UseFansubPunctuation },
+            FfmpegPath = Optional(FfmpegPath), FfprobePath = Optional(FfprobePath), MpvPath = Optional(MpvPath),
+            MpvDisableUpscale = MpvDisableUpscale, ProjectsRoot = Optional(ProjectsRoot) ?? s.ProjectsRoot,
+            MaxCostPerRun = MaxCostPerRunError == "" ? (decimal)MaxCostPerRun : s.MaxCostPerRun
+        };
+        ValidateMode(proposed);
+        if (TranslationModeError != "") proposed = proposed with { Translate = s.Translate, TranslationMode = s.TranslationMode };
+        string[] errors = [TranslationModeError, MaxCostPerRunError, SttModelError, RouteError, SourceSoftLimitError,
+            SourceHardLimitError, TranslationLimitError, MinDurationSecError, MaxDurationSecError, CpsWarningError];
+        service.Update(proposed, errors.FirstOrDefault(e => e.Length > 0) ?? "");
+    }
+
+    private async Task RefreshChecksAsync()
+    {
+        ++connectionVersion;
+        checks?.Cancel();
+        using var source = new CancellationTokenSource();
+        checks = source;
+        var s = service!.Current;
+        try
+        {
+            OpenRouterKeyStatus = SettingsChecks.Key(s.OpenRouterKeyRef);
+            AiStudioKeyStatus = SettingsChecks.Key(s.AiStudio.ApiKey);
+            await Task.Delay(200, source.Token);
+            var account = await SettingsChecks.AccountAsync(s.Vertex, source.Token);
+            var tools = await Task.Run(() => SettingsChecks.ToolsAsync(s, source.Token), source.Token);
+            var root = ProjectsRoot;
+            var writable = await Task.Run(() => SettingsChecks.ProjectsDirectory(root), source.Token);
+            source.Token.ThrowIfCancellationRequested();
+            VertexCredentialsStatus = account.Message;
+            foreach (var tool in tools.Tools)
+            {
+                string status = SettingsChecks.Tool(tool);
+                switch (tool.Name) { case "ffmpeg": FfmpegStatus = status; break; case "ffprobe": FfprobeStatus = status; break; case "mpv": MpvStatus = status; break; }
+            }
+            ProjectsRootStatus = writable;
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested) { }
+        finally { if (ReferenceEquals(checks, source)) checks = null; }
+    }
+
+    [RelayCommand]
+    private async Task TestConnectionsAsync()
+    {
+        if (service == null || IsTesting) return;
+        IsTesting = true;
+        checks?.Cancel();
+        int version = ++connectionVersion;
+        try
+        {
+            var s = service.Current;
+            var result = await tester!.TestAsync(s, CancellationToken.None);
+            if (version == connectionVersion)
+                (OpenRouterKeyStatus, AiStudioKeyStatus, VertexCredentialsStatus) = (result.OpenRouter, result.AiStudio, result.Vertex);
+        }
+        finally { IsTesting = false; }
+    }
+
+    [RelayCommand] private void SaveOpenRouterKey(string? key) => StoreKey(key, false);
+    [RelayCommand] private void SaveAiStudioKey(string? key) => StoreKey(key, true);
+    private void StoreKey(string? key, bool google)
+    {
+        if (service == null) return;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            if (google) AiStudioKeyStatus = "请在密码框输入密钥。";
+            else OpenRouterKeyStatus = "请在密码框输入密钥。";
+            return;
+        }
+        string reference = SecretRef.Protect(key).Reference!;
+        if (google) AiStudioKeyRef = reference;
+        else OpenRouterKeyRef = reference;
+    }
+    [RelayCommand] private void UseEnvOpenRouterKey() => OpenRouterKeyRef = "env:OR_API";
+    [RelayCommand] private void UseEnvAiStudioKey() => AiStudioKeyRef = "env:GEMINI_API_KEY";
+    [RelayCommand] private async Task BrowseCredentialsAsync() { if (service != null && await DesktopDialogs.FileAsync(".json") is { } path) VertexCredentialsPath = path; }
+    [RelayCommand] private async Task BrowseMpvAsync() { if (service != null && await DesktopDialogs.FileAsync(".exe") is { } path) MpvPath = path; }
+    [RelayCommand] private async Task BrowseFfmpegAsync() { if (service != null && await DesktopDialogs.FileAsync(".exe") is { } path) FfmpegPath = path; }
+    [RelayCommand] private async Task BrowseFfprobeAsync() { if (service != null && await DesktopDialogs.FileAsync(".exe") is { } path) FfprobePath = path; }
+    [RelayCommand] private async Task BrowseProjectsRootAsync() { if (service != null && await DesktopDialogs.FolderAsync() is { } path) ProjectsRoot = path; }
+}

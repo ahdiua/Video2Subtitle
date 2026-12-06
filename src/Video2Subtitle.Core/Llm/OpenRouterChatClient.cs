@@ -8,7 +8,7 @@ internal sealed class OpenRouterChatClient(AppSettings settings, LlmCallLog log,
 {
     protected override Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct)
     {
-        string? key = Settings.OpenRouterKeyRef.ResolveEnvironment();
+        string? key = Settings.OpenRouterKeyRef.ResolveStored();
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c <= ' ' || c > '~'))
             throw new InvalidOperationException("OpenRouter 密钥未设置或格式无效");
         return Task.FromResult(new LlmEndpoint(new("https://openrouter.ai/api/v1/chat/completions"), key));

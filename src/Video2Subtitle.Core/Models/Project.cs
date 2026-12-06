@@ -6,7 +6,11 @@ public enum StageName { Extract, Vad, Transcribe, Segment, Analyze, Translate, E
 public enum StageStatus { Pending, Running, Done, Failed }
 public enum Preset { Anime, Lecture }
 
-public sealed record StageState(StageStatus Status, DateTimeOffset UpdatedUtc, string? InputHash = null, string? Error = null);
+public sealed record StageState(StageStatus Status, DateTimeOffset UpdatedUtc, string? InputHash = null, string? Error = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? TranslationInputHash { get; init; }
+}
 public sealed record ForcedRunCheckpoint(string OptionsHash, StageName NextStage, bool Started = false,
     StageState? Before = null, string? TranslatedCuesHash = null);
 
@@ -16,6 +20,8 @@ public sealed record ProjectOptions
     public string SourceLanguage { get; init; } = "auto";
     public string TargetLanguage { get; init; } = "zh-Hans";
     public int AudioIndex { get; init; }
+    public SubtitleLayout? Layout { get; init; }
+    public Export.SubtitleFormat? ExportFormat { get; init; }
     public SttRoute Stt { get; init; } = new();
     public LlmRoute Translate { get; init; } = LlmRoute.AnalysisDefault;
     public LlmRoute Analyze { get; init; } = LlmRoute.AnalysisDefault;

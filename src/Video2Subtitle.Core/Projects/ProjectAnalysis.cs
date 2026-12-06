@@ -21,7 +21,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
         using var lease = ProjectStore.Lock(paths);
-        var project = await ProjectStore.ReadSegmentedAsync(file, paths, ct);
+        var project = await store.ReadSegmentedAsync(file, paths, ct);
         var cues = await store.ReadCuesAsync(project, ct);
         var result = await RunLockedAsync(project, paths, cues, force, evaluation, routeOverride, budget,
             correlationPrefix ?? Guid.NewGuid().ToString("N"), null, ct);
@@ -29,39 +29,36 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             ? result with { SuspiciousFields = ChineseTextReview.BibleFields(result.Bible) } : result;
     }
 
-    internal async Task<AnalysisResult> RunLockedAsync(Project project, ProjectPaths paths, Cue[] cues, bool force,
-        bool evaluation, LlmRoute? routeOverride, LlmCostBudget? budget, string correlationPrefix,
-        Action<string>? progress, CancellationToken ct)
+    internal static (string Prompt, string[] Parts, string Hash) Inputs(string targetLanguage, Cue[] cues, LlmRoute route)
     {
-        var route = routeOverride ?? settings.Analyze;
-        string prompt = TranslationText.Prompt("analyze").Replace("{language}", project.Options.TargetLanguage);
+        string prompt = TranslationText.Prompt("analyze").Replace("{language}", targetLanguage);
         string[] parts = FilmAnalyzer.Parts(cues, FilmAnalyzer.CharacterLimit).ToArray();
         var inputs = new AnalysisInputs(TranslationText.Hash(string.Concat(parts)), route, TranslationText.Hash(prompt),
             FilmAnalyzer.CharacterLimit, 2);
         string hash = TranslationText.Hash(inputs, TranslationJson.Default.AnalysisInputs);
+        return (prompt, parts, hash);
+    }
+
+    internal async Task<AnalysisResult> RunLockedAsync(Project project, ProjectPaths paths, Cue[] cues, bool force,
+        bool evaluation, LlmRoute? routeOverride, LlmCostBudget? budget, string correlationPrefix,
+        Action<string>? progress, CancellationToken ct)
+    {
+        var route = routeOverride ?? project.Options.Analyze;
+        var (prompt, parts, hash) = Inputs(project.Options.TargetLanguage, cues, route);
         FilmBible? existing = null;
         bool edited = false;
         if (!evaluation && (!force || project.PendingBibleHash != null))
         {
             if (File.Exists(paths.Bible)) existing = await store.ReadBibleAsync(project, ct);
-            string? content = existing == null ? null : TranslationText.Hash(existing, V2sJsonContext.Default.FilmBible);
-            if (project.PendingBibleHash is { } pending)
+            bool pending = project.PendingBibleHash != null;
+            string inspected = hash;
+            bool current = InspectExisting(project, existing, ref inspected, out var manual);
+            if (pending) await store.SaveLockedAsync(project, ct);
+            if (!force)
             {
-                if (content == pending)
-                {
-                    project.GeneratedBibleHash = pending;
-                    if (project.Stages.GetValueOrDefault(StageName.Analyze)?.InputHash == hash)
-                        project.Stages[StageName.Analyze] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
-                }
-                project.PendingBibleHash = null;
-                await store.SaveLockedAsync(project, ct);
-            }
-            if (!force && existing != null)
-            {
-                edited = content != project.GeneratedBibleHash;
-                if (edited) hash = TranslationText.Hash(hash + content);
-                if (project.Stages.GetValueOrDefault(StageName.Analyze) is { Status: StageStatus.Done } state && state.InputHash == hash)
-                    return new(existing, cues, true, edited);
+                hash = inspected;
+                edited = manual;
+                if (current) return new(existing!, cues, true, edited);
             }
         }
         async Task<AnalysisResult> Generate(CancellationToken token)
@@ -92,5 +89,30 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             return new(bible, cues, false, false);
         }
         return evaluation ? await Generate(ct) : await store.RunStageAsync(project, StageName.Analyze, hash, Generate, ct);
+    }
+
+    // 待提交的清单在内存中恢复；只有真正的运行才写盘。
+    internal static bool InspectExisting(Project project, FilmBible? existing, ref string hash, out bool edited)
+    {
+        edited = false;
+        string? content = existing == null ? null : TranslationText.Hash(existing, V2sJsonContext.Default.FilmBible);
+        if (project.PendingBibleHash is { } pending)
+        {
+            if (content == pending)
+            {
+                project.GeneratedBibleHash = pending;
+                if (project.Stages.GetValueOrDefault(StageName.Analyze)?.InputHash == hash)
+                    project.Stages[StageName.Analyze] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
+            }
+            project.PendingBibleHash = null;
+        }
+        if (existing != null)
+        {
+            edited = content != project.GeneratedBibleHash;
+            if (edited) hash = TranslationText.Hash(hash + content);
+            if (project.Stages.GetValueOrDefault(StageName.Analyze) is { Status: StageStatus.Done } state && state.InputHash == hash)
+                return true;
+        }
+        return false;
     }
 }

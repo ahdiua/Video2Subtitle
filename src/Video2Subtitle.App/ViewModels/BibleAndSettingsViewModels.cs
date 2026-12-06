@@ -89,7 +89,7 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     public string[] ThinkingLevels => SettingsViewModel.ThinkingLevelNames;
 
-    public string[] ServiceTiers { get; } = Enum.GetNames<ServiceTier>();
+    public string[] ServiceTiers { get; } = ["Standard", "Flex（五折）", "Priority"];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAiStudio))]
@@ -104,6 +104,10 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     [ObservableProperty]
     public partial int ServiceTierIndex { get; set; }
+    partial void OnServiceTierIndexChanged(int value)
+    {
+        if (!IsAiStudio && value > 0) ServiceTierIndex = 0;
+    }
 
     [ObservableProperty]
     public partial string Model { get; set; } = "";
@@ -142,12 +146,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<LlmRouteRow> Routes { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AiStudioKeyStatus))]
     public partial string AiStudioKeyRef { get; set; } = "env:GEMINI_API_KEY";
 
-    public string AiStudioKeyStatus => AiStudioKeyRef.StartsWith("env:", StringComparison.Ordinal) ||
-        AiStudioKeyRef.StartsWith("dpapi:", StringComparison.Ordinal) ? new SecretRef(AiStudioKeyRef).ToString() :
-        "请填写环境变量引用（如 env:GEMINI_API_KEY）或 DPAPI 密文。";
+    [ObservableProperty]
+    public partial string AiStudioKeyStatus { get; set; } = "";
 
     [ObservableProperty]
     public partial string VertexCredentialsPath { get; set; } = "";
@@ -213,18 +215,4 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string ProjectsRoot { get; set; } = "";
 
-    [RelayCommand]
-    private Task BrowseCredentialsAsync() => Task.CompletedTask;
-
-    [RelayCommand]
-    private Task BrowseMpvAsync() => Task.CompletedTask;
-
-    [RelayCommand]
-    private Task BrowseFfmpegAsync() => Task.CompletedTask;
-
-    [RelayCommand]
-    private Task BrowseProjectsRootAsync() => Task.CompletedTask;
-
-    [RelayCommand]
-    private Task TestConnectionsAsync() => Task.CompletedTask;
 }

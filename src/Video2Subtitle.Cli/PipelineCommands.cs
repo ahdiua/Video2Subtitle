@@ -29,9 +29,10 @@ internal static class PipelineCommands
         var batch = new Option<bool>("--batch") { Description = "使用批量翻译" };
         var realtime = new Option<bool>("--realtime") { Description = "使用实时翻译" };
         var noWait = new Option<bool>("--no-wait") { Description = "批量翻译提交后返回，下次运行时收集" };
+        var models = new Option<bool>("--use-settings-models") { Description = "将当前设置中的四条模型路由应用并保存到此项目" };
         var maxCost = SplitCommand.MaxCostOption();
         if (run)
-            foreach (Option option in new Option[] { preset, src, tgt, from, batch, realtime, noWait, maxCost }) command.Add(option);
+            foreach (Option option in new Option[] { preset, src, tgt, from, batch, realtime, noWait, maxCost, models }) command.Add(option);
 
         command.SetAction(async (r, ct) =>
         {
@@ -52,7 +53,7 @@ internal static class PipelineCommands
                 }
                 var pipeline = new PipelineOptions(r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null,
                     r.GetValue(src), r.GetValue(tgt), r.GetValue(from) is string f ? Enum.Parse<StageName>(f, true) : null,
-                    r.GetValue(batch), r.GetValue(realtime), r.GetValue(noWait), r.GetValue(maxCost), options);
+                    r.GetValue(batch), r.GetValue(realtime), r.GetValue(noWait), r.GetValue(maxCost), options) { UseSettingsModels = r.GetValue(models) };
                 var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(), ct);
                 string unknown = summary.UnknownCostRows == 0 ? "" : $"，另有 {summary.UnknownCostRows} 笔费用未知";
                 Console.WriteLine($"本次已知费用 ${summary.TotalCost:F8}{unknown}，耗时 {summary.Elapsed.TotalSeconds:F2} 秒。");

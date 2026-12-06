@@ -82,18 +82,28 @@ public sealed class LlmCostBudget
     public static Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string correlationPrefix, CancellationToken ct) =>
         ReadCostsAsync(path, correlationPrefix, false, ct);
 
-    internal static async Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string correlationPrefix, bool batchOnly, CancellationToken ct)
+    internal static async Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string? correlationPrefix, bool batchOnly, CancellationToken ct)
     {
         if (!File.Exists(path)) return (0, 0);
         decimal sum = 0;
         int unknown = 0;
-        await foreach (string line in File.ReadLinesAsync(path, ct))
+        // 工作台可能在阶段进行中读取账本。允许记账线程继续追加或替换文件。
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        while (await reader.ReadLineAsync(ct) is { } line)
         {
-            using var doc = JsonDocument.Parse(line);
+            JsonDocument parsed;
+            try { parsed = JsonDocument.Parse(line); }
+            catch (JsonException) when (correlationPrefix == null)
+            {
+                if (await reader.ReadLineAsync(ct) == null) break;
+                throw;
+            }
+            using var doc = parsed;
             var row = doc.RootElement;
             if (batchOnly && (!row.TryGetProperty("mode", out var mode) || mode.GetString() != "batch")) continue;
-            if (!row.TryGetProperty("correlationId", out var id) ||
-                id.GetString()?.StartsWith(correlationPrefix + "/", StringComparison.Ordinal) != true) continue;
+            if (correlationPrefix != null && (!row.TryGetProperty("correlationId", out var id) ||
+                id.GetString()?.StartsWith(correlationPrefix + "/", StringComparison.Ordinal) != true)) continue;
             if (row.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number) sum += cost.GetDecimal();
             else if (!row.TryGetProperty("httpStatus", out var status) || status.ValueKind != JsonValueKind.Number ||
                 status.GetInt32() is >= 200 and < 300) unknown++;

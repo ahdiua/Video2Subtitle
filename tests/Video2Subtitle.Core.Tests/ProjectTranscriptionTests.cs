@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Video2Subtitle.Core.Asr;
 using Video2Subtitle.Core.Audio;
+using Video2Subtitle.Core.Workspace;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Pipeline;
@@ -186,6 +187,339 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Equal(StageName.Translate, await resumed.PrepareAsync(differentStage, Ct));
         await resumed.SaveCheckpointAsync(differentStage, null, false, Ct);
         Assert.Equal(StageName.Segment, await resumed.PrepareAsync(run, Ct));
+    }
+
+    [Fact]
+    public async Task OpeningSessionProbesMediaAndPreservesProjectOnOpenFailure()
+    {
+        var session = new ProjectSession();
+        // 已有项目直接读取清单，本测试的探测结果来自同一套离线媒体替身。
+        var expected = await store.OpenOrCreateAsync(video, Ct);
+        int changes = 0;
+        session.Changed += () => changes++;
+        await session.OpenAsync(video, settings, Ct);
+        Assert.Equal(expected.Id, session.Project!.Id);
+        Assert.Equal(video, session.Video);
+        Assert.Equal(store.GetPaths(expected).Manifest, session.Paths!.Manifest);
+        Assert.NotEmpty(session.Project.Media.AudioTracks);
+        await Assert.ThrowsAsync<FileNotFoundException>(() => session.OpenAsync(video + ".missing", settings, Ct));
+        Assert.Equal(expected.Id, session.Project.Id);
+        Assert.Equal(1, changes);
+        Assert.Equal(0, api.Calls);
+    }
+
+    private sealed class StageHistory : IProgress<PipelineProgress>
+    {
+        public List<StageName> Executed { get; } = [];
+        public void Report(PipelineProgress p)
+        {
+            if (p.Event == PipelineEvent.Ended && p.Message != "已复用，跳过") Executed.Add(p.Stage);
+        }
+    }
+
+    [Theory]
+    [InlineData("新项目", StageName.Extract)]
+    [InlineData("已转写", StageName.Segment)]
+    [InlineData("更改源语言", StageName.Transcribe)]
+    [InlineData("更改译文语言", StageName.Analyze)]
+    [InlineData("更改布局", StageName.Export)]
+    [InlineData("全部完成", null)]
+    public async Task ReadOnlyPlanAgreesWithExecutedStages(string scenario, StageName? expected)
+    {
+        var llm = new LlmSplitterTests.Fake(r => r.Purpose == LlmPurpose.Analyze ?
+            """{"synopsis":"简介","tone":"平和","characters":[],"terms":[]}""" :
+            """{"items":[{"id":1,"zh":"你好"}]}""");
+        var stages = new ProjectStages(store, settings) { Process = runner, Transcriber = new OpenRouterTranscriber(settings, client), Llm = llm };
+        var pipelineRunner = new PipelineRunner(settings, stages);
+        if (scenario == "已转写") await pipeline.TranscribeAsync(video, new(), null, Ct);
+        else if (scenario != "新项目")
+        {
+            var setup = await pipelineRunner.RunAsync(video, new(), ct: Ct);
+            Assert.True(setup.Outcome == PipelineOutcome.Completed, setup.Error);
+        }
+        PipelineOptions options = scenario switch
+        {
+            "更改布局" => new(Export: new(SubtitleLayout.SourceOnly)),
+            "更改源语言" => new(SourceLanguage: "en"),
+            "更改译文语言" => new(TargetLanguage: "zh-Hant"),
+            _ => new()
+        };
+        var paths = store.GetPaths(video, 1);
+        var manifest = File.Exists(paths.Manifest) ? await File.ReadAllBytesAsync(paths.Manifest, Ct) : null;
+        var before = (api.Calls, llm.Requests.Count, runner.Decodes);
+        var plan = await new RunPlanner(store, settings).PlanAsync(video, options, Ct);
+        Assert.Equal(before, (api.Calls, llm.Requests.Count, runner.Decodes));
+        Assert.Equal(manifest, File.Exists(paths.Manifest) ? await File.ReadAllBytesAsync(paths.Manifest, Ct) : null);
+        Assert.Equal(expected, plan.First);
+        if (scenario == "更改译文语言")
+        {
+            Assert.Equal([StageName.Analyze, StageName.Translate], plan.PaidReruns);
+            Assert.Contains("目标语言", plan.RerunReason);
+        }
+        if (scenario is "新项目" or "更改布局" or "全部完成") Assert.Empty(plan.PaidReruns);
+        var history = new StageHistory();
+        var run = await pipelineRunner.RunAsync(video, options, history, Ct);
+        Assert.True(run.Outcome == PipelineOutcome.Completed, run.Error);
+        Assert.Equal(plan.Stages, history.Executed);
+        if (scenario == "更改译文语言") Assert.Contains(llm.Requests, r => r.System.Contains("zh-Hant"));
+    }
+
+    [Fact]
+    public async Task BatchPlanDistinguishesCollectionFromCompletedReceiptWithoutPolling()
+    {
+        var config = settings with { TranslationMode = TranslationMode.Batch,
+            Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var llm = new LlmSplitterTests.Fake(_ => """{"synopsis":"简介","tone":"平和","characters":[],"terms":[]}""");
+        var handler = new BatchHandler();
+        using var http = new HttpClient(handler);
+        var stages = new ProjectStages(store, config)
+        {
+            Process = runner, Transcriber = new OpenRouterTranscriber(config, client), Llm = llm,
+            TranslationService = new ProjectTranslation(store, config, llm)
+            { BatchHttp = VertexBatchTests.Cloud(http), BatchDelay = (_, _) => Task.CompletedTask }
+        };
+        var real = new PipelineRunner(config, stages);
+        var planner = new RunPlanner(store, config);
+        var launched = await real.RunAsync(video, new(NoWait: true), ct: Ct);
+        Assert.True(launched.Outcome == PipelineOutcome.WaitingForCloud, launched.Error);
+        int calls = handler.Sent.Count;
+        var plan = await planner.PlanAsync(video, new(), Ct);
+        Assert.Equal(calls, handler.Sent.Count);
+        Assert.Equal("收取批量结果", plan.StartText);
+        var paths = store.GetPaths(video, 1);
+        Assert.True((await ProjectOverview.ReadAsync(paths, plan, Ct)).HasPendingBatch);
+        Assert.Equal(StageName.Translate, plan.First);
+        var run = await real.RunAsync(video, new(), ct: Ct);
+        Assert.True(run.Outcome == PipelineOutcome.Completed, run.Error);
+        calls = handler.Sent.Count;
+        Assert.Null((await planner.PlanAsync(video, new(), Ct)).First);
+        Assert.False((await ProjectOverview.ReadAsync(paths, null, Ct)).HasPendingBatch);
+        Assert.Equal(calls, handler.Sent.Count);
+        Assert.Single(handler.Jobs);
+    }
+
+    private PipelineRunner OfflineRunner(AppSettings config, LlmSplitterTests.Fake llm, HttpClient batchHttp) =>
+        new(config, new ProjectStages(store, config)
+        {
+            Process = runner, Transcriber = new OpenRouterTranscriber(config, client), Llm = llm,
+            TranslationService = new ProjectTranslation(store, config, llm)
+            { BatchHttp = VertexBatchTests.Cloud(batchHttp), BatchDelay = (_, _) => Task.CompletedTask }
+        });
+
+    private static LlmSplitterTests.Fake OfflineLlm() => new(r => r.Purpose == LlmPurpose.Analyze ?
+        """{"synopsis":"简介","tone":"平和","characters":[],"terms":[]}""" :
+        """{"items":[{"id":1,"zh":"你好"}]}""");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompletedTranslationSurvivesModeSwitchButDetectsChangedInputs(bool batchFirst)
+    {
+        var config = settings with { Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var handler = new BatchHandler();
+        using var http = new HttpClient(handler);
+        var llm = OfflineLlm();
+        var real = OfflineRunner(config, llm, http);
+        var planner = new RunPlanner(store, config);
+        var first = await real.RunAsync(video, new(Batch: batchFirst), ct: Ct);
+        Assert.True(first.Outcome == PipelineOutcome.Completed, first.Error);
+        if (batchFirst)
+        {
+            var legacy = await store.OpenOrCreateAsync(video, Ct);
+            Assert.StartsWith("batch-write-", legacy.Stages[StageName.Translate].InputHash);
+            legacy.Stages[StageName.Translate] = legacy.Stages[StageName.Translate] with { TranslationInputHash = null };
+            await store.SaveAsync(legacy, Ct);
+        }
+        var before = (api.Calls, llm.Requests.Count, handler.Sent.Count);
+        var other = new PipelineOptions(Batch: !batchFirst);
+        Assert.Empty((await planner.PlanAsync(video, other, Ct)).Stages);
+        var replay = await real.RunAsync(video, other, ct: Ct);
+        Assert.True(replay.Outcome == PipelineOutcome.Completed, replay.Error);
+        Assert.Equal(before, (api.Calls, llm.Requests.Count, handler.Sent.Count));
+
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        var original = project.Options;
+        project.Options = original with { Translate = original.Translate with { Model = "different" } };
+        await store.SaveAsync(project, Ct);
+        foreach (bool batch in new[] { true, false })
+            Assert.Equal(StageName.Translate, (await planner.PlanAsync(video, new(Batch: batch), Ct)).First);
+        project.Options = original;
+        await store.SaveAsync(project, Ct);
+        var cues = await store.ReadCuesAsync(project, Ct);
+        cues[0].EndMs += 37;
+        await store.WriteCuesAsync(project, cues, Ct);
+        foreach (bool batch in new[] { true, false })
+            Assert.Contains(StageName.Translate, (await planner.PlanAsync(video, new(Batch: batch), Ct)).Stages);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReexportAfterPreviewCannotEnterPaidStages(bool changeCues)
+    {
+        var handler = new BatchHandler();
+        using var http = new HttpClient(handler);
+        var llm = OfflineLlm();
+        var real = OfflineRunner(settings, llm, http);
+        var completed = await real.RunAsync(video, new(), ct: Ct);
+        Assert.Equal(PipelineOutcome.Completed, completed.Outcome);
+        var preview = await new RunPlanner(store, settings).PlanAsync(video, new(), Ct);
+        Assert.Empty(preview.Stages);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        var paths = store.GetPaths(project);
+        if (changeCues)
+        {
+            var cues = await store.ReadCuesAsync(project, Ct);
+            cues[0].Source += "变";
+            await store.WriteCuesAsync(project, cues, Ct);
+        }
+        else File.Delete(paths.Tokens);
+        var before = (api.Calls, llm.Requests.Count, handler.Sent.Count);
+        var session = new ProjectSession();
+        await session.OpenAsync(video, settings, Ct);
+        var host = new PipelineHost { CreateRunner = (_, _, _) => real };
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.RunAsync(session, settings, new(), preview, new StageHistory(), Ct));
+        Assert.Equal(before, (api.Calls, llm.Requests.Count, handler.Sent.Count));
+        Assert.Contains("项目内容已变化，请重新确认处理步骤", error.Message);
+    }
+
+    [Fact]
+    public async Task ProjectRoutesRemainPinnedUntilExplicitlyChanged()
+    {
+        var handler = new BatchHandler();
+        using var http = new HttpClient(handler);
+        var llm = OfflineLlm();
+        Assert.Equal(PipelineOutcome.Completed, (await OfflineRunner(settings, llm, http).RunAsync(video, new(), ct: Ct)).Outcome);
+        var changed = settings with { Stt = settings.Stt with { Model = "new-stt" }, Split = settings.Split with { Model = "new-split" },
+            Analyze = settings.Analyze with { Model = "new-analyze" }, Translate = settings.Translate with { Model = "new-translate" } };
+        var planner = new RunPlanner(store, changed);
+        Assert.Empty((await planner.PlanAsync(video, new(), Ct)).Stages);
+        var before = (api.Calls, llm.Requests.Count, handler.Sent.Count);
+        Assert.Equal(PipelineOutcome.Completed, (await OfflineRunner(changed, llm, http).RunAsync(video, new(), ct: Ct)).Outcome);
+        Assert.Equal(before, (api.Calls, llm.Requests.Count, handler.Sent.Count));
+        var requested = new PipelineOptions { UseSettingsModels = true };
+        var next = await planner.PlanAsync(video, requested, Ct);
+        Assert.Equal(StageName.Transcribe, next.First);
+        Assert.Equal([StageName.Transcribe, StageName.Segment, StageName.Analyze, StageName.Translate], next.PaidReruns);
+        var applied = await planner.ApplySettingsModelsAsync(video, new(), next, Ct);
+        Assert.Equal((changed.Stt, changed.Split, changed.Analyze, changed.Translate),
+            (applied.Options.Stt, applied.Options.Split, applied.Options.Analyze, applied.Options.Translate));
+        Assert.Equal(next.Stages, (await planner.PlanAsync(video, new(), Ct)).Stages);
+        // CLI run 用同一个选项，在持锁的 Prepare 中落盘，然后执行。
+        applied.Options = applied.Options with { Stt = settings.Stt, Split = settings.Split, Analyze = settings.Analyze, Translate = settings.Translate };
+        await store.SaveAsync(applied, Ct);
+        var rerun = await OfflineRunner(changed, llm, http).RunAsync(video, requested, ct: Ct);
+        Assert.True(rerun.Outcome == PipelineOutcome.Completed, rerun.Error);
+        var disk = await store.OpenOrCreateAsync(video, Ct);
+        Assert.Equal((changed.Stt, changed.Split, changed.Analyze, changed.Translate),
+            (disk.Options.Stt, disk.Options.Split, disk.Options.Analyze, disk.Options.Translate));
+    }
+
+    [Fact]
+    public async Task MissingModelFieldsAreBackfilledWithoutInvalidatingPaidResults()
+    {
+        var config = settings with { Translate = settings.Translate with { Model = "archived-model" } };
+        var otherStore = new ProjectStore(config, new MediaProbe(new(config), runner));
+        await otherStore.OpenOrCreateAsync(video, Ct);
+        using var http = new HttpClient(new BatchHandler());
+        Assert.Equal(PipelineOutcome.Completed, (await OfflineRunner(config, OfflineLlm(), http).RunAsync(video, new(), ct: Ct)).Outcome);
+        var path = otherStore.GetPaths(video, 1).Manifest;
+        var json = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path, Ct))!;
+        json["options"]!.AsObject().Remove("translate");
+        await File.WriteAllTextAsync(path, json.ToJsonString(), Ct);
+        var repaired = await otherStore.OpenOrCreateAsync(video, Ct);
+        Assert.Equal(config.Translate, repaired.Options.Translate);
+        Assert.Contains("archived-model", await File.ReadAllTextAsync(path, Ct));
+        Assert.Empty((await new RunPlanner(otherStore, config).PlanAsync(video, new(), Ct)).Stages);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BackfillingDifferentDefaultsPreservesOnlyVerifiedOldInputs(bool editCue)
+    {
+        using var http = new HttpClient(new BatchHandler());
+        var llm = OfflineLlm();
+        Assert.Equal(PipelineOutcome.Completed, (await OfflineRunner(settings, llm, http).RunAsync(video, new(), ct: Ct)).Outcome);
+        var p = await store.OpenOrCreateAsync(video, Ct);
+        if (editCue)
+        {
+            var cues = await store.ReadCuesAsync(p, Ct);
+            cues[0].EndMs += 100;
+            await store.WriteCuesAsync(p, cues, Ct);
+        }
+        var path = store.GetPaths(p).Manifest;
+        var raw = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path, Ct))!;
+        foreach (string name in new[] { "stt", "split", "analyze", "translate" }) raw["options"]!.AsObject().Remove(name);
+        await File.WriteAllTextAsync(path, raw.ToJsonString(), Ct);
+        var config = settings with { Stt = settings.Stt with { Model = "updated-stt" }, Split = settings.Split with { Model = "updated-split" },
+            Analyze = settings.Analyze with { Model = "updated-analysis" }, Translate = settings.Translate with { Model = "updated-translation" } };
+        var migratedStore = new ProjectStore(config, new MediaProbe(new(config), runner));
+        var preview = new RunPlanner(migratedStore, config);
+        var before = await preview.PlanAsync(video, new(), Ct);
+        Assert.Equal(editCue ? StageName.Translate : (StageName?)null, before.First);
+        var filled = await migratedStore.OpenOrCreateAsync(video, Ct);
+        Assert.Equal((config.Stt, config.Split, config.Analyze, config.Translate),
+            (filled.Options.Stt, filled.Options.Split, filled.Options.Analyze, filled.Options.Translate));
+        Assert.Equal(before.Stages, (await preview.PlanAsync(video, new(), Ct)).Stages);
+    }
+
+    [Fact]
+    public async Task ArchivedRoundDirectoryVerifiesOldBatchWithoutTheJournal()
+    {
+        var config = settings with { Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var server = new BatchHandler();
+        using var http = new HttpClient(server);
+        var llm = OfflineLlm();
+        var real = OfflineRunner(config, llm, http);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, new(Batch: true), ct: Ct)).Outcome);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        project.Stages[StageName.Translate] = project.Stages[StageName.Translate] with { TranslationInputHash = null };
+        await store.SaveAsync(project, Ct);
+        var folder = Path.Combine(store.GetPaths(project).DirectoryPath, "batch", "v2");
+        File.Delete(Assert.Single(Directory.GetFiles(folder, "translate-*.json")));
+        int calls = llm.Requests.Count;
+        Assert.Null((await new RunPlanner(store, config).PlanAsync(video, new(), Ct)).First);
+        Assert.Equal(PipelineOutcome.Completed, (await real.RunAsync(video, new(), ct: Ct)).Outcome);
+        Assert.Equal(calls, llm.Requests.Count);
+        Assert.Single(server.Jobs);
+    }
+
+    [Fact]
+    public async Task InvalidStudioReferenceStopsPipelineBeforeUpstreamPaidWork()
+    {
+        var config = settings with { Translate = new(LlmProvider.AiStudio, "offline"), AiStudio = new() { ApiKey = SecretRef.Unconfigured } };
+        var server = new BatchHandler();
+        using var http = new HttpClient(server);
+        var llm = OfflineLlm();
+        var result = await OfflineRunner(config, llm, http).RunAsync(video, new() { UseSettingsModels = true }, ct: Ct);
+        Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+        Assert.Contains("AI Studio", result.Error);
+        Assert.Equal(0, api.Calls);
+        Assert.Empty(llm.Requests);
+        Assert.Empty(server.Sent);
+    }
+
+    [Fact]
+    public async Task ReexportRewritesOutputWithProjectAndPipelineLocksHeld()
+    {
+        using var http = new HttpClient(new BatchHandler());
+        var completed = await OfflineRunner(settings, OfflineLlm(), http).RunAsync(video, new(), ct: Ct);
+        Assert.Equal(PipelineOutcome.Completed, completed.Outcome);
+        var preview = await new RunPlanner(store, settings).PlanAsync(video, new(), Ct);
+        var paths = store.GetPaths(video, 1);
+        int writes = 0;
+        var exporter = new Core.Export.ProjectExport(store, settings) { BeforeCommit = _ =>
+        {
+            Assert.Throws<IOException>(() => ProjectStore.Lock(paths));
+            Assert.Throws<IOException>(() => ProjectStore.Lock(paths, ".pipeline.lock"));
+            writes++;
+        } };
+        var result = await exporter.ReexportAsync(video, new(), preview, Ct);
+        Assert.Equal(1, writes);
+        Assert.False(result.Skipped);
+        Assert.Equal(completed.OutputFiles, result.Files);
     }
 
     public void Dispose()
