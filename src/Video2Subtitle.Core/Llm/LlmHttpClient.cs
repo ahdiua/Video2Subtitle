@@ -42,14 +42,17 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         if (request.CorrelationId == null) request = request with { CorrelationId = Guid.NewGuid().ToString("N") };
         string payload = Payload(request, schema).ToJsonString(LogJson.Options);
         var total = Stopwatch.StartNew();
-        var retry = new LlmRetryPlan(request.Route.Provider, Settings.Vertex, RegionPreferences.Get(request.Route));
+        int preferenceMinutes = request.Route.Provider == LlmProvider.Vertex ? Settings.Vertex.PreferredFallbackMinutes : 0;
+        ArgumentOutOfRangeException.ThrowIfNegative(preferenceMinutes);
+        var retry = new LlmRetryPlan(request.Route.Provider, Settings.Vertex,
+            preferenceMinutes > 0 ? RegionPreferences.Get(request.Route, preferenceMinutes) : null);
         for (int attempt = 1; ; attempt++)
         {
             string location = retry.Location;
             var (value, delay) = await AttemptAsync(request, schema, type, payload, attempt, retry, total, ct);
             if (value != null)
             {
-                if (retry.SwitchedAfterQuota) RegionPreferences.Remember(request.Route, location);
+                if (preferenceMinutes > 0 && retry.SwitchedAfterQuota) RegionPreferences.Remember(request.Route, location);
                 return value;
             }
             if (location == retry.PreferredLocation && location != retry.Location)

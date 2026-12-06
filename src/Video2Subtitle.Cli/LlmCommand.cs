@@ -40,7 +40,7 @@ internal static class LlmCommand
                     if (selected.Provider != LlmProvider.Vertex) throw new ArgumentException("--location 仅适用于 Vertex");
                     settings = settings with { Vertex = settings.Vertex with { Location = region, FallbackLocations = [] } };
                 }
-                var request = new LlmRequest(selected, "请把三句日语台词译成简洁自然的简体中文字幕。保留编号。仅在原文有误时填写 src_fix。",
+                var request = new LlmRequest(selected, "请把三句日语台词译成简洁自然的简体中文字幕。保留编号。没有识别错误时 src_fix 为 null。",
                     "1. おはよう。\n2. ちょっと待って。\n3. また明日。", 8192, LlmPurpose.Ping);
                 ILlmClient client = new LlmRouter(settings);
                 var result = await client.GenerateJsonAsync(request, LlmSchema.TranslationItems, PingJson.Default.PingOutput, ct);

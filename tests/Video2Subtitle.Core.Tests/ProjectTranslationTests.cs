@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Video2Subtitle.Core.Tests;
 
-public sealed class ProjectTranslationTests : IAsyncLifetime
+public sealed partial class ProjectTranslationTests : IAsyncLifetime
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-translate-");
     private readonly ProjectStore store;

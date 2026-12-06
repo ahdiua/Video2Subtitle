@@ -1,0 +1,80 @@
+using System.Collections.Frozen;
+using System.Text;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Text;
+
+namespace Video2Subtitle.Core.Translation;
+
+internal static class ChineseTextReview
+{
+    // 只收录较有辨识度的音节，避开 min、long、pin 等同时是单位或常用英文的写法。
+    private static readonly FrozenSet<string> Pinyin = (
+        "lei fei luo ruo shuo guo kuo zhuo chuo shui zhui chui xiao xian xiang xing xiong xiu xuan xue xun " +
+        "qiao qian qiang qing qiong qiu quan qun jiao jian jiang jiong jiu juan jue wen ning meng " +
+        "zhao zhai zhan zhang zhen zheng zhong zhou zhuan zhuang chuang chuan cheng chong " +
+        "shao shan shang sheng shuang shuai guang huang lian liang liao niang niao")
+        .Split(' ').ToFrozenSet(StringComparer.Ordinal);
+
+    internal static bool IsChinese(string language) =>
+        language.Equals("zh", StringComparison.OrdinalIgnoreCase) || language.StartsWith("zh-", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool Suspicious(string? text, string? source = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var runes = text.Normalize(NormalizationForm.FormKC).EnumerateRunes().ToArray();
+        for (int i = 0; i < runes.Length; i++)
+        {
+            int value = runes[i].Value;
+            if (value is >= 0x1100 and <= 0x11FF or >= 0x3130 and <= 0x318F or >= 0xA960 and <= 0xA97F or
+                >= 0xAC00 and <= 0xD7A3 or >= 0xD7B0 and <= 0xD7FF) return true;
+            if (!PinyinLetter(runes[i]) || i == 0 || !TextMetrics.IsHan(runes[i - 1])) continue;
+            int start = i;
+            while (i + 1 < runes.Length && PinyinLetter(runes[i + 1])) i++;
+            if (i - start >= 6 || i + 1 >= runes.Length || !TextMetrics.IsHan(runes[i + 1])) continue;
+            string token = string.Concat(runes[start..(i + 1)]);
+            string syllable = string.Concat(token.Normalize(NormalizationForm.FormD).Where(char.IsAsciiLetterLower));
+            if (Pinyin.Contains(syllable) && !IsOriginalWord(source, token)) return true;
+        }
+        return false;
+    }
+
+    private static bool PinyinLetter(Rune r) => r.Value is >= 'a' and <= 'z' ||
+        r.IsBmp && "āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü".Contains((char)r.Value);
+
+    // 原稿中有分词边界的拉丁词可以原样引用，例如人名 Lei。
+    private static bool IsOriginalWord(string? source, string token)
+    {
+        if (source == null) return false;
+        for (int start = 0; start < source.Length;)
+        {
+            int index = source.IndexOf(token, start, StringComparison.OrdinalIgnoreCase);
+            if (index < 0) break;
+            start = index + token.Length;
+            if ((index == 0 || !char.IsLetterOrDigit(source[index - 1])) &&
+                (start == source.Length || !char.IsLetterOrDigit(source[start]))) return true;
+        }
+        return false;
+    }
+
+    internal static string[] BibleFields(FilmBible bible)
+    {
+        List<string> fields = [];
+        void Check(string field, string? value, string? source = null) { if (Suspicious(value, source)) fields.Add(field); }
+        Check("概要", bible.Synopsis);
+        Check("基调", bible.Tone);
+        for (int i = 0; i < bible.Characters.Length; i++)
+        {
+            var c = bible.Characters[i];
+            Check($"人物 {i + 1} 译名", c.Target, c.Source);
+            Check($"人物 {i + 1} 性别", c.Gender);
+            Check($"人物 {i + 1} 备注", c.Notes, c.Source);
+        }
+        for (int i = 0; i < bible.Terms.Length; i++)
+        {
+            var t = bible.Terms[i];
+            Check($"术语 {i + 1} 译名", t.Target, t.Source);
+            Check($"术语 {i + 1} 备注", t.Note, t.Source);
+        }
+        return fields.ToArray();
+    }
+}

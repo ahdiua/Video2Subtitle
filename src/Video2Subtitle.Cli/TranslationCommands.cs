@@ -50,6 +50,8 @@ internal static class TranslationCommands
                     cues = result.Cues;
                     Console.WriteLine(result.ManuallyEdited ? "已保留人工编辑的全片参考。" : result.Skipped ? "命中分析缓存。" : "全片分析完成。");
                     var bible = result.Bible;
+                    if (result.SuspiciousFields.Length > 0)
+                        Console.WriteLine($"全片参考疑有异常字符，请复核：{string.Join("、", result.SuspiciousFields)}。");
                     Console.WriteLine($"人物 {bible.Characters.Length}，术语 {bible.Terms.Length}。");
                     if (r.GetValue(dump))
                     {
@@ -65,6 +67,7 @@ internal static class TranslationCommands
                         budget: budget, correlationPrefix: prefix, progress: Console.WriteLine, ct: ct);
                     cues = result.Cues;
                     Console.WriteLine(result.Skipped ? "命中翻译缓存。" : "翻译完成。");
+                    Console.WriteLine($"本次处理的批次中，共丢弃 {result.Batches.Sum(b => b.DiscardedSourceFixes)} 条 src_fix（含批缓存记录）。");
                     if (r.GetValue(dump))
                         foreach (var cue in cues.OrderBy(c => c.StartMs))
                         {
@@ -76,6 +79,11 @@ internal static class TranslationCommands
                 string counts = string.Join("，", Flags.Select(f => $"{f.Label} {cues.Count(c => c.Flags.HasFlag(f.Flag))}"));
                 Console.WriteLine($"共 {cues.Length} 条，{counts}。");
                 return 0;
+            }
+            catch (TranslationIncompleteException ex)
+            {
+                Console.Error.WriteLine($"{ex.Message} 已完成 {ex.CompletedBatches.Length} 批，丢弃的 src_fix（含缓存） {ex.CompletedBatches.Sum(b => b.DiscardedSourceFixes)} 条。");
+                return 1;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

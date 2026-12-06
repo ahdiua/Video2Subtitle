@@ -8,14 +8,18 @@ using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Translation;
 
-public sealed record TranslationBatchResult(int FirstId, int Count, bool Cached, bool FirstPassValid, long LatencyMs);
+public sealed record TranslationBatchResult(int FirstId, int Count, bool Cached, bool FirstPassValid, long LatencyMs)
+{
+    public int DiscardedSourceFixes { get; init; }
+}
+internal sealed record TranslationSegmentResult(TranslationBatchResult[] Batches, int Unfinished = 0, Exception? Failure = null);
 
 internal sealed class Translator(ILlmClient client, LlmRoute route, string system, SegmentationOptions options,
-    bool normalize, LlmCostBudget? budget)
+    bool normalize, LlmCostBudget? budget, bool chineseTarget = true)
 {
     internal const int SegmentCount = 4, BatchSize = 25;
 
-    internal async Task<TranslationBatchResult[]> TranslateSegmentAsync(Cue[] cues, int start, int end, string? cacheDirectory,
+    internal async Task<TranslationSegmentResult> TranslateSegmentAsync(Cue[] cues, int start, int end, TranslationBatchCache? cache,
         bool force, string correlationPrefix, CancellationToken ct)
     {
         List<TranslationBatchResult> batches = [];
@@ -29,46 +33,62 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 pending.Select(Source).ToArray(), cues[next..Math.Min(end, next + 4)].Select(Source).ToArray(),
                 batch.Where(HasEditedTranslation).Select(Context).ToArray());
             var timer = Stopwatch.StartNew();
-            string? path = cacheDirectory == null ? null : Path.Combine(cacheDirectory, $"{offset:D6}.json");
             // 上一批可能由缓存恢复或重新生成；只有实际提供的上下文一致才复用。
             string inputHash = TranslationText.Hash(input, TranslationText.Json.BatchInput);
-            SavedLine[]? lines = null;
-            bool firstPass = true;
-            if (!force && path != null && File.Exists(path))
+            (CachedTranslation? saved, string? cachedPath) = !force && cache != null
+                ? await cache.ReadAsync(offset, inputHash, pending, ct) : (null, null);
+            var lines = saved?.Lines;
+            bool firstPass = saved?.FirstPassValid ?? true;
+            if (lines == null)
             {
                 try
                 {
-                    var saved = await AtomicJson.ReadAsync(path, TranslationText.Json.CachedTranslation, ct);
-                    if (saved.InputHash == inputHash && saved.Lines != null &&
-                        saved.Lines.All(l => l != null && !string.IsNullOrWhiteSpace(l.Translation)) &&
-                        saved.Lines.Select(l => l.Id).SequenceEqual(pending.Select(c => c.Id)))
-                    {
-                        lines = saved.Lines;
-                        firstPass = saved.FirstPassValid;
-                    }
+                    (lines, firstPass) = await TranslateBatchAsync(input, cues, start, end, offset, $"{correlationPrefix}/translate/{offset}", ct);
                 }
-                catch (JsonException) { /* 损坏的缓存按缺批处理。 */ }
+                catch (Exception ex) when (!ct.IsCancellationRequested && IsTransient(ex))
+                {
+                    // 后续批依赖本批译文，留给下次续跑；其他段没有此依赖。
+                    return new(batches.ToArray(), (end - offset + BatchSize - 1) / BatchSize, ex);
+                }
             }
-            bool cached = lines != null;
-            if (lines == null)
-            {
-                (lines, firstPass) = await TranslateBatchAsync(input, cues, start, end, offset, $"{correlationPrefix}/translate/{offset}", ct);
-                if (path != null)
-                    await AtomicJson.WriteAsync(path, new(inputHash, lines, firstPass), TranslationText.Json.CachedTranslation, CancellationToken.None);
-            }
+            bool changed = false;
+            int discarded = saved?.DiscardedSourceFixes ?? 0;
             for (int i = 0; i < pending.Length; i++)
             {
                 var cue = pending[i];
-                cue.Translation = lines[i].Translation;
-                cue.SourceFix = lines[i].SourceFix;
+                var line = lines[i];
+                if (line.SourceFix is { } fix && !SourceFixValidator.IsPlausible(cue.Source, fix))
+                {
+                    line = line with { SourceFix = null, NeedsReview = false };
+                    discarded++;
+                }
+                if (chineseTarget && ChineseTextReview.Suspicious(line.Translation, cue.Source))
+                    line = line with { NeedsReview = true };
+                changed |= line != lines[i];
+                lines[i] = line;
+                cue.Translation = line.Translation;
+                cue.SourceFix = line.SourceFix;
                 cue.Flags &= ~CueFlags.NeedsReview;
-                if (lines[i].NeedsReview) cue.Flags |= CueFlags.NeedsReview;
+                if (line.NeedsReview) cue.Flags |= CueFlags.NeedsReview;
                 UpdateFlags(cue, options);
             }
-            batches.Add(new(batch[0].Id, pending.Length, cached, firstPass, timer.ElapsedMilliseconds));
+            if (cache != null)
+            {
+                string path = cache.PathFor(offset);
+                var cleaned = new CachedTranslation(inputHash, lines, firstPass, discarded);
+                if (changed && cachedPath != null && cachedPath != path)
+                    await AtomicJson.WriteAsync(cachedPath, cleaned, TranslationText.Json.CachedTranslation, CancellationToken.None);
+                if (changed || cachedPath != path)
+                    await AtomicJson.WriteAsync(path, cleaned, TranslationText.Json.CachedTranslation, CancellationToken.None);
+            }
+            batches.Add(new(batch[0].Id, pending.Length, saved != null, firstPass, timer.ElapsedMilliseconds)
+                { DiscardedSourceFixes = discarded });
         }
-        return batches.ToArray();
+        return new(batches.ToArray());
     }
+
+    private static bool IsTransient(Exception ex) => ex is IOException or TimeoutException or OperationCanceledException ||
+        ex is HttpRequestException http && (http.StatusCode is null || (int)http.StatusCode is 408 or 429 or >= 500);
 
     private static SourceLine Source(Cue cue) => new(cue.Id, cue.Source, (cue.EndMs - cue.StartMs) / 1000m);
     internal static bool HasEditedTranslation(Cue cue) => cue.Flags.HasFlag(CueFlags.Edited);
@@ -144,7 +164,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 if (matches.Length == 1 && matches[0].Zh is string zh && Format(zh, normalize) is { Length: > 0 } text)
                 {
                     string? fix = matches[0].SourceFix?.Trim();
-                    accepted.Add(item.Id, new(item.Id, text, string.IsNullOrEmpty(fix) ? null : fix, !string.IsNullOrEmpty(fix)));
+                    accepted.Add(item.Id, new(item.Id, text, fix, fix != null));
                 }
                 else invalid.Add(item.Id);
             }
@@ -172,7 +192,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 if (row.TryGetProperty("src_fix", out var correction) && correction.ValueKind != JsonValueKind.Null)
                 {
                     if (correction.ValueKind == JsonValueKind.String) fix = correction.GetString();
-                    else zh = null;
+                    else fix = ""; // 修正字段类型不合法，保留合法译文并计入丢弃数。
                 }
                 rows.Add(new(number, zh, fix));
             }

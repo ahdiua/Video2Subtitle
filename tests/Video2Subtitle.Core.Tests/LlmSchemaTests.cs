@@ -12,7 +12,7 @@ public sealed class LlmSchemaTests
         var expected = JsonNode.Parse("""
             {"type":"object","propertyOrdering":["items"],"required":["items"],"properties":{
               "items":{"type":"array","items":{"type":"object","propertyOrdering":["id","zh","src_fix"],"required":["id","zh"],
-                "properties":{"id":{"type":"integer"},"zh":{"type":"string"},"src_fix":{"type":"string"}}}}
+                "properties":{"id":{"type":"integer"},"zh":{"type":"string"},"src_fix":{"type":"string","nullable":true}}}}
             }}
             """);
         Assert.True(JsonNode.DeepEquals(expected, LlmSchema.TranslationItems.ToVertex()));
@@ -29,6 +29,14 @@ public sealed class LlmSchemaTests
             }}}}
             """);
         Assert.True(JsonNode.DeepEquals(expected, LlmSchema.TranslationItems.ToOpenRouter("translate")));
+    }
+
+    [Fact]
+    public void BothProvidersAcceptExplicitNullSourceFix()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"items":[{"id":1,"zh":"好","src_fix":null}]}""");
+        Assert.True(LlmSchema.TranslationItems.Matches(doc.RootElement, strict: false));
+        Assert.True(LlmSchema.TranslationItems.Matches(doc.RootElement, strict: true));
     }
 
     [Fact]

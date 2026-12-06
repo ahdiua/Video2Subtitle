@@ -12,9 +12,9 @@ public sealed class TranslatorTests
     private static Cue[] Cues(int count) => Enumerable.Range(1, count).Select(i => new Cue { Id = i,
         Source = $"原文{i}", StartMs = i * 1000, EndMs = i * 1000 + 500 }).ToArray();
 
-    private static Task<TranslationBatchResult[]> Run(LlmSplitterTests.Fake fake, Cue[] cues) =>
-        new Translator(fake, LlmRoute.AnalysisDefault, "测试", new(), true, null).TranslateSegmentAsync(cues,
-            0, cues.Length, null, false, "test", TestContext.Current.CancellationToken);
+    private static async Task<TranslationBatchResult[]> Run(LlmSplitterTests.Fake fake, Cue[] cues) =>
+        (await new Translator(fake, LlmRoute.AnalysisDefault, "测试", new(), true, null).TranslateSegmentAsync(cues,
+            0, cues.Length, null, false, "test", TestContext.Current.CancellationToken)).Batches;
 
     private static BatchInput Input(LlmRequest r) => JsonSerializer.Deserialize(r.User, TranslationText.Json.BatchInput)!;
 
@@ -28,7 +28,7 @@ public sealed class TranslatorTests
             1 => """{"items":[{"id":1,"zh":"先答"},{"id":2,"zh":"甲"},{"id":2,"zh":"乙"},{"id":3,"zh":" "},{"id":4,"zh":"。"},{"id":99,"zh":"多余"}]}""",
             2 => throw new LlmFormatException("""{"items":[{"id":2,"zh":"能保留"},{"id":3,"src_fix":4}]}"""),
             3 => throw new LlmTruncatedException(),
-            4 => """{"items":[{"id":3,"zh":"好，走。","src_fix":"正しい"}]}""",
+            4 => """{"items":[{"id":3,"zh":"好，走。","src_fix":"原文三"}]}""",
             5 => """{"items":[{"id":4,"zh":"四"}]}""",
             _ => """{"items":[{"id":99,"zh":"无关"}]}"""
         });
@@ -41,8 +41,64 @@ public sealed class TranslatorTests
         Assert.Equal([3, 4, 5], inputs[2].Items.Select(i => i.Id));
         Assert.All(inputs.Skip(3), input => Assert.Single(input.Items));
         Assert.Equal(["先答", "能保留", "好 走", "四", "原文5"], cues.Select(c => c.Translation));
-        Assert.Equal("正しい", cues[2].SourceFix);
+        Assert.Equal("原文三", cues[2].SourceFix);
         Assert.Equal([3, 5], cues.Where(c => c.Flags.HasFlag(CueFlags.NeedsReview)).Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task InvalidCorrectionsKeepTranslationsAndCountOnlyDiscardedFixes()
+    {
+        var cues = Cues(6);
+        cues[0].Source = "Ａ　Ｂ";
+        string?[] fixes = ["A B", "/><script>alert(1)</script>", "完全無関係", null, "原文五", "別の文章"];
+        var fake = new LlmSplitterTests.Fake(_ => JsonSerializer.Serialize(new TranslationAnswer(
+            cues.Select((c, i) => new TranslationItem(c.Id, i == 5 ? "普lei阿得斯" : "正常", fixes[i])).ToArray()),
+            TranslationText.Json.TranslationAnswer));
+        var batch = Assert.Single(await Run(fake, cues));
+        Assert.Equal(4, batch.DiscardedSourceFixes);
+        Assert.All(cues[..4], c =>
+        {
+            Assert.Equal("正常", c.Translation);
+            Assert.Null(c.SourceFix);
+            Assert.False(c.Flags.HasFlag(CueFlags.NeedsReview));
+        });
+        Assert.Equal("原文五", cues[4].SourceFix);
+        Assert.Null(cues[5].SourceFix);
+        Assert.True(cues[5].Flags.HasFlag(CueFlags.NeedsReview));
+    }
+
+    [Theory]
+    [InlineData("クルシさん", "クルシュさん", true)]
+    [InlineData("夏樹君", "ナツキ君", true)]
+    [InlineData("霊夢。", "レム。", true)]
+    [InlineData("コジャスタイガー", "ゴージャスタイガー", true)]
+    [InlineData("なるべ**んな", "なるべくそんな", true)]
+    [InlineData("𠀀𠀁", "𠀂𠀃", false)]
+    [InlineData("前／予定", "前/予報", true)]
+    [InlineData("前後", "前／後", false)]
+    [InlineData("今日は。", "昼ご飯。", false)]
+    [InlineData("時計。", "バナナ。", false)]
+    public void SourceFixSimilarityUsesRunesAndAdmitsShortJapaneseNames(string original, string fix, bool valid) =>
+        Assert.Equal(valid, SourceFixValidator.IsPlausible(original, fix));
+
+    [Theory]
+    [InlineData("普lei阿得斯", true)]
+    [InlineData("普léi阿得斯", true)]
+    [InlineData("他叫葛렉", true)]
+    [InlineData("汉字ᄀ", true)]
+    [InlineData("这里是OpenAI开发的，来自Apple公司", false)]
+    [InlineData("使用RTX4090型和WiFi设备", false)]
+    [InlineData("耗电3mW，带宽50MHz，长度用mm表示", false)]
+    [InlineData("请J.R.和JP确认，程序用python编写", false)]
+    [InlineData("翻译成Lei后再读 lei", false)]
+    public void ChineseWarningsAvoidNamesModelsUnitsAndInitials(string text, bool warning) =>
+        Assert.Equal(warning, ChineseTextReview.Suspicious(text));
+
+    [Fact]
+    public void LatinNameCopiedFromOriginalIsExemptButHangulStillWarns()
+    {
+        Assert.False(ChineseTextReview.Suspicious("请lei先生入座", "Please ask Lei to sit down."));
+        Assert.True(ChineseTextReview.Suspicious("请렉先生入座", "렉"));
     }
 
     [Fact]

@@ -51,6 +51,18 @@ public sealed class SettingsAndModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task PreferredFallbackIsOptInForOldAndNewSettings()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        Assert.Equal(0, (await store.LoadAsync(Ct)).Vertex.PreferredFallbackMinutes);
+        await File.WriteAllTextAsync(store.FilePath, """{"vertex":{"fallbackLocations":["eu"]}}""", Ct);
+        var migrated = await store.LoadAsync(Ct);
+        Assert.Equal(0, migrated.Vertex.PreferredFallbackMinutes);
+        await store.SaveAsync(migrated with { Vertex = migrated.Vertex with { PreferredFallbackMinutes = 7 } }, Ct);
+        Assert.Equal(7, (await store.LoadAsync(Ct)).Vertex.PreferredFallbackMinutes);
+    }
+
+    [Fact]
     public async Task LegacyPresetsInheritShortGroupThresholdAndPunctuationDefaults()
     {
         var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));

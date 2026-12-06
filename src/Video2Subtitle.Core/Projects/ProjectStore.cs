@@ -134,7 +134,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         {
             bool canceled = ex is OperationCanceledException;
             project.Stages[stage] = new(canceled ? StageStatus.Pending : StageStatus.Failed, DateTimeOffset.UtcNow,
-                inputHash, canceled ? null : ex.GetType().Name);
+                inputHash, canceled ? null : ex is TranslationIncompleteException ? ex.Message : ex.GetType().Name);
             await SaveLockedAsync(project, CancellationToken.None);
             throw;
         }

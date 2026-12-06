@@ -10,6 +10,13 @@ namespace Video2Subtitle.Core.Projects;
 
 public sealed record TranslationResult(Cue[] Cues, TranslationBatchResult[] Batches, bool Skipped);
 
+public sealed class TranslationIncompleteException(int unfinished, TranslationBatchResult[] completed, bool evaluation, Exception? cause)
+    : Exception(evaluation ? $"评测有 {unfinished} 批未完成。" : $"{unfinished} 批未完成，重跑会续译。", cause)
+{
+    public int UnfinishedBatches { get; } = unfinished;
+    public TranslationBatchResult[] CompletedBatches { get; } = completed;
+}
+
 public sealed class ProjectTranslation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
     public async Task<TranslationResult> RunAsync(string video, bool force = false, bool evaluation = false,
@@ -44,13 +51,16 @@ public sealed class ProjectTranslation(ProjectStore store, AppSettings settings,
             (await new ProjectAnalysis(store, settings, llm).RunLockedAsync(project, paths, cues, false, evaluation,
                 null, budget, correlationPrefix, progress, ct)).Bible;
         var route = routeOverride ?? settings.Translate;
-        bool normalize = options.NormalizeChinesePunctuation && project.Options.TargetLanguage.Split('-')[0]
-            .Equals("zh", StringComparison.OrdinalIgnoreCase);
-        string system = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture")
-            .Replace("{language}", project.Options.TargetLanguage)
+        bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
+        if (chinese && progress != null && ChineseTextReview.BibleFields(bible) is { Length: > 0 } fields)
+            progress($"全片参考疑有异常字符，请复核：{string.Join("、", fields)}。");
+        bool normalize = options.NormalizeChinesePunctuation && chinese;
+        string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
+        string Render(string prompt) => prompt.Replace("{language}", project.Options.TargetLanguage)
             .Replace("{limit}", options.TranslationLimit.ToString(CultureInfo.InvariantCulture))
-            .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible));
-        if (normalize) system += "\n句中停顿用空格，省略句末句号，保留？！…以及引号内作为内容的标点。";
+            .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible)) +
+            (normalize ? "\n句中停顿用空格，省略句末句号，保留？！…以及引号内作为内容的标点。" : "");
+        string system = Render(template);
         var source = cues.Select(c =>
         {
             bool edited = Translator.HasEditedTranslation(c);
@@ -58,18 +68,28 @@ public sealed class ProjectTranslation(ProjectStore store, AppSettings settings,
                 edited ? c.Translation : null, edited ? c.SourceFix : null);
         }).ToArray();
         var inputs = new TranslationInputs(source, route, TranslationText.Hash(system), options.TranslationLimit,
-            options.CpsWarningThreshold, normalize, 2);
+            options.CpsWarningThreshold, normalize, 3);
         string hash = TranslationText.Hash(inputs, TranslationJson.Default.TranslationInputs);
         if (!evaluation && !force && project.Stages.GetValueOrDefault(StageName.Translate) is { Status: StageStatus.Done } state &&
             state.InputHash == hash && cues.All(c => Translator.HasEditedTranslation(c) || !string.IsNullOrWhiteSpace(c.Translation)))
             return new(cues, [], true);
         if (force && !evaluation) project.TranslationCacheGeneration = Guid.NewGuid();
-        string? cache = evaluation ? null : Path.Combine(paths.DirectoryPath, "translate", hash, project.TranslationCacheGeneration.ToString("N"));
+        TranslationBatchCache? cache = null;
+        if (!evaluation)
+        {
+            string DirectoryFor(string key) => Path.Combine(paths.DirectoryPath, "translate", key, project.TranslationCacheGeneration.ToString("N"));
+            // 仅兼容 1e.1 的空值提示；仍须逐一匹配输入、路由、参考、版本及每批的实际上下文。
+            string old = template.Replace("没有识别错误时 src_fix 为 null。", "其余只返回 id 和 zh，或将 src_fix 设为 null。");
+            var previous = new[] { "\n", "\r\n" }.Select(eol => inputs with
+                { Version = 2, PromptHash = TranslationText.Hash(Render(old.ReplaceLineEndings(eol))) })
+                .Select(v => DirectoryFor(TranslationText.Hash(v, TranslationJson.Default.TranslationInputs))).Where(Directory.Exists).ToArray();
+            cache = new(DirectoryFor(hash), previous);
+        }
         async Task<TranslationResult> Generate(CancellationToken token)
         {
-            var translator = new Translator(llm, route, system, options, normalize, budget);
+            var translator = new Translator(llm, route, system, options, normalize, budget, chinese);
             int segments = Math.Min(Translator.SegmentCount, cues.Length);
-            var batches = new TranslationBatchResult[segments][];
+            var results = new TranslationSegmentResult[segments];
             await Parallel.ForEachAsync(Enumerable.Range(0, segments), new ParallelOptions
             {
                 CancellationToken = token, MaxDegreeOfParallelism = Math.Clamp(settings.LlmMaxConcurrency, 1, Translator.SegmentCount)
@@ -77,16 +97,26 @@ public sealed class ProjectTranslation(ProjectStore store, AppSettings settings,
             {
                 int start = (int)((long)i * cues.Length / segments);
                 int end = (int)((long)(i + 1) * cues.Length / segments);
-                batches[i] = await translator.TranslateSegmentAsync(cues, start, end, cache, force, correlationPrefix, segmentToken);
+                results[i] = await translator.TranslateSegmentAsync(cues, start, end, cache, force, correlationPrefix, segmentToken);
             });
+            token.ThrowIfCancellationRequested();
+            var batches = results.SelectMany(s => s.Batches).ToArray();
+            int unfinished = results.Sum(s => s.Unfinished);
+            if (unfinished > 0)
+                throw new TranslationIncompleteException(unfinished, batches, evaluation, results.First(s => s.Failure != null).Failure);
             if (!evaluation)
             {
                 var generated = cues.ToDictionary(c => c.Id);
                 cues = await store.WriteCuesAsync(project, cues, latest => latest.Select(saved =>
-                    !original!.TryGetValue(saved.Id, out var initial) || Translator.HasEditedTranslation(saved) && saved != initial
-                        ? saved : generated[saved.Id]).ToArray(), token);
+                {
+                    var cue = !original!.TryGetValue(saved.Id, out var initial) || Translator.HasEditedTranslation(saved) && saved != initial
+                        ? saved : generated[saved.Id];
+                    if (chinese && Translator.HasEditedTranslation(cue) && ChineseTextReview.Suspicious(cue.Translation, cue.Source))
+                        cue.Flags |= CueFlags.NeedsReview;
+                    return cue;
+                }).ToArray(), token);
             }
-            return new(cues, batches.SelectMany(b => b).ToArray(), false);
+            return new(cues, batches, false);
         }
         return evaluation ? await Generate(ct) : await store.RunStageAsync(project, StageName.Translate, hash, Generate, ct);
     }

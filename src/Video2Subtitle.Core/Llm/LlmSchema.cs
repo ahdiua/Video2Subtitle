@@ -22,7 +22,7 @@ public sealed record LlmSchema
     public static LlmSchema Number() => new("number");
     public static LlmSchema Boolean() => new("boolean");
     public static LlmSchema TranslationItems { get; } = Object(new LlmProperty("items",
-        Array(Object(new("id", Integer()), new("zh", String()), new("src_fix", String(), Required: false)))));
+        Array(Object(new("id", Integer()), new("zh", String()), new("src_fix", String() with { Nullable = true }, Required: false)))));
 
     public JsonObject ToVertex() => Render(strict: false);
     public JsonObject ToOpenRouter(string name) => new()

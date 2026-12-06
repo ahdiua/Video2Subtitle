@@ -6,7 +6,10 @@ using Video2Subtitle.Core.Translation;
 
 namespace Video2Subtitle.Core.Projects;
 
-public sealed record AnalysisResult(FilmBible Bible, Cue[] Cues, bool Skipped, bool ManuallyEdited);
+public sealed record AnalysisResult(FilmBible Bible, Cue[] Cues, bool Skipped, bool ManuallyEdited)
+{
+    public string[] SuspiciousFields { get; init; } = [];
+}
 
 public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
@@ -19,8 +22,10 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         using var lease = ProjectStore.Lock(paths);
         var project = await ProjectStore.ReadSegmentedAsync(file, paths, ct);
         var cues = await store.ReadCuesAsync(project, ct);
-        return await RunLockedAsync(project, paths, cues, force, evaluation, routeOverride, budget,
+        var result = await RunLockedAsync(project, paths, cues, force, evaluation, routeOverride, budget,
             correlationPrefix ?? Guid.NewGuid().ToString("N"), null, ct);
+        return ChineseTextReview.IsChinese(project.Options.TargetLanguage)
+            ? result with { SuspiciousFields = ChineseTextReview.BibleFields(result.Bible) } : result;
     }
 
     internal async Task<AnalysisResult> RunLockedAsync(Project project, ProjectPaths paths, Cue[] cues, bool force,
