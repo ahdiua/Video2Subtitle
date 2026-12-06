@@ -31,10 +31,15 @@ public sealed class Project
     public string? GeneratedBibleHash { get; set; }
     public string? PendingBibleHash { get; set; }
     public Guid TranslationCacheGeneration { get; set; }
+    public string[]? ExportContentHashes { get; set; }
+    // 强制重跑已走到 batch 等待点；再次执行同一命令时先收集已有任务。
+    public StageName? PendingPipelineBatchFrom { get; set; }
     public Dictionary<StageName, StageState> Stages { get; init; } = [];
 
     public void ResetStages()
     {
+        PendingPipelineBatchFrom = null;
+        ExportContentHashes = null;
         var pending = new StageState(StageStatus.Pending, DateTimeOffset.UtcNow);
         foreach (var stage in Enum.GetValues<StageName>())
             Stages[stage] = pending;

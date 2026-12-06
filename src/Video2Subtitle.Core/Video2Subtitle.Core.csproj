@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Export\Presets\*.json" />
     <EmbeddedResource Include="Segmentation\Prompts\*.txt" />
     <EmbeddedResource Include="Translation\Prompts\*.txt" />
     <PackageReference Include="Google.Apis.Auth" />

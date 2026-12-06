@@ -1,0 +1,88 @@
+using System.CommandLine;
+using Video2Subtitle.Core.Export;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
+using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Settings;
+
+internal static class PipelineCommands
+{
+    internal static Command Create(bool run)
+    {
+        var video = new Argument<string>("video") { Description = "视频文件路径" };
+        var layout = new Option<string?>("--layout") { Description = "translation-above、source-above、translation-only 或 source-only，默认按设置" };
+        var style = new Option<string?>("--style") { Description = "字幕样式 ass-anime 或 ass-default，默认按设置" };
+        var format = new Option<string>("--format") { Description = "字幕文件格式", DefaultValueFactory = _ => "ass" };
+        format.AcceptOnlyFromAmong("ass", "srt", "both");
+        var output = new Option<string?>("--out") { Description = "字幕文件或目录，默认写在视频旁边" };
+        var overwrite = new Option<bool>("--overwrite") { Description = "允许覆盖没有生成标记的字幕" };
+        var root = new Option<string?>("--projects-root") { Description = "指定项目根目录，可用于导出项目副本" };
+        var command = new Command(run ? "run" : "export", run ? "运行从抽音到字幕导出的完整流水线" : "从项目字幕离线导出")
+            { video, layout, style, format, output, overwrite, root };
+        var preset = new Option<string?>("--preset") { Description = "场景预设" };
+        preset.AcceptOnlyFromAmong("anime", "lecture");
+        var src = new Option<string?>("--src") { Description = "源语言，默认沿用项目设置" };
+        var tgt = new Option<string?>("--tgt") { Description = "目标语言，默认沿用项目设置" };
+        var from = new Option<string?>("--from-stage") { Description = "从该阶段起强制重跑" };
+        from.AcceptOnlyFromAmong(Enum.GetNames<StageName>().Select(s => s.ToLowerInvariant()).ToArray());
+        var batch = new Option<bool>("--batch") { Description = "使用批量翻译" };
+        var realtime = new Option<bool>("--realtime") { Description = "使用实时翻译" };
+        var noWait = new Option<bool>("--no-wait") { Description = "批量翻译提交后返回，下次运行时收集" };
+        var maxCost = SplitCommand.MaxCostOption();
+        if (run)
+            foreach (Option option in new Option[] { preset, src, tgt, from, batch, realtime, noWait, maxCost }) command.Add(option);
+
+        command.SetAction(async (r, ct) =>
+        {
+            try
+            {
+                var settings = await new SettingsStore().LoadAsync(ct);
+                if (r.GetValue(root) is string folder) settings = settings with { ProjectsRoot = Path.GetFullPath(folder) };
+                var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+                string path = r.GetValue(video)!;
+                var options = new ExportOptions(ParseLayout(r.GetValue(layout)), r.GetValue(style),
+                    Enum.Parse<SubtitleFormat>(r.GetValue(format)!, true), r.GetValue(output), r.GetValue(overwrite));
+                if (!run)
+                {
+                    var result = await new ProjectExport(store, settings).RunAsync(path, options, ct: ct);
+                    Console.WriteLine(result.Skipped ? "输入未变，已跳过导出。" : "导出完成。");
+                    foreach (string file in result.Files) Console.WriteLine(file);
+                    return 0;
+                }
+                var pipeline = new PipelineOptions(r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null,
+                    r.GetValue(src), r.GetValue(tgt), r.GetValue(from) is string f ? Enum.Parse<StageName>(f, true) : null,
+                    r.GetValue(batch), r.GetValue(realtime), r.GetValue(noWait), r.GetValue(maxCost), options);
+                var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(), ct);
+                string unknown = summary.UnknownCostRows == 0 ? "" : $"，另有 {summary.UnknownCostRows} 笔费用未知";
+                Console.WriteLine($"本次已知费用 ${summary.TotalCost:F8}{unknown}，耗时 {summary.Elapsed.TotalSeconds:F2} 秒。");
+                foreach (string file in summary.OutputFiles) Console.WriteLine(file);
+                return summary.Outcome == PipelineOutcome.Failed ? 1 : 0;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Console.Error.WriteLine(ex.Message);
+                return 1;
+            }
+        });
+        return command;
+    }
+
+    private static SubtitleLayout? ParseLayout(string? value)
+    {
+        if (value == null) return null;
+        string name = value.Replace("-", "");
+        foreach (var layout in Enum.GetValues<SubtitleLayout>())
+            if (layout.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)) return layout;
+        throw new ArgumentException("未知布局，可选 translation-above、source-above、translation-only 或 source-only。");
+    }
+
+    private sealed class ConsoleStages : IProgress<PipelineProgress>
+    {
+        public void Report(PipelineProgress value)
+        {
+            if (value.Event != PipelineEvent.Progress)
+                Console.WriteLine($"{value.Stage} {value.Message}（{value.Completed}/{value.Total}，累计 ${value.TotalCost:F8}）");
+        }
+    }
+}

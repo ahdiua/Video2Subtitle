@@ -19,6 +19,7 @@ public sealed class TranslationIncompleteException(int unfinished, TranslationBa
 
 public sealed partial class ProjectTranslation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
+    internal Action<int, int>? BatchProgress { get; init; }
     private static string RenderPrompt(string template, string language, FilmBible bible, int limit, bool normalize) =>
         template.Replace("{language}", language).Replace("{limit}", limit.ToString(CultureInfo.InvariantCulture))
             .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible)) +
@@ -89,16 +90,20 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         }
         async Task<TranslationResult> Generate(CancellationToken token)
         {
-            var translator = new Translator(llm, route, system, options, normalize, budget, chinese);
             int segments = Math.Min(Translator.SegmentCount, cues.Length);
+            int Boundary(int i) => (int)((long)i * cues.Length / segments);
+            int total = Enumerable.Range(0, segments).Sum(i => (Boundary(i + 1) - Boundary(i) + Translator.BatchSize - 1) / Translator.BatchSize);
+            int finished = 0;
+            var translator = new Translator(llm, route, system, options, normalize, budget, chinese)
+                { BatchCompleted = () => BatchProgress?.Invoke(Interlocked.Increment(ref finished), total) };
             var results = new TranslationSegmentResult[segments];
             await Parallel.ForEachAsync(Enumerable.Range(0, segments), new ParallelOptions
             {
                 CancellationToken = token, MaxDegreeOfParallelism = Math.Clamp(settings.LlmMaxConcurrency, 1, Translator.SegmentCount)
             }, async (i, segmentToken) =>
             {
-                int start = (int)((long)i * cues.Length / segments);
-                int end = (int)((long)(i + 1) * cues.Length / segments);
+                int start = Boundary(i);
+                int end = Boundary(i + 1);
                 results[i] = await translator.TranslateSegmentAsync(cues, start, end, cache, force, correlationPrefix, segmentToken);
             });
             token.ThrowIfCancellationRequested();

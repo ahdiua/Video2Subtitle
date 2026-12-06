@@ -17,7 +17,11 @@ internal static class AtomicJson
     internal static Task WriteRawAsync(string path, byte[] contents, CancellationToken ct) =>
         WriteFileAsync(path, stream => stream.WriteAsync(contents, ct).AsTask(), ct);
 
-    internal static async Task WriteFileAsync(string path, Func<Stream, Task> write, CancellationToken ct)
+    internal static Task WriteFileAsync(string path, Func<Stream, Task> write, CancellationToken ct) =>
+        WriteFileAsync(path, write, null, ct);
+
+    internal static async Task WriteFileAsync(string path, Func<Stream, Task> write,
+        Func<CancellationToken, Task<bool>>? canReplace, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -28,7 +32,9 @@ internal static class AtomicJson
             await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await write(stream);
             ct.ThrowIfCancellationRequested();
-            File.Move(temp, path, true);
+            bool overwrite = canReplace == null || await canReplace(ct);
+            ct.ThrowIfCancellationRequested();
+            File.Move(temp, path, overwrite);
         }
         finally
         {

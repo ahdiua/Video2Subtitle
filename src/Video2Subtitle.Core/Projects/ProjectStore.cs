@@ -48,12 +48,12 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         return source;
     }
 
-    internal static FileStream Lock(ProjectPaths paths)
+    internal static FileStream Lock(ProjectPaths paths, string lockName = ".project.lock")
     {
         Directory.CreateDirectory(paths.DirectoryPath);
         try
         {
-            return new FileStream(Path.Combine(paths.DirectoryPath, ".project.lock"),
+            return new FileStream(Path.Combine(paths.DirectoryPath, lockName),
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
         catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33)

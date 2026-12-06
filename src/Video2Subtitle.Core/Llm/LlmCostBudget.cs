@@ -7,8 +7,12 @@ public sealed class LlmBudgetException(string reason) : Exception(reason);
 public sealed class LlmCostBudget
 {
     public decimal Limit { get; }
+    internal bool IsLimited { get; } = true;
+    internal decimal KnownCost { get { lock (sync) return knownCost; } }
+    internal int UnknownRows { get { lock (sync) return unknownRows; } }
     internal decimal Spent { get { lock (sync) return spent; } }
-    private decimal spent, reserved;
+    private decimal spent, reserved, knownCost;
+    private int unknownRows;
     private readonly object sync = new();
     private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -17,6 +21,9 @@ public sealed class LlmCostBudget
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
         Limit = limit;
     }
+
+    // 无上限运行也共用账本；无需供应商提供预估单价。
+    internal LlmCostBudget() : this(decimal.MaxValue) => IsLimited = false;
 
     // 每个 HTTP 尝试各自预留。并行批占用额度时，等它们结算后再判断。
     internal async Task ReserveAsync(decimal amount, CancellationToken ct)
@@ -45,8 +52,21 @@ public sealed class LlmCostBudget
         {
             reserved -= reservation;
             spent += charged ?? reservation;
+            if (charged.HasValue) knownCost += charged.Value;
+            else unknownRows++;
             changed.SetResult();
             changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
+    // batch 的预留与去重由云任务收据维护；收集结束后只并入本次新增日志的费用。
+    internal void RecordBatchCosts(decimal known, int unknown)
+    {
+        lock (sync)
+        {
+            spent += known;
+            knownCost += known;
+            unknownRows += unknown;
         }
     }
 
@@ -57,7 +77,10 @@ public sealed class LlmCostBudget
         return unknown == 0 ? known : null;
     }
 
-    public static async Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string correlationPrefix, CancellationToken ct)
+    public static Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string correlationPrefix, CancellationToken ct) =>
+        ReadCostsAsync(path, correlationPrefix, false, ct);
+
+    internal static async Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string correlationPrefix, bool batchOnly, CancellationToken ct)
     {
         if (!File.Exists(path)) return (0, 0);
         decimal sum = 0;
@@ -66,6 +89,7 @@ public sealed class LlmCostBudget
         {
             using var doc = JsonDocument.Parse(line);
             var row = doc.RootElement;
+            if (batchOnly && (!row.TryGetProperty("mode", out var mode) || mode.GetString() != "batch")) continue;
             if (!row.TryGetProperty("correlationId", out var id) ||
                 id.GetString()?.StartsWith(correlationPrefix + "/", StringComparison.Ordinal) != true) continue;
             if (row.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number) sum += cost.GetDecimal();

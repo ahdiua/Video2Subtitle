@@ -1,0 +1,149 @@
+using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
+using Video2Subtitle.Core.Settings;
+using Xunit;
+
+namespace Video2Subtitle.Core.Tests;
+
+public sealed class PipelineRunnerTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly StageName[] Stages = Enum.GetValues<StageName>();
+
+    private sealed class FakeStages : IProgress<PipelineProgress>, IPipelineStages
+    {
+        internal readonly List<StageName> Work = [];
+        internal readonly List<PipelineProgress> Events = [];
+        internal readonly Dictionary<StageName, string> Saved = [];
+        internal readonly HashSet<LlmCostBudget> Budgets = [];
+        internal Action<StageName>? During;
+        internal bool Charge, CloudSubmitted;
+        internal int Submitted;
+
+        private StageName? checkpoint;
+        internal PipelineRunner Runner => new(new AppSettings(), this);
+        public void Report(PipelineProgress value) => Events.Add(value);
+        public IDisposable? LockRun(string video) => null;
+
+        public Task<bool> PrepareAsync(PipelineRun run, CancellationToken ct) =>
+            Task.FromResult(checkpoint.HasValue && checkpoint == run.Options.FromStage);
+
+        public Task SaveBatchCheckpointAsync(PipelineRun run, bool waiting, CancellationToken ct)
+        {
+            checkpoint = waiting ? run.Options.FromStage : null;
+            return Task.CompletedTask;
+        }
+
+        public async Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force,
+            Action<int, int, string, decimal> report, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            string hash = stage >= StageName.Analyze ? run.Options.TargetLanguage ?? "zh" : "source";
+            if (!force && Saved.GetValueOrDefault(stage) == hash)
+                return new(true, Files: stage == StageName.Export ? ["短片.ass"] : null);
+            Work.Add(stage);
+            During?.Invoke(stage);
+            ct.ThrowIfCancellationRequested();
+            if (Charge && stage is StageName.Segment or StageName.Analyze or StageName.Translate)
+            {
+                Budgets.Add(run.Budget);
+                await run.Budget.ReserveAsync(.2m, ct);
+                run.Budget.Settle(.2m, .2m);
+            }
+            if (run.Mode == TranslationMode.Batch && run.Options.NoWait && stage == StageName.Translate && !CloudSubmitted)
+            {
+                CloudSubmitted = true;
+                Submitted++;
+                return new(Waiting: true);
+            }
+            decimal stt = Charge && stage == StageName.Transcribe ? .03m : 0;
+            report(1, 2, "第一部分", stt);
+            report(2, 2, "第二部分", stt);
+            Saved[stage] = hash;
+            return new(OtherCost: stt, Files: stage == StageName.Export ? ["短片.ass"] : null);
+        }
+    }
+
+    [Fact]
+    public async Task CompletedStagesUseHashesAndFromStageForcesOnlySuffix()
+    {
+        var fake = new FakeStages();
+        var first = await fake.Runner.RunAsync("短片.mkv", new(), fake, Ct);
+        Assert.Equal(Stages, fake.Work);
+        Assert.Equal(Stages, fake.Events.Where(e => e.Event == PipelineEvent.Started).Select(e => e.Stage));
+        Assert.Equal(Stages, fake.Events.Where(e => e.Event == PipelineEvent.Ended).Select(e => e.Stage));
+        Assert.Equal(["短片.ass"], first.OutputFiles);
+        Assert.All(first.Stages.Values, s => Assert.Equal(StageStatus.Done, s));
+        fake.Work.Clear();
+        var replay = await fake.Runner.RunAsync("短片.mkv", new(), fake, Ct);
+        Assert.Empty(fake.Work);
+        Assert.Equal(first.OutputFiles, replay.OutputFiles);
+        await fake.Runner.RunAsync("短片.mkv", new(FromStage: StageName.Analyze), fake, Ct);
+        Assert.Equal(Stages.Where(s => s >= StageName.Analyze), fake.Work);
+        fake.Work.Clear();
+        await fake.Runner.RunAsync("短片.mkv", new(TargetLanguage: "en", FromStage: StageName.Export), fake, Ct);
+        Assert.Equal(Stages.Where(s => s >= StageName.Analyze), fake.Work);
+    }
+
+    [Fact]
+    public async Task CancellationResumesAtFirstUnfinishedStage()
+    {
+        var fake = new FakeStages();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        fake.During = s => { if (s == StageName.Segment) cancel.Cancel(); };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fake.Runner.RunAsync("短片.mkv", new(), fake, cancel.Token));
+        Assert.Equal(Stages.Take(3), fake.Saved.Keys);
+        fake.Work.Clear();
+        fake.During = null;
+        var result = await fake.Runner.RunAsync("短片.mkv", new(), fake, Ct);
+        Assert.Equal(PipelineOutcome.Completed, result.Outcome);
+        Assert.Equal(Stages.Skip(3), fake.Work);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BudgetSpansLlmStagesAndSttIsReportedSeparately(bool enough)
+    {
+        var fake = new FakeStages { Charge = true };
+        var result = await fake.Runner.RunAsync("短片.mkv", new(MaxCost: enough ? .60m : .59m), fake, Ct);
+        Assert.Single(fake.Budgets);
+        Assert.Equal(enough ? .63m : .43m, result.TotalCost);
+        Assert.Equal(enough ? PipelineOutcome.Completed : PipelineOutcome.Failed, result.Outcome);
+        Assert.Equal(enough ? StageStatus.Done : StageStatus.Failed, result.Stages[StageName.Translate]);
+        Assert.Equal(enough ? StageStatus.Done : StageStatus.Pending, result.Stages[StageName.Export]);
+        Assert.Equal(result.TotalCost, fake.Events.Last().TotalCost);
+        Assert.True(fake.Events.Zip(fake.Events.Skip(1)).All(p => p.First.TotalCost <= p.Second.TotalCost));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(StageName.Extract)]
+    [InlineData(StageName.Analyze)]
+    public async Task BatchNoWaitResumesCollectionBeforeExport(StageName? from)
+    {
+        var fake = new FakeStages();
+        var options = new PipelineOptions(FromStage: from, Batch: true, NoWait: true);
+        var waiting = await fake.Runner.RunAsync("短片.mkv", options, fake, Ct);
+        Assert.Equal(PipelineOutcome.WaitingForCloud, waiting.Outcome);
+        Assert.Equal(StageStatus.Running, waiting.Stages[StageName.Translate]);
+        Assert.Equal(StageStatus.Pending, waiting.Stages[StageName.Export]);
+        Assert.Empty(waiting.OutputFiles);
+        fake.Work.Clear();
+        var finished = await fake.Runner.RunAsync("短片.mkv", options, fake, Ct);
+        Assert.Equal([StageName.Translate, StageName.Export], fake.Work);
+        Assert.Equal(1, fake.Submitted);
+        Assert.Equal(PipelineOutcome.Completed, finished.Outcome);
+        Assert.Equal(["短片.ass"], finished.OutputFiles);
+    }
+
+    [Fact]
+    public async Task RejectsIncompatibleModesBeforeWork()
+    {
+        var fake = new FakeStages();
+        await Assert.ThrowsAsync<ArgumentException>(() => fake.Runner.RunAsync("短片.mkv", new(Batch: true, Realtime: true), fake, Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => fake.Runner.RunAsync("短片.mkv", new(NoWait: true), fake, Ct));
+        Assert.Empty(fake.Work);
+    }
+}

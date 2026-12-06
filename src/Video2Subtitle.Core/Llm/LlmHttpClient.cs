@@ -75,7 +75,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         TimeSpan? wait = null;
         decimal reservation = 0;
         var budget = request.Budget ?? Budget;
-        if (budget != null)
+        if (budget is { IsLimited: true })
         {
             if (!Settings.LlmPricing.TryGetValue(request.Route.Model, out var price) ||
                 price.Input <= 0 || price.Output <= 0 || price.RegionalMultiplier <= 0)

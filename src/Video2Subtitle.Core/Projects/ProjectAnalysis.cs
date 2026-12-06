@@ -13,6 +13,7 @@ public sealed record AnalysisResult(FilmBible Bible, Cue[] Cues, bool Skipped, b
 
 public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
+    internal Action<int, int>? PartProgress { get; init; }
     public async Task<AnalysisResult> RunAsync(string video, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         CancellationToken ct = default)
@@ -67,7 +68,8 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         {
             if (edited) return new(existing!, cues, true, true);
             progress?.Invoke(File.Exists(paths.Bible) ? "全片分析输入已更新，正在重新分析。" : "项目缺少 bible.json，正在进行全片分析。");
-            var analyzer = new FilmAnalyzer(client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths), route, prompt, budget);
+            var analyzer = new FilmAnalyzer(client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths), route, prompt, budget)
+                { PartProgress = PartProgress };
             var bible = await analyzer.AnalyzeAsync(parts, correlationPrefix, token);
             if (!evaluation)
             {

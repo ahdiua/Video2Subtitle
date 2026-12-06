@@ -19,7 +19,10 @@ public sealed record TranscriptionProgress(StageName Stage, int Completed = 0, i
     bool Cached = false, TimeSpan Elapsed = default, decimal Cost = 0, decimal TotalCost = 0);
 
 public sealed record TranscriptionResult(ProjectPaths Paths, Token[] Tokens, int ChunkCount, int CachedCount,
-    decimal Cost, int DuplicateCount, TimeSpan VadElapsed, TimeSpan SttElapsed, TimeSpan Elapsed);
+    decimal Cost, int DuplicateCount, TimeSpan VadElapsed, TimeSpan SttElapsed, TimeSpan Elapsed)
+{
+    public bool Skipped { get; init; }
+}
 
 internal sealed record VadInputs(string AudioHash, string Model, VadOptions Options);
 internal sealed record TranscribeInputs(string VadHash, long TargetChunkMs, SttOptions Options, int Version);
@@ -39,82 +42,115 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         var project = await store.OpenAsync(source, paths, ct);
         progress?.Report(new(StageName.Extract));
         await new ProjectExtraction(store, extractor).ExtractLockedAsync(source, project, paths, null, false, null, ct);
-        string audioHash = project.Stages[StageName.Extract].InputHash!;
-        var preset = options.Preset ?? project.Options.Preset;
-        var style = options.Style ?? (preset == Preset.Anime ? settings.Anime : settings.Lecture).TranscribeStyle;
-        var language = options.Language ?? project.Options.SourceLanguage;
-        if (style is not ("verbatim" or "clean")) throw new ArgumentException("转写风格必须是 verbatim 或 clean");
-        var stt = new SttOptions(project.Options.Stt.Model, language, style,
-            options.Keyterms?.Where(k => !string.IsNullOrWhiteSpace(k)).ToArray() ?? []);
-        project.Options = project.Options with { Preset = preset, SourceLanguage = language };
+        var vadTimer = Stopwatch.StartNew();
+        var (analysis, vadHash, cached) = await AnalyzeVadAsync(project, paths, options.Vad ?? new(), options.Force, progress, ct);
+        progress?.Report(new(StageName.Vad, 1, 1, Cached: cached, Elapsed: vadTimer.Elapsed));
+        return await TranscribeLockedAsync(project, paths, analysis, vadHash, options, false, progress, vadTimer.Elapsed, total, ct);
+    }
 
-        var vadOptions = options.Vad ?? new();
-        var vadHash = Hash(new VadInputs(audioHash, SileroVad.ModelVersion, vadOptions), SttJsonContext.Default.VadInputs);
-        var clock = Stopwatch.StartNew();
-        bool reuseVad = IsDone(StageName.Vad, vadHash) && File.Exists(paths.Vad);
-        VadResult? analysis = null;
-        if (reuseVad)
+    internal async Task<bool> RunVadAsync(string video, bool force, CancellationToken ct)
+    {
+        var source = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(source.FullName, source.Length);
+        using var lease = ProjectStore.Lock(paths);
+        var project = await store.OpenAsync(source, paths, ct);
+        var result = await AnalyzeVadAsync(project, paths, new(), force, null, ct);
+        return result.Cached;
+    }
+
+    private async Task<(VadResult Analysis, string Hash, bool Cached)> AnalyzeVadAsync(Project project, ProjectPaths paths,
+        VadOptions options, bool force, IProgress<TranscriptionProgress>? progress, CancellationToken ct)
+    {
+        string audioHash = CompletedHash(project, StageName.Extract);
+        var hash = Hash(new VadInputs(audioHash, SileroVad.ModelVersion, options), SttJsonContext.Default.VadInputs);
+        if (!force && IsDone(project, StageName.Vad, hash) && File.Exists(paths.Vad))
         {
             try
             {
                 var cached = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
-                if (cached.IsComplete()) analysis = cached;
+                if (cached.IsComplete()) return (cached, hash, true);
             }
             catch (JsonException) { /* 从项目音轨重新计算损坏的缓存。 */ }
-            reuseVad = analysis is not null;
         }
-        if (analysis is null)
+        progress?.Report(new(StageName.Vad));
+        var analysis = await store.RunStageAsync(project, StageName.Vad, hash, async token =>
         {
-            progress?.Report(new(StageName.Vad));
-            analysis = await RunStageAsync(StageName.Vad, vadHash, true, async () =>
-            {
-                var result = await vad.AnalyzeAsync(paths.Audio, vadOptions, ct);
-                await AtomicJson.WriteAsync(paths.Vad, result, SttJsonContext.Default.VadResult, ct);
-                return result;
-            });
-        }
-        var vadElapsed = clock.Elapsed;
-        progress?.Report(new(StageName.Vad, 1, 1, Cached: reuseVad, Elapsed: vadElapsed));
-        clock.Restart();
-        var hash = Hash(new TranscribeInputs(vadHash, options.TargetChunkMs, stt, 1), SttJsonContext.Default.TranscribeInputs);
-        var plan = ChunkPlanner.Plan(analysis, options.TargetChunkMs);
-        var worker = new ChunkTranscription(paths, audioHash, stt, analysis, options, extractor, transcriber, progress);
-        var merged = await RunStageAsync(StageName.Transcribe, hash, !IsDone(StageName.Transcribe, hash) || !File.Exists(paths.Tokens), async () =>
-        {
-            var result = await worker.RunAsync(plan, ct);
-            if (worker.CachedCount < worker.ChunkCount) project.InvalidateAfter(StageName.Transcribe);
-            await store.WriteTokensAsync(project, result.Tokens, ct);
+            var result = await vad.AnalyzeAsync(paths.Audio, options, token);
+            await AtomicJson.WriteAsync(paths.Vad, result, SttJsonContext.Default.VadResult, token);
             return result;
-        });
-        return new(paths, merged.Tokens, worker.ChunkCount, worker.CachedCount, worker.Cost,
-            merged.DuplicateCount, vadElapsed, clock.Elapsed, total.Elapsed);
+        }, ct);
+        return (analysis, hash, false);
+    }
 
-        bool IsDone(StageName stage, string input) => !options.Force && project.Stages.TryGetValue(stage, out var state)
-            && state.Status == StageStatus.Done && state.InputHash == input;
+    internal async Task<TranscriptionResult> RunSttAsync(string video, bool force,
+        IProgress<TranscriptionProgress>? progress, CancellationToken ct)
+    {
+        var total = Stopwatch.StartNew();
+        var source = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(source.FullName, source.Length);
+        using var lease = ProjectStore.Lock(paths);
+        var project = await store.OpenAsync(source, paths, ct);
+        string vadHash = CompletedHash(project, StageName.Vad);
+        var analysis = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
+        return await TranscribeLockedAsync(project, paths, analysis, vadHash, new(Force: force), true, progress, default, total, ct);
+    }
 
-        async Task<T> RunStageAsync<T>(StageName stage, string input, bool reset, Func<Task<T>> work)
+    private async Task<TranscriptionResult> TranscribeLockedAsync(Project project, ProjectPaths paths, VadResult analysis,
+        string vadHash, TranscriptionOptions options, bool reuseTokens, IProgress<TranscriptionProgress>? progress,
+        TimeSpan vadElapsed, Stopwatch total, CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        var preset = options.Preset ?? project.Options.Preset;
+        var style = options.Style ?? (preset == Preset.Anime ? settings.Anime : settings.Lecture).TranscribeStyle;
+        if (style is not ("verbatim" or "clean")) throw new ArgumentException("转写风格必须是 verbatim 或 clean");
+        var language = options.Language ?? project.Options.SourceLanguage;
+        var stt = new SttOptions(project.Options.Stt.Model, language, style,
+            options.Keyterms?.Where(k => !string.IsNullOrWhiteSpace(k)).ToArray() ?? []);
+        project.Options = project.Options with { Preset = preset, SourceLanguage = language };
+        var hash = Hash(new TranscribeInputs(vadHash, options.TargetChunkMs, stt, 1), SttJsonContext.Default.TranscribeInputs);
+        bool cached = !options.Force && IsDone(project, StageName.Transcribe, hash) && File.Exists(paths.Tokens);
+        if (cached && reuseTokens)
         {
-            if (reset) project.InvalidateAfter(stage);
             try
             {
-                project.Stages[stage] = new(StageStatus.Running, DateTimeOffset.UtcNow, input);
-                await store.SaveLockedAsync(project, ct);
-                var result = await work();
-                project.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow, input);
-                await store.SaveLockedAsync(project, ct);
-                return result;
+                var tokens = await store.ReadTokensAsync(project, ct);
+                return new(paths, tokens, 0, 0, 0, 0, vadElapsed, clock.Elapsed, total.Elapsed) { Skipped = true };
             }
-            catch (Exception ex)
-            {
-                bool cancelled = ex is OperationCanceledException;
-                project.Stages[stage] = new(cancelled ? StageStatus.Pending : StageStatus.Failed,
-                    DateTimeOffset.UtcNow, input, cancelled ? null : ex.Message);
-                project.InvalidateAfter(stage);
-                await store.SaveLockedAsync(project, CancellationToken.None);
-                throw;
-            }
+            catch (JsonException) { cached = false; }
+        }
+
+        var plan = ChunkPlanner.Plan(analysis, options.TargetChunkMs);
+        var worker = new ChunkTranscription(paths, CompletedHash(project, StageName.Extract), stt, analysis, options, extractor, transcriber, progress);
+        if (!cached) project.InvalidateAfter(StageName.Transcribe);
+        try
+        {
+            project.Stages[StageName.Transcribe] = new(StageStatus.Running, DateTimeOffset.UtcNow, hash);
+            await store.SaveLockedAsync(project, ct);
+            var merged = await worker.RunAsync(plan, ct);
+            if (worker.CachedCount < worker.ChunkCount) project.InvalidateAfter(StageName.Transcribe);
+            await store.WriteTokensAsync(project, merged.Tokens, ct);
+            project.Stages[StageName.Transcribe] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
+            await store.SaveLockedAsync(project, ct);
+            return new(paths, merged.Tokens, worker.ChunkCount, worker.CachedCount, worker.Cost, merged.DuplicateCount,
+                vadElapsed, clock.Elapsed, total.Elapsed);
+        }
+        catch (Exception ex)
+        {
+            bool cancelled = ex is OperationCanceledException;
+            project.Stages[StageName.Transcribe] = new(cancelled ? StageStatus.Pending : StageStatus.Failed,
+                DateTimeOffset.UtcNow, hash, cancelled ? null : ex.Message);
+            project.InvalidateAfter(StageName.Transcribe);
+            await store.SaveLockedAsync(project, CancellationToken.None);
+            throw;
         }
     }
+
+    private static bool IsDone(Project project, StageName stage, string hash) =>
+        project.Stages.GetValueOrDefault(stage) is { Status: StageStatus.Done } state && state.InputHash == hash;
+
+    private static string CompletedHash(Project project, StageName stage) =>
+        project.Stages.GetValueOrDefault(stage) is { Status: StageStatus.Done, InputHash: { } hash }
+            ? hash : throw new InvalidOperationException($"请先完成 {stage} 阶段。");
 
     private static string Hash<T>(T value, JsonTypeInfo<T> type) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, type)));

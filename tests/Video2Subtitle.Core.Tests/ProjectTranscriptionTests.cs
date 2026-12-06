@@ -4,6 +4,8 @@ using System.Text.Json;
 using Video2Subtitle.Core.Asr;
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Settings;
@@ -19,6 +21,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
     private readonly Api api = new();
     private readonly HttpClient client;
     private readonly ProjectStore store;
+    private readonly AppSettings settings;
     private readonly ProjectTranscription pipeline;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -27,7 +30,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         video = Path.Combine(dir.FullName, "sample.mkv");
         File.WriteAllBytes(video, [1]);
         Environment.SetEnvironmentVariable(env, Guid.NewGuid().ToString("N"));
-        var settings = new AppSettings { ProjectsRoot = dir.FullName, FfmpegPath = video, FfprobePath = video,
+        settings = new AppSettings { ProjectsRoot = dir.FullName, FfmpegPath = video, FfprobePath = video,
             OpenRouterKeyRef = new("env:" + env) };
         var locator = new ToolLocator(settings);
         store = new(settings, new MediaProbe(locator, runner));
@@ -142,6 +145,45 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Equal(2, runner.Decodes);
         Assert.Equal(0, (await pipeline.TranscribeAsync(video, lecture with { Keyterms = ["A"], Force = true }, null, Ct)).CachedCount);
         Assert.Equal(3, runner.Decodes);
+    }
+
+    [Fact]
+    public async Task PipelineReusesTokensAndForceSttLeavesVadCached()
+    {
+        var original = await pipeline.TranscribeAsync(video, new(), null, Ct);
+        int calls = api.Calls;
+        string raw = Assert.Single(Directory.GetFiles(original.Paths.Stt, "*.json", SearchOption.AllDirectories));
+        await File.WriteAllTextAsync(raw, "{}", Ct);
+        var cached = await pipeline.RunSttAsync(video, false, null, Ct);
+        Assert.True(cached.Skipped);
+        Assert.Equal(original.Tokens, cached.Tokens);
+        Assert.Equal(calls, api.Calls);
+        Assert.True(await pipeline.RunVadAsync(video, false, Ct));
+        Assert.False((await pipeline.RunSttAsync(video, true, null, Ct)).Skipped);
+        Assert.Equal(calls + 1, api.Calls);
+        Assert.Equal(1, runner.Decodes);
+    }
+
+    [Fact]
+    public async Task PipelinePersistsLanguageOptionsAndForcedBatchCheckpoint()
+    {
+        var stages = new ProjectStages(store, settings);
+        using var lease = stages.LockRun(video);
+        Assert.Throws<IOException>(() => stages.LockRun(video));
+        var options = new PipelineOptions(Preset.Lecture, "ja", "en", StageName.Segment, Batch: true);
+        var run = new PipelineRun(video, options, TranslationMode.Batch, new LlmCostBudget(1), "trial");
+        Assert.False(await stages.PrepareAsync(run, Ct));
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        Assert.Equal((Preset.Lecture, "ja", "en"), (project.Options.Preset, project.Options.SourceLanguage, project.Options.TargetLanguage));
+        project.Stages[StageName.Segment] = new(StageStatus.Done, DateTimeOffset.UtcNow, "split");
+        project.Stages[StageName.Translate] = new(StageStatus.Running, DateTimeOffset.UtcNow, "translate");
+        await store.SaveAsync(project, Ct);
+        await stages.SaveBatchCheckpointAsync(run, true, Ct);
+        var resumed = new ProjectStages(store, settings);
+        Assert.True(await resumed.PrepareAsync(run, Ct));
+        Assert.False(await resumed.PrepareAsync(run with { Options = options with { FromStage = StageName.Translate } }, Ct));
+        await resumed.SaveBatchCheckpointAsync(run, false, Ct);
+        Assert.False(await resumed.PrepareAsync(run, Ct));
     }
 
     public void Dispose()

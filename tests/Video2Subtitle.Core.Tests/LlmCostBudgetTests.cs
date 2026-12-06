@@ -33,6 +33,29 @@ public sealed class LlmCostBudgetTests
     }
 
     [Fact]
+    public async Task BatchLedgerIncludesOnlyNewCloudRowsAndKeepsUnknowns()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        string path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllLinesAsync(path, [
+                """{"mode":"batch","correlationId":"old/batch/a","cost":9}""",
+                """{"correlationId":"run/batch/analyze/1","cost":0.1}""",
+                """{"mode":"batch","correlationId":"run/batch/a","cost":0.25}""",
+                """{"mode":"batch","correlationId":"run/batch/b","httpStatus":200,"cost":null}"""
+            ], ct);
+            var (known, unknown) = await LlmCostBudget.ReadCostsAsync(path, "run/batch", true, ct);
+            var budget = new LlmCostBudget(.5m);
+            budget.Settle(0, .1m);
+            budget.RecordBatchCosts(known, unknown);
+            Assert.Equal((.35m, 1), (budget.KnownCost, budget.UnknownRows));
+            await Assert.ThrowsAsync<LlmBudgetException>(() => budget.ReserveAsync(.16m, ct));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public async Task SumIncludesPartialFailuresAndRetriesOnlyForSelectedCombination()
     {
         var ct = TestContext.Current.CancellationToken;

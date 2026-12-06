@@ -148,13 +148,14 @@ public sealed partial class ProjectTranslation
                 settings.LlmPricing.TryGetValue(route.Model, out var price);
                 if (price is not { Input: > 0, Output: > 0, BatchMultiplier: > 0, RegionalMultiplier: > 0 })
                 {
-                    if (budget != null) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
+                    if (budget is { IsLimited: true }) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
                     price = null;
                 }
                 var prior = inherit ? active : null;
                 active = new() { FormatVersion = 2, CloudHash = hash, Hash = hash, RunId = Guid.NewGuid().ToString("N"), Bucket = bucket.ToString(),
                     Location = location, Route = route, Price = price, Started = DateTimeOffset.UtcNow,
-                    Normalize = normalize, Chinese = chinese, Limit = budget?.Limit ?? prior?.Limit, AnalysisCost = prior?.AnalysisCost ?? budget?.Spent ?? 0m,
+                    Normalize = normalize, Chinese = chinese, Limit = budget is { IsLimited: true } ? budget.Limit : prior?.Limit,
+                    AnalysisCost = prior?.AnalysisCost ?? budget?.Spent ?? 0m,
                     ContinuedFrom = prior?.RunId, Accepted = prior == null ? [] : new(prior.Accepted), Discarded = prior?.Discarded ?? 0,
                     ReplacementRound = last?.Abandoned == true && inherit ? last.Number : null,
                     ConfirmedLegacyFiles = legacyNames,
@@ -168,7 +169,7 @@ public sealed partial class ProjectTranslation
             if (hasPlaceholders && !inherit && !force) progress?.Invoke("有未通过校验的原文占位条目，可用 --batch --resume-missing 只续译缺项。");
             force = false; // 等待期间绝不因 --force 重建同一轮。
             resumeMissing = false;
-            if (budget != null) active.Limit = budget.Limit;
+            if (budget is { IsLimited: true }) active.Limit = budget.Limit;
             string writeHash = WriteFingerprint(hash, active.RunId, cues, options, chinese);
             active.WriteHash = writeHash;
             Task Save() => AtomicJson.WriteAsync(stateFile, active, BatchTranslationData.Json.TranslationBatchRun, CancellationToken.None);

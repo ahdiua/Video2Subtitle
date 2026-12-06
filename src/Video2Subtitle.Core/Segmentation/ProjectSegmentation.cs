@@ -31,6 +31,7 @@ public sealed record SplitResult(Cue[] Cues, Cue[] BeforeDp, BatchDecision[] Bat
 public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
     internal Func<SplitFormat, string> LoadPrompt { get; init; } = LlmSplitter.LoadPrompt;
+    internal Action<int, int>? BatchProgress { get; init; }
 
     public async Task<SplitResult> RunAsync(string video, Preset? preset, bool noLlm, SplitFormat format,
         bool force, CancellationToken ct, bool evaluation = false, LlmRoute? routeOverride = null,
@@ -95,6 +96,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                         shortGroups.Add(group.Id);
                 var jobs = LlmSplitter.Batches(groups.Where(g => !shortGroups.Contains(g.Id))).ToArray();
                 batches = new BatchDecision[jobs.Length];
+                int finished = 0;
                 await Parallel.ForEachAsync(Enumerable.Range(0, jobs.Length), new ParallelOptions
                 {
                     CancellationToken = ct,
@@ -110,6 +112,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                             if (CacheMatches(saved, jobs[index], format))
                             {
                                 batches[index] = saved;
+                                BatchProgress?.Invoke(Interlocked.Increment(ref finished), jobs.Length);
                                 return;
                             }
                         }
@@ -117,6 +120,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                     }
                     batches[index] = await splitter.RunAsync(jobs[index], token, correlationPrefix);
                     if (!evaluation) await AtomicJson.WriteAsync(path, batches[index], SplitJson.Default.BatchDecision, CancellationToken.None);
+                    BatchProgress?.Invoke(Interlocked.Increment(ref finished), jobs.Length);
                 });
             }
             var choices = batches.SelectMany(b => b.Groups).ToDictionary(g => g.Id);

@@ -18,6 +18,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     bool normalize, LlmCostBudget? budget, bool chineseTarget = true)
 {
     internal const int SegmentCount = 4, BatchSize = 25;
+    internal Action? BatchCompleted { get; init; }
 
     internal async Task<TranslationSegmentResult> TranslateSegmentAsync(Cue[] cues, int start, int end, TranslationBatchCache? cache,
         bool force, string correlationPrefix, CancellationToken ct)
@@ -72,6 +73,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             }
             batches.Add(new(batch[0].Id, pending.Length, saved != null, firstPass, timer.ElapsedMilliseconds)
                 { DiscardedSourceFixes = discarded });
+            BatchCompleted?.Invoke();
         }
         return new(batches.ToArray());
     }

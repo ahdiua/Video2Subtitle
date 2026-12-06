@@ -1,0 +1,35 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Video2Subtitle.Core.Export;
+
+public sealed record SecondaryStyle(int? FontSize, string Color, string OutlineColor, decimal OutlineWidth, decimal Spacing, string FontName);
+
+public sealed record AssStyle(int FontSize, string PrimaryColor, string OutlineColor, decimal OutlineWidth,
+    bool Bold, decimal Spacing, int MarginBottom, SecondaryStyle? Secondary, string FontName)
+{
+    public int SecondaryFontSize => Secondary?.FontSize ?? (int)(FontSize * .7m);
+    internal SecondaryStyle SecondaryOrDefault => Secondary ?? new(null, "#ffffff", "#000000", 2m, .8m, FontName);
+
+    public static AssStyle Load(string preset)
+    {
+        if (preset is not ("ass-anime" or "ass-default"))
+            throw new ArgumentException($"未知字幕样式预设“{preset}”，可选 ass-anime 或 ass-default。");
+        using var resource = typeof(AssStyle).Assembly.GetManifestResourceStream($"Video2Subtitle.Core.Export.Presets.{preset}.json")
+            ?? throw new InvalidDataException($"缺少内置字幕样式预设 {preset}。");
+        return JsonSerializer.Deserialize(resource, ExportJson.Default.AssStyle)!;
+    }
+
+    public static string AssColor(string rgb)
+    {
+        if (rgb.Length != 7 || rgb[0] != '#' || !uint.TryParse(rgb.AsSpan(1), NumberStyles.AllowHexSpecifier,
+            CultureInfo.InvariantCulture, out uint color)) throw new FormatException($"字幕颜色须为 #RRGGBB：{rgb}");
+        return $"&H00{color & 255:X2}{(color >> 8) & 255:X2}{color >> 16:X2}";
+    }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(AssStyle))]
+[JsonSerializable(typeof(ExportInputs))]
+internal partial class ExportJson : JsonSerializerContext;

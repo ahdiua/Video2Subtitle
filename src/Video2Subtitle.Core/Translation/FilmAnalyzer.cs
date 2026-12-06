@@ -43,6 +43,8 @@ internal sealed class FilmAnalyzer(ILlmClient client, LlmRoute route, string pro
         if (part.Length > 0) yield return part.ToString();
     }
 
+    internal Action<int, int>? PartProgress { get; init; }
+
     internal async Task<FilmBible> AnalyzeAsync(string[] parts, string correlationPrefix, CancellationToken ct)
     {
         List<AnalysisAnswer> answers = [];
@@ -54,6 +56,7 @@ internal sealed class FilmAnalyzer(ILlmClient client, LlmRoute route, string pro
                 $"{correlationPrefix}/analyze/{i + 1}") { Budget = budget };
             var result = await client.GenerateJsonAsync(request, Schema, TranslationJson.Default.AnalysisAnswer, ct);
             answers.Add(result.Value);
+            PartProgress?.Invoke(i + 1, parts.Length);
         }
         return Merge(answers);
     }
