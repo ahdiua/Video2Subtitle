@@ -26,9 +26,9 @@ public sealed partial class ProjectTranslation
     private async Task<BatchTranslationResult> RunBatchCoreAsync(string video, bool noWait, bool force, bool resumeMissing,
         LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, CancellationToken ct)
     {
-        var bucket = GcsPath.Parse(settings.Vertex.BatchBucket);
         var route = routeOverride ?? settings.Translate;
-        if (route.Provider != LlmProvider.Vertex) throw new ArgumentException("--batch 仅支持 Vertex 路由。");
+        settings.ResolveTranslationMode(batch: true, realtime: false, route);
+        var bucket = GcsPath.Parse(settings.Vertex.BatchBucket);
         string location = settings.Vertex.BatchLocation;
         VertexBatchClient.ValidateLocation(location);
         if (settings.Vertex.BatchPollSeconds < 1) throw new ArgumentException("vertex.batchPollSeconds 必须为正数。");

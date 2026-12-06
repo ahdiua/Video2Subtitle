@@ -24,7 +24,7 @@ internal static class TranslationCommands
         var force = new Option<bool>("--force") { Description = analyze ? "重新生成全片参考，包括人工编辑的内容" : "重译自动译文，保留已编辑译文" };
         var dump = new Option<bool>("--dump") { Description = analyze ? "打印全片参考" : "按时间打印原文、译文、修正和标记" };
         var maxCost = SplitCommand.MaxCostOption();
-        var route = new Option<string?>("--route") { Description = "本次翻译路由 provider:model[:level]" };
+        var route = new Option<string?>("--route") { Description = "本次翻译路由 provider:model[:level[:tier]]" };
         var batch = new Option<bool>("--batch") { Description = "通过 Vertex batch prediction 翻译，按 batch 价格估算" };
         var realtime = new Option<bool>("--realtime") { Description = "强制实时翻译，与 --batch 互斥" };
         var resume = new Option<bool>("--resume-missing") { Description = "批量模式下继承失败任务结果与费用，只续译缺项，与 --force 互斥" };
@@ -44,7 +44,7 @@ internal static class TranslationCommands
             bool useBatch = false;
             try
             {
-                var selected = !analyze && r.GetValue(route) is { } value ? ParseRoute(value) : null;
+                var selected = !analyze && r.GetValue(route) is { } value ? LlmRoute.Parse(value) : null;
                 useBatch = !analyze && settings.ResolveTranslationMode(r.GetValue(batch), r.GetValue(realtime), selected) == TranslationMode.Batch;
                 if (!analyze && r.GetValue(resume) && (!useBatch || r.GetValue(force)))
                     throw new ArgumentException("--resume-missing 仅用于批量续译，与全量重译 --force 互斥。");
@@ -128,15 +128,6 @@ internal static class TranslationCommands
             }
         });
         return command;
-    }
-
-    internal static LlmRoute ParseRoute(string value, bool requireLevel = false)
-    {
-        string[] parts = value.Split(':', StringSplitOptions.TrimEntries);
-        if (parts.Length is < 2 or > 3 || requireLevel && parts.Length != 3 || parts.Any(string.IsNullOrWhiteSpace) ||
-            !Enum.TryParse<LlmProvider>(parts[0], true, out var provider) || !Enum.IsDefined(provider))
-            throw new ArgumentException(requireLevel ? "路由格式应为 provider:model:level" : "路由格式应为 provider:model[:level]");
-        return new(provider, parts[1], parts.ElementAtOrDefault(2));
     }
 
     internal static Command Batch()

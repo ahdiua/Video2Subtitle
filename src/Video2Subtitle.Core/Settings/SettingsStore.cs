@@ -34,10 +34,21 @@ public sealed class SettingsStore(string? filePath = null)
                 if (root[preset] is JsonObject options) FillMissing(options, defaults[preset]!.AsObject());
             if (root["vertex"] is not JsonObject configuredVertex) throw new JsonException("vertex 设置必须为 JSON 对象");
             FillMissing(configuredVertex, defaults["vertex"]!.AsObject());
+            if (root["aiStudio"] is not JsonObject aiStudio) throw new JsonException("aiStudio 设置必须为 JSON 对象");
+            FillMissing(aiStudio, defaults["aiStudio"]!.AsObject());
             if (root["llmPricing"] is JsonObject prices)
                 foreach (var (_, value) in prices)
-                    if (value is JsonObject price && !price.ContainsKey("batchMultiplier")) price["batchMultiplier"] = .5m;
-            return root.Deserialize(V2sJsonContext.Default.AppSettings)!;
+                    if (value is JsonObject price)
+                    {
+                        price["batchMultiplier"] ??= .5m;
+                        price["flexMultiplier"] ??= .5m;
+                        price["priorityMultiplier"] ??= 2m;
+                    }
+            var settings = root.Deserialize(V2sJsonContext.Default.AppSettings)!;
+            settings.Translate.ValidateServiceTier();
+            settings.Analyze.ValidateServiceTier();
+            settings.Split.ValidateServiceTier();
+            return settings;
         }
         catch (FileNotFoundException) { return new(); }
         catch (DirectoryNotFoundException) { return new(); }

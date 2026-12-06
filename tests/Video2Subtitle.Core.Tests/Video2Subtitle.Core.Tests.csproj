@@ -8,6 +8,7 @@
   <ItemGroup>
     <None Update="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Video2Subtitle.Core\Video2Subtitle.Core.csproj" />
+    <ProjectReference Include="..\..\src\Video2Subtitle.Cli\Video2Subtitle.Cli.csproj" />
     <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

@@ -32,7 +32,7 @@ internal static class EvalSplitCommand
             var combos = (from route in r.GetValue(routes)!.Split(',', StringSplitOptions.TrimEntries).Distinct()
                           where !route.Equals("dp", StringComparison.OrdinalIgnoreCase)
                           from format in r.GetValue(formats)!.Split(',', StringSplitOptions.TrimEntries).Distinct()
-                          select (Route: TranslationCommands.ParseRoute(route, requireLevel: true), Format: format.ToLowerInvariant() switch
+                          select (Route: LlmRoute.Parse(route, requireLevel: true), Format: format.ToLowerInvariant() switch
                           {
                               "pipe" => SplitFormat.Pipe,
                               "ids" => SplitFormat.Ids,
@@ -97,7 +97,10 @@ internal static class EvalSplitCommand
                 var all = new List<(string Name, Summary S)>();
                 Row("纯 DP", [baseline], 1, false);
                 foreach (var (key, observations) in results)
-                    Row($"{key.Route.Provider}/{key.Route.Model}/{key.Route.ThinkingLevel} {key.Format}", observations, repeats, key.Format == SplitFormat.Pipe);
+                {
+                    string tier = key.Route.Provider == LlmProvider.AiStudio ? $"/{key.Route.ServiceTier}" : "";
+                    Row($"{key.Route.Provider}/{key.Route.Model}/{key.Route.ThinkingLevel}{tier} {key.Format}", observations, repeats, key.Format == SplitFormat.Pipe);
+                }
                 void Row(string name, List<Observation> observations, int target, bool pipe)
                 {
                     if (observations.Count == 0)

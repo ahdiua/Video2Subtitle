@@ -33,10 +33,14 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
     protected abstract JsonObject Payload(LlmRequest request, LlmSchema schema);
     protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct);
     protected abstract LlmCompletion Parse(JsonObject body);
+    internal virtual TimeSpan RequestTimeout(LlmRoute route) => TimeSpan.FromSeconds(300);
+    protected virtual void SetHeaders(HttpRequestMessage message, LlmRoute route, LlmEndpoint endpoint) =>
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
 
     public async Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        request.Route.ValidateServiceTier();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxOutputTokens);
         if (!Enum.IsDefined(request.Purpose)) throw new ArgumentException("未知调用用途");
         if (request.CorrelationId == null) request = request with { CorrelationId = Guid.NewGuid().ToString("N") };
@@ -45,7 +49,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         int preferenceMinutes = request.Route.Provider == LlmProvider.Vertex ? Settings.Vertex.PreferredFallbackMinutes : 0;
         ArgumentOutOfRangeException.ThrowIfNegative(preferenceMinutes);
         var retry = new LlmRetryPlan(request.Route.Provider, Settings.Vertex,
-            preferenceMinutes > 0 ? RegionPreferences.Get(request.Route, preferenceMinutes) : null);
+            preferenceMinutes > 0 ? RegionPreferences.Get(request.Route, preferenceMinutes) : null, Settings.AiStudio);
         for (int attempt = 1; ; attempt++)
         {
             string location = retry.Location;
@@ -65,10 +69,15 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         JsonTypeInfo<T> type, string payload, int attempt, LlmRetryPlan retry, Stopwatch total, CancellationToken ct)
     {
         bool router = request.Route.Provider == LlmProvider.OpenRouter;
+        bool aiStudio = request.Route.Provider == LlmProvider.AiStudio;
         string location = retry.Location;
+        string? loggedLocation = request.Route.Provider == LlmProvider.Vertex ? location : null;
+        bool regional = loggedLocation is not (null or "global");
+        var attemptTimeout = RequestTimeout(request.Route);
         using var lease = await LlmRouteLimiter.EnterAsync(request.Route, location, Settings.LlmMaxConcurrency, ct);
         int? status = null;
         string? raw = null, error = null;
+        string? actualTier = null;
         string outcome = "失败";
         LlmCompletion? completion = null;
         decimal? cost = null;
@@ -78,13 +87,13 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         if (budget is { IsLimited: true })
         {
             if (!Settings.LlmPricing.TryGetValue(request.Route.Model, out var price) ||
-                price.Input <= 0 || price.Output <= 0 || price.RegionalMultiplier <= 0)
+                price.Input <= 0 || price.Output <= 0 || !aiStudio && price.RegionalMultiplier <= 0)
                 throw new LlmBudgetException("模型没有可用于预算控制的单价");
-            reservation = price.Estimate(ExpectedUsage(request, payload), !router && location != "global");
+            reservation = price.Estimate(ExpectedUsage(request, payload), regional, request.Route.ServiceTier);
             await budget.ReserveAsync(reservation, ct);
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(300));
+        timeout.CancelAfter(attemptTimeout);
         using var message = new HttpRequestMessage();
         LlmEndpoint endpoint;
         try
@@ -93,7 +102,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             message.Method = HttpMethod.Post;
             message.RequestUri = endpoint.Uri;
             message.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
+            SetHeaders(message, request.Route, endpoint);
         }
         catch
         {
@@ -106,6 +115,8 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         {
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             status = (int)response.StatusCode;
+            if (aiStudio && response.Headers.TryGetValues("x-gemini-service-tier", out var values) && values.FirstOrDefault() is { } header)
+                actualTier = HttpDiagnostics.Summary(header.Trim(), endpoint.Token);
             raw = await response.Content.ReadAsStringAsync(timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
@@ -124,7 +135,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
 
                 cost = completion.Cost;
                 if (cost == null && completion.Usage != null && Settings.LlmPricing.TryGetValue(request.Route.Model, out var price))
-                    cost = price.Estimate(completion.Usage, !router && location != "global");
+                    cost = price.Estimate(completion.Usage, regional, LlmRoute.TryParseTier(actualTier, out var tier) ? tier : request.Route.ServiceTier);
 
                 ValidateFinish(completion, endpoint.Token);
 
@@ -132,7 +143,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 outcome = "完成";
                 return (new(value, completion.Text, completion.Usage ?? new(0, 0, 0, 0), cost,
                     total.Elapsed, request.Route.Model, completion.Version, completion.Finish, attempt)
-                    { Location = router ? null : location, RetryWait = retry.TotalWait }, TimeSpan.Zero);
+                    { Location = loggedLocation, RetryWait = retry.TotalWait, ActualServiceTier = actualTier }, TimeSpan.Zero);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -150,6 +161,11 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         catch (Exception ex)
         {
             error = HttpDiagnostics.Summary(ex.Message, endpoint.Token);
+            if (ex.ToString().Contains(endpoint.Token, StringComparison.Ordinal))
+            {
+                if (ex is HttpRequestException httpError) throw new HttpRequestException(error, null, httpError.StatusCode);
+                throw new InvalidOperationException(error);
+            }
             throw;
         }
         finally
@@ -159,8 +175,10 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 request.Route.Provider.ToString().ToLowerInvariant(), request.Route.Model, completion?.Version,
                 router ? null : request.Route.ThinkingLevel?.ToUpperInvariant(), request.CorrelationId, attempt, status,
                 clock.ElapsedMilliseconds, completion?.Usage ?? new(0, 0, 0, 0), cost, completion?.Finish,
-                wait.HasValue ? "重试" : outcome, error, null, router ? null : location, (long)(wait?.TotalMilliseconds ?? 0),
-                location == retry.Location ? null : retry.Location, retry.PreferredLocation), payload, raw, endpoint.Token);
+                wait.HasValue ? "重试" : outcome, error, null, loggedLocation, (long)(wait?.TotalMilliseconds ?? 0),
+                location == retry.Location ? null : retry.Location, retry.PreferredLocation,
+                RequestedServiceTier: aiStudio ? request.Route.ServiceTier.ToString().ToLowerInvariant() : null,
+                ActualServiceTier: actualTier), payload, raw, endpoint.Token);
         }
         return (null, wait!.Value);
     }
@@ -189,7 +207,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             LlmPurpose.Split or LlmPurpose.Ping => SplitAndPingOutputTokens,
             _ => throw new ArgumentOutOfRangeException(nameof(request))
         };
-        if (request.Route.Provider == LlmProvider.Vertex && request.Route.ThinkingLevel?.ToUpperInvariant() is "HIGH" or "XHIGH")
+        if (request.Route.Provider is LlmProvider.Vertex or LlmProvider.AiStudio && request.Route.ThinkingLevel?.ToUpperInvariant() is "HIGH" or "XHIGH")
             expected *= 2;
         return Math.Min(request.MaxOutputTokens, expected);
     }

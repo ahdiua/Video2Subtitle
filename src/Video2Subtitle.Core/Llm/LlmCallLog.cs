@@ -15,7 +15,9 @@ internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Pr
     string? Location, long RetryDelayMs, string? NextLocation, string? PreferredLocation = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? JobName = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BatchEntry = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BatchEntry = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RequestedServiceTier = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ActualServiceTier = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]
@@ -78,7 +80,7 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         {
             foreach (var name in obj.Select(p => p.Key).ToArray())
             {
-                if (name.ToLowerInvariant() is "authorization" or "access_token" or "refresh_token" or "private_key" or "api_key")
+                if (name.ToLowerInvariant() is "authorization" or "access_token" or "refresh_token" or "private_key" or "api_key" or "x-goog-api-key")
                 {
                     obj.Remove(name);
                     continue;

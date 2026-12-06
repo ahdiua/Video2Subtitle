@@ -14,7 +14,7 @@ namespace Video2Subtitle.Core.Tests;
 [JsonSerializable(typeof(JsonElement))]
 internal partial class LlmTestJson : JsonSerializerContext;
 
-public sealed class LlmClientTests : IDisposable
+public sealed partial class LlmClientTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-llm-");
     private readonly string key = Guid.NewGuid().ToString("N");
@@ -460,5 +460,9 @@ public sealed class LlmClientTests : IDisposable
         Assert.DoesNotContain("PRIVATE KEY", ex.ToString());
     }
 
-    public void Dispose() => directory.Delete(true);
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable(studioEnvironment, null);
+        directory.Delete(true);
+    }
 }

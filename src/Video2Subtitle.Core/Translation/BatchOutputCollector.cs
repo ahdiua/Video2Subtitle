@@ -169,7 +169,7 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         {
             if (row["response"] is JsonObject response)
             {
-                completion = VertexGeminiClient.ParseResponse(response);
+                completion = GeminiClient.ParseResponse(response);
                 if (!hasUsage) completion = completion with { Usage = null };
             }
             if (failed || completion == null) outcome = "失败行";

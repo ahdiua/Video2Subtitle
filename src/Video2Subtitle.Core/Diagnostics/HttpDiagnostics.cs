@@ -27,7 +27,7 @@ internal static partial class HttpDiagnostics
     [GeneratedRegex(@"(?i)(?:authorization\s*:\s*)?bearer\s+[^\s""',}]+|sk-or-[a-z0-9_-]+|ya29\.[a-z0-9._-]+|-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)")]
     private static partial Regex Credentials();
 
-    [GeneratedRegex(@"(?i)(""(?:(?:access|refresh|id)_token|private_key|api_key|authorization)""\s*:\s*"")[^""]*")]
+    [GeneratedRegex(@"(?i)(""(?:(?:access|refresh|id)_token|private_key|api_key|authorization|x-goog-api-key)""\s*:\s*""|\bx-goog-api-key\s*:\s*)[^""\r\n]*")]
     private static partial Regex SecretFields();
 
     [GeneratedRegex(@"[a-zA-Z0-9+/=]{100,}")]

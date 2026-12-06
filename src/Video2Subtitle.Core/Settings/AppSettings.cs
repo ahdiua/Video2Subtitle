@@ -2,15 +2,41 @@ using System.Text.Json.Serialization;
 
 namespace Video2Subtitle.Core.Settings;
 
-public enum LlmProvider { Vertex, OpenRouter }
+public enum LlmProvider { Vertex, OpenRouter, AiStudio }
+public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch }
 public enum SttProvider { OpenRouter }
 public enum SubtitleLayout { TranslationAbove, SourceAbove, TranslationOnly, SourceOnly }
 
-public sealed record LlmRoute(LlmProvider Provider, string Model, string? ThinkingLevel = null, double? Temperature = null)
+public sealed record LlmRoute(LlmProvider Provider, string Model, string? ThinkingLevel = null, double? Temperature = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ServiceTier ServiceTier = ServiceTier.Standard)
 {
     public static LlmRoute AnalysisDefault { get; } = new(LlmProvider.Vertex, "gemini-4-argon", "MEDIUM");
     public static LlmRoute SplitDefault { get; } = new(LlmProvider.Vertex, "gemini-3.5-flash-lite", "MINIMAL");
+
+    public void ValidateServiceTier()
+    {
+        if (!Enum.IsDefined(ServiceTier)) throw new ArgumentException("服务档位应为 Standard、Flex 或 Priority。");
+        if (Provider != LlmProvider.AiStudio && ServiceTier != ServiceTier.Standard)
+            throw new ArgumentException($"{ServiceTier} 只在 AI Studio 提供。");
+    }
+
+    public static LlmRoute Parse(string value, bool requireLevel = false)
+    {
+        string[] parts = value.Split(':', StringSplitOptions.TrimEntries);
+        if (parts.Length is < 2 or > 4 || requireLevel && parts.Length < 3 || parts.Any(string.IsNullOrWhiteSpace) ||
+            !Enum.GetNames<LlmProvider>().Contains(parts[0], StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException(requireLevel ? "路由格式应为 provider:model:level[:tier]" : "路由格式应为 provider:model[:level[:tier]]");
+        var tier = ServiceTier.Standard;
+        if (parts.Length == 4 && !TryParseTier(parts[3], out tier))
+            throw new ArgumentException("服务档位应为 Standard、Flex 或 Priority。");
+        var route = new LlmRoute(Enum.Parse<LlmProvider>(parts[0], true), parts[1], parts.ElementAtOrDefault(2), ServiceTier: tier);
+        route.ValidateServiceTier();
+        return route;
+    }
+
+    internal static bool TryParseTier(string? value, out ServiceTier tier) =>
+        Enum.TryParse(value, true, out tier) && Enum.IsDefined(tier) && tier.ToString().Equals(value, StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record SttRoute(SttProvider Provider = SttProvider.OpenRouter, string Model = "microsoft/mai-transcribe-2.5");
@@ -44,7 +70,11 @@ public sealed record AppSettings
         if (batch && realtime) throw new ArgumentException("--batch 与 --realtime 互斥。");
         var mode = batch ? TranslationMode.Batch : realtime ? TranslationMode.Realtime : TranslationMode;
         if (!Enum.IsDefined(mode)) throw new ArgumentException("translationMode 应为 Realtime 或 Batch。");
-        if (mode == TranslationMode.Batch && (routeOverride ?? Translate).Provider != LlmProvider.Vertex)
+        var route = routeOverride ?? Translate;
+        route.ValidateServiceTier();
+        if (mode == TranslationMode.Batch && route.Provider == LlmProvider.AiStudio)
+            throw new ArgumentException("批量翻译仅支持 Vertex。AI Studio 可用 --realtime 配合 Flex 档，同样享受五折价格，并保留前文已译上下文。");
+        if (mode == TranslationMode.Batch && route.Provider != LlmProvider.Vertex)
             throw new ArgumentException("批量翻译需要 Vertex 路由，请修改翻译路由或指定 --realtime。");
         return mode;
     }
@@ -54,6 +84,7 @@ public sealed record AppSettings
     public string ProjectsRoot { get; init; } = Path.Combine(SettingsStore.AppDirectory, "projects");
     public SecretRef OpenRouterKeyRef { get; init; } = new("env:OR_API");
     public VertexSettings Vertex { get; init; } = new();
+    public AiStudioSettings AiStudio { get; init; } = new();
     public Dictionary<string, LlmPricing> LlmPricing { get; init; } = Settings.LlmPricing.Defaults();
     public bool LogLlmBodies { get; init; } = true;
     public int LlmMaxConcurrency { get; init; } = 4;
@@ -66,6 +97,14 @@ public sealed record AppSettings
         TranscribeStyle = "clean", NormalizeChinesePunctuation = false };
     public SubtitleLayout Layout { get; init; } = SubtitleLayout.TranslationAbove;
     public string StylePreset { get; init; } = "ass-anime";
+}
+
+public sealed record AiStudioSettings
+{
+    public SecretRef ApiKey { get; init; } = new("env:GEMINI_API_KEY");
+    public int FlexTimeoutSeconds { get; init; } = 900;
+    public int MaxAttempts { get; init; } = 5;
+    public int RetryWaitBudgetSeconds { get; init; } = 300;
 }
 
 public sealed record VertexSettings

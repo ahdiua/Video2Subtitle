@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.App.ViewModels;
 
@@ -88,8 +89,21 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     public string[] ThinkingLevels => SettingsViewModel.ThinkingLevelNames;
 
+    public string[] ServiceTiers { get; } = Enum.GetNames<ServiceTier>();
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAiStudio))]
     public partial int ProviderIndex { get; set; }
+
+    public bool IsAiStudio => ProviderIndex == (int)LlmProvider.AiStudio;
+
+    partial void OnProviderIndexChanged(int value)
+    {
+        if (value != (int)LlmProvider.AiStudio) ServiceTierIndex = (int)ServiceTier.Standard;
+    }
+
+    [ObservableProperty]
+    public partial int ServiceTierIndex { get; set; }
 
     [ObservableProperty]
     public partial string Model { get; set; } = "";
@@ -117,7 +131,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial string SttModel { get; set; } = "microsoft/mai-transcribe-2.5";
 
     // ---- 大模型 ----
-    internal static readonly string[] ProviderNames = ["Vertex AI", "OpenRouter"];
+    internal static readonly string[] ProviderNames = ["Vertex AI", "OpenRouter", "AI Studio"];
 
     internal static readonly string[] ThinkingLevelNames = ["MINIMAL", "LOW", "MEDIUM", "HIGH"];
 
@@ -126,6 +140,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string[] ThinkingLevels => ThinkingLevelNames;
 
     public ObservableCollection<LlmRouteRow> Routes { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AiStudioKeyStatus))]
+    public partial string AiStudioKeyRef { get; set; } = "env:GEMINI_API_KEY";
+
+    public string AiStudioKeyStatus => AiStudioKeyRef.StartsWith("env:", StringComparison.Ordinal) ||
+        AiStudioKeyRef.StartsWith("dpapi:", StringComparison.Ordinal) ? new SecretRef(AiStudioKeyRef).ToString() :
+        "请填写环境变量引用（如 env:GEMINI_API_KEY）或 DPAPI 密文。";
 
     [ObservableProperty]
     public partial string VertexCredentialsPath { get; set; } = "";

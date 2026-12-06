@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Video2Subtitle.Core\Video2Subtitle.Core.csproj" />
     <PackageReference Include="System.CommandLine" />
+    <InternalsVisibleTo Include="Video2Subtitle.Core.Tests" />
   </ItemGroup>
 </Project>

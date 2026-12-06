@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Video2Subtitle.Core.Diagnostics;
@@ -9,6 +10,7 @@ namespace Video2Subtitle.Core.Llm;
 internal sealed class LlmRetryPlan
 {
     private readonly bool vertex;
+    private readonly bool aiStudio;
     private readonly string[] locations;
     private readonly int quotaAttempts;
     private readonly TimeSpan budget;
@@ -18,9 +20,21 @@ internal sealed class LlmRetryPlan
     internal bool SwitchedAfterQuota { get; private set; }
     internal TimeSpan TotalWait { get; private set; }
 
-    internal LlmRetryPlan(LlmProvider provider, VertexSettings settings, string? preferredLocation = null)
+    internal LlmRetryPlan(LlmProvider provider, VertexSettings settings, string? preferredLocation = null,
+        AiStudioSettings? studio = null)
     {
         vertex = provider == LlmProvider.Vertex;
+        aiStudio = provider == LlmProvider.AiStudio;
+        if (aiStudio)
+        {
+            studio ??= new();
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(studio.MaxAttempts);
+            ArgumentOutOfRangeException.ThrowIfNegative(studio.RetryWaitBudgetSeconds);
+            quotaAttempts = studio.MaxAttempts;
+            budget = TimeSpan.FromSeconds(studio.RetryWaitBudgetSeconds);
+            locations = [""];
+            return;
+        }
         if (vertex)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(settings.RateLimitMaxAttempts);
@@ -41,6 +55,13 @@ internal sealed class LlmRetryPlan
     internal TimeSpan? Next(int? status, string? body = null, RetryConditionHeaderValue? retryAfter = null)
     {
         regionFailures++;
+        if (aiStudio)
+        {
+            if (regionFailures >= quotaAttempts || status is not (null or 408 or 429 or >= 500)) return null;
+            var wait = RetryInfo(body) ?? retryAfter?.Delta ?? (retryAfter?.Date - DateTimeOffset.UtcNow)
+                ?? FullJitter(regionFailures, Random.Shared.NextDouble());
+            return Reserve(wait < TimeSpan.Zero ? TimeSpan.Zero : wait);
+        }
         if (vertex && (status == 429 || status.HasValue && ResourceExhausted(body)))
         {
             quotaFailures++;
@@ -92,5 +113,30 @@ internal sealed class LlmRetryPlan
                 && status.ValueKind == JsonValueKind.String && status.GetString() == "RESOURCE_EXHAUSTED";
         }
         catch (JsonException) { return false; }
+    }
+
+    private static TimeSpan? RetryInfo(string? body)
+    {
+        if (body == null || !body.Contains("google.rpc.RetryInfo", StringComparison.Ordinal)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("error", out var error) ||
+                error.ValueKind != JsonValueKind.Object || !error.TryGetProperty("details", out var details) ||
+                details.ValueKind != JsonValueKind.Array) return null;
+            foreach (var detail in details.EnumerateArray())
+            {
+                if (detail.ValueKind != JsonValueKind.Object || !detail.TryGetProperty("@type", out var type) ||
+                    type.ValueKind != JsonValueKind.String || !type.ValueEquals("type.googleapis.com/google.rpc.RetryInfo") ||
+                    !detail.TryGetProperty("retryDelay", out var delay) ||
+                    delay.ValueKind != JsonValueKind.String || delay.GetString() is not { } value || !value.EndsWith('s') ||
+                    !decimal.TryParse(value.AsSpan(0, value.Length - 1), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var seconds))
+                    continue;
+                return seconds >= (decimal)long.MaxValue / TimeSpan.TicksPerSecond ? TimeSpan.MaxValue :
+                    TimeSpan.FromTicks((long)(seconds * TimeSpan.TicksPerSecond));
+            }
+        }
+        catch (JsonException) { }
+        return null;
     }
 }

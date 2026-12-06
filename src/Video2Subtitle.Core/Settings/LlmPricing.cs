@@ -3,12 +3,20 @@ using Video2Subtitle.Core.Llm;
 namespace Video2Subtitle.Core.Settings;
 
 public sealed record LlmPricing(decimal Input, decimal Output, decimal? CachedInput = null, decimal RegionalMultiplier = 1m,
-    decimal BatchMultiplier = .5m)
+    decimal BatchMultiplier = .5m, decimal FlexMultiplier = .5m, decimal PriorityMultiplier = 2m)
 {
-    public decimal Estimate(LlmUsage usage, bool regional = false) =>
+    public decimal Estimate(LlmUsage usage, bool regional = false, ServiceTier tier = ServiceTier.Standard) =>
         ((usage.Input - usage.Cached) * Input + usage.Cached * (CachedInput ?? Input)
             + ((decimal)usage.Output + usage.Thoughts) * Output)
-        * (regional ? RegionalMultiplier : 1m) / 1_000_000m;
+        * (regional ? RegionalMultiplier : 1m) * TierMultiplier(tier) / 1_000_000m;
+
+    internal decimal TierMultiplier(ServiceTier tier) => tier switch
+    {
+        ServiceTier.Standard => 1m,
+        ServiceTier.Flex when FlexMultiplier > 0 => FlexMultiplier,
+        ServiceTier.Priority when PriorityMultiplier > 0 => PriorityMultiplier,
+        _ => throw new ArgumentException("服务档位的价格系数必须为正数。")
+    };
 
     public decimal EstimateBatch(LlmUsage usage, bool regional = false) =>
         (((usage.Input - usage.Cached) * Input + ((decimal)usage.Output + usage.Thoughts) * Output) * BatchMultiplier

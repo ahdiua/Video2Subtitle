@@ -14,6 +14,62 @@ public sealed class SettingsAndModelsTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task OldSettingsGainAiStudioDefaultsAndRoundTripNonstandardRoute()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, """{"translate":{"provider":"Vertex","model":"gemini-4-argon"},"llmPricing":{"custom":{"input":3,"output":8}}}""", Ct);
+        var settings = await store.LoadAsync(Ct);
+        var defaults = JsonSerializer.SerializeToElement(settings, Json.AppSettings);
+        Assert.Equal("env:GEMINI_API_KEY", defaults.GetProperty("aiStudio").GetProperty("apiKey").GetString());
+        Assert.Equal(900, settings.AiStudio.FlexTimeoutSeconds);
+        Assert.Equal(ServiceTier.Standard, settings.Translate.ServiceTier);
+        Assert.False(defaults.GetProperty("translate").TryGetProperty("serviceTier", out _));
+        Assert.Equal((.5m, 2m), (settings.LlmPricing["custom"].FlexMultiplier, settings.LlmPricing["custom"].PriorityMultiplier));
+        await File.WriteAllTextAsync(store.FilePath, """{"aiStudio":{"maxAttempts":2}}""", Ct);
+        settings = await store.LoadAsync(Ct);
+        Assert.Equal((2, 900, 300), (settings.AiStudio.MaxAttempts, settings.AiStudio.FlexTimeoutSeconds, settings.AiStudio.RetryWaitBudgetSeconds));
+        var route = LlmRoute.Parse("aistudio:gemini-4-argon:MEDIUM:flex");
+        await store.SaveAsync(settings with { Translate = route }, Ct);
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(store.FilePath, Ct));
+        var configured = saved.RootElement.GetProperty("translate");
+        Assert.Equal("AiStudio", configured.GetProperty("provider").GetString());
+        Assert.Equal("Flex", configured.GetProperty("serviceTier").GetString());
+        Assert.Equal(route, (await store.LoadAsync(Ct)).Translate);
+    }
+
+    [Theory]
+    [InlineData("vertex:model", LlmProvider.Vertex, null, ServiceTier.Standard)]
+    [InlineData("openrouter:google/model:LOW", LlmProvider.OpenRouter, "LOW", ServiceTier.Standard)]
+    [InlineData("aistudio:gemini-4-argon:MEDIUM:flex", LlmProvider.AiStudio, "MEDIUM", ServiceTier.Flex)]
+    [InlineData("AiStudio:gemini-4-argon:LOW:PRIORITY", LlmProvider.AiStudio, "LOW", ServiceTier.Priority)]
+    public void CliRouteParsesProviderLevelAndTier(string value, LlmProvider provider, string? level, ServiceTier tier)
+    {
+        var route = LlmRoute.Parse(value);
+        Assert.Equal((provider, level, tier), (route.Provider, route.ThinkingLevel, route.ServiceTier));
+    }
+
+    [Theory]
+    [InlineData("vertex:gemini-4-argon:MEDIUM:flex", "Flex 只在 AI Studio")]
+    [InlineData("openrouter:google/model:HIGH:flex", "Flex 只在 AI Studio")]
+    [InlineData("vertex:gemini-4-argon:LOW:priority", "Priority 只在 AI Studio")]
+    [InlineData("aistudio:model:LOW:fast", "服务档位")]
+    public void CliRouteRejectsUnsupportedTier(string route, string message) =>
+        Assert.Contains(message, Assert.Throws<ArgumentException>(() => LlmRoute.Parse(route)).Message);
+
+    [Fact]
+    public void AiStudioBatchSelectionExplainsFlexAndRealtimeContext()
+    {
+        var settings = new AppSettings { TranslationMode = TranslationMode.Batch,
+            Translate = LlmRoute.Parse("aistudio:gemini-4-argon:MEDIUM:priority") };
+        string hint = Assert.Throws<ArgumentException>(() => settings.ResolveTranslationMode(false, false)).Message;
+        Assert.Contains("Vertex", hint);
+        Assert.Contains("Flex", hint);
+        Assert.Contains("五折", hint);
+        Assert.Contains("已译上下文", hint);
+        Assert.Equal(TranslationMode.Realtime, settings.ResolveTranslationMode(false, true));
+    }
+
+    [Fact]
     public async Task LoadsDefaultsAndIgnoresFutureSettings()
     {
         var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));

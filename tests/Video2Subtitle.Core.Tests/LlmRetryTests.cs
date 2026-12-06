@@ -8,6 +8,17 @@ namespace Video2Subtitle.Core.Tests;
 public sealed class LlmRetryTests
 {
     [Fact]
+    public void AiStudioBackoffFitsExponentialWindowsAndHonorsWaitBudget()
+    {
+        var plan = new LlmRetryPlan(LlmProvider.AiStudio, new(), studio: new() { MaxAttempts = 6, RetryWaitBudgetSeconds = 10 });
+        Assert.InRange(plan.Next(503)!.Value.TotalSeconds, 0, 2);
+        Assert.InRange(plan.Next(429, """{"error":{"details":[{"@type":42},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"bad"}]}}""")!.Value.TotalSeconds, 0, 4);
+        Assert.Null(plan.Next(503, retryAfter: new(TimeSpan.FromSeconds(11))));
+        Assert.Null(plan.PreferredLocation);
+        Assert.False(plan.SwitchedAfterQuota);
+    }
+
+    [Fact]
     public void ExponentialFullJitterCapsAtSixtySeconds()
     {
         double[] windows = [2, 4, 8, 16, 32, 60, 60, 60];

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Google.Apis.Auth.OAuth2;
 using Video2Subtitle.Core.Settings;
 
@@ -11,7 +10,7 @@ internal sealed class VertexAccess(string project, string token)
     internal string Token { get; } = token;
 }
 
-internal sealed partial class VertexCredentials(VertexSettings settings)
+internal sealed class VertexCredentials(VertexSettings settings)
 {
     private readonly SemaphoreSlim loading = new(1);
     private GoogleCredential? credential;
@@ -44,7 +43,7 @@ internal sealed partial class VertexCredentials(VertexSettings settings)
         }
         finally { loading.Release(); }
 
-        if (string.IsNullOrEmpty(project) || !Identifier().IsMatch(project)) throw new ArgumentException("Vertex 项目 ID 无效");
+        if (string.IsNullOrEmpty(project) || !GeminiClient.Identifier().IsMatch(project)) throw new ArgumentException("Vertex 项目 ID 无效");
         return project;
     }
 
@@ -59,9 +58,10 @@ internal sealed partial class VertexCredentials(VertexSettings settings)
 
     internal static Uri ModelEndpoint(string location, string? project, string model)
     {
-        if (string.IsNullOrWhiteSpace(location) || !Identifier().IsMatch(location)
-            || string.IsNullOrWhiteSpace(project) || !Identifier().IsMatch(project)
-            || string.IsNullOrWhiteSpace(model) || !Identifier().IsMatch(model))
+        var identifier = GeminiClient.Identifier();
+        if (string.IsNullOrWhiteSpace(location) || !identifier.IsMatch(location)
+            || string.IsNullOrWhiteSpace(project) || !identifier.IsMatch(project)
+            || string.IsNullOrWhiteSpace(model) || !identifier.IsMatch(model))
             throw new ArgumentException("Vertex 项目、区域或模型 ID 缺失或含无效字符");
         return new($"https://{Host(location)}/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent");
     }
@@ -72,9 +72,6 @@ internal sealed partial class VertexCredentials(VertexSettings settings)
             "us" or "eu" => $"aiplatform.{location}.rep.googleapis.com",
             _ => $"{location}-aiplatform.googleapis.com"
         };
-
-    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z")]
-    private static partial Regex Identifier();
 
     internal static async Task<ServiceAccountCredential> LoadAccountAsync(VertexSettings settings, CancellationToken ct)
     {

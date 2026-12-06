@@ -120,7 +120,7 @@ internal static class BatchTranslationData
                     items, cues[next..Math.Min(end, next + 4)].Select(Translator.Source).ToArray(), edited);
                 string key = runId == null ? $"r{round}-{offset:D6}" : $"r{round}-{runId}-{offset:D6}";
                 var request = Request(route, system, JsonSerializer.Serialize(payload, Json.IndependentBatch), key);
-                var body = VertexGeminiClient.RenderRequest(request, LlmSchema.TranslationItems);
+                var body = GeminiClient.RenderRequest(request, LlmSchema.TranslationItems);
                 body["labels"] = new JsonObject { ["v2s_key"] = key };
                 yield return new(request, body);
             }

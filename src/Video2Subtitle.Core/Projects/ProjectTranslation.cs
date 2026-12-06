@@ -29,6 +29,8 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         Action<string>? progress = null, CancellationToken ct = default)
     {
+        var route = routeOverride ?? settings.Translate;
+        route.ValidateServiceTier();
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
         using var lease = ProjectStore.Lock(paths);
@@ -56,7 +58,6 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         FilmBible bible = evaluation && File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) :
             (await new ProjectAnalysis(store, settings, llm).RunLockedAsync(project, paths, cues, false, evaluation,
                 null, budget, correlationPrefix, progress, ct)).Bible;
-        var route = routeOverride ?? settings.Translate;
         bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
         if (chinese && progress != null && ChineseTextReview.BibleFields(bible) is { Length: > 0 } fields)
             progress($"全片参考疑有异常字符，请复核：{string.Join("、", fields)}。");
