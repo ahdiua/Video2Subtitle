@@ -14,9 +14,11 @@ internal sealed class LlmEndpoint(Uri uri, string token)
 {
     public Uri Uri { get; } = uri;
     public string Token { get; } = token;
+    public HttpRedactor Redactor { get; } = new(token);
 }
 internal sealed record LlmCompletion(string Text, string? Version, string? Finish, LlmUsage? Usage, decimal? Cost = null,
     bool PromptBlocked = false);
+internal sealed record LlmPayload(JsonObject Body, StructuredOutputMode? Format = null, string[]? Adjustments = null);
 
 internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, HttpClient? http) : ILlmClient
 {
@@ -30,21 +32,25 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
     internal LlmCostBudget? Budget { get; init; }
     internal LlmRegionPreferences RegionPreferences { get; init; } = LlmRegionPreferences.Shared;
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
-    protected abstract JsonObject Payload(LlmRequest request, LlmSchema schema);
+    protected abstract LlmPayload Payload(LlmRequest request, LlmSchema schema);
+    protected virtual bool Adjust(LlmRoute route, LlmPayload sent, string rejection) => false;
     protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct);
     protected abstract LlmCompletion Parse(JsonObject body);
+    protected virtual string JsonText(string text, LlmSchema schema) => text;
     internal virtual TimeSpan RequestTimeout(LlmRoute route) => TimeSpan.FromSeconds(300);
-    protected virtual void SetHeaders(HttpRequestMessage message, LlmRoute route, LlmEndpoint endpoint) =>
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
+    protected virtual void SetHeaders(HttpRequestMessage message, LlmRoute route, LlmEndpoint endpoint)
+    {
+        if (endpoint.Token.Length > 0) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
+    }
 
     public async Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         request.Route.ValidateServiceTier();
+        Settings.OpenAiCompatible.CheckRoute(request.Route, (request.Budget ?? Budget)?.IsLimited == true);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxOutputTokens);
         if (!Enum.IsDefined(request.Purpose)) throw new ArgumentException("未知调用用途");
         if (request.CorrelationId == null) request = request with { CorrelationId = Guid.NewGuid().ToString("N") };
-        string payload = Payload(request, schema).ToJsonString(LogJson.Options);
         var total = Stopwatch.StartNew();
         int preferenceMinutes = request.Route.Provider == LlmProvider.Vertex ? Settings.Vertex.PreferredFallbackMinutes : 0;
         ArgumentOutOfRangeException.ThrowIfNegative(preferenceMinutes);
@@ -53,7 +59,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         for (int attempt = 1; ; attempt++)
         {
             string location = retry.Location;
-            var (value, delay) = await AttemptAsync(request, schema, type, payload, attempt, retry, total, ct);
+            var (value, delay) = await AttemptAsync(request, schema, type, attempt, retry, total, ct);
             if (value != null)
             {
                 if (preferenceMinutes > 0 && retry.SwitchedAfterQuota) RegionPreferences.Remember(request.Route, location);
@@ -66,15 +72,18 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
     }
 
     private async Task<(LlmResult<T>? Value, TimeSpan Delay)> AttemptAsync<T>(LlmRequest request, LlmSchema schema,
-        JsonTypeInfo<T> type, string payload, int attempt, LlmRetryPlan retry, Stopwatch total, CancellationToken ct)
+        JsonTypeInfo<T> type, int attempt, LlmRetryPlan retry, Stopwatch total, CancellationToken ct)
     {
-        bool router = request.Route.Provider == LlmProvider.OpenRouter;
+        bool compatible = request.Route.Provider == LlmProvider.OpenAiCompatible;
         bool aiStudio = request.Route.Provider == LlmProvider.AiStudio;
         string location = retry.Location;
         string? loggedLocation = request.Route.Provider == LlmProvider.Vertex ? location : null;
         bool regional = loggedLocation is not (null or "global");
         var attemptTimeout = RequestTimeout(request.Route);
-        using var lease = await LlmRouteLimiter.EnterAsync(request.Route, location, Settings.LlmMaxConcurrency, ct);
+        using var lease = await LlmRouteLimiter.EnterAsync(request.Route, compatible ? request.Route.Endpoint! : location,
+            compatible ? Settings.OpenAiCompatible.MaxConcurrency : Settings.LlmMaxConcurrency, ct);
+        var sent = Payload(request, schema);
+        string payload = sent.Body.ToJsonString(LogJson.Options);
         int? status = null;
         string? raw = null, error = null;
         string? actualTier = null;
@@ -84,11 +93,12 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         TimeSpan? wait = null;
         decimal reservation = 0;
         var budget = request.Budget ?? Budget;
+        var price = compatible ? Settings.OpenAiCompatible.RatesFor(request.Route.Model)?.Price
+            : Settings.LlmPricing.GetValueOrDefault(request.Route.Model);
         if (budget is { IsLimited: true })
         {
-            if (!Settings.LlmPricing.TryGetValue(request.Route.Model, out var price) ||
-                price.Input <= 0 || price.Output <= 0 || !aiStudio && price.RegionalMultiplier <= 0)
-                throw new LlmBudgetException("模型没有可用于预算控制的单价");
+            if (price == null || !compatible && (price.Input <= 0 || price.Output <= 0 || !aiStudio && price.RegionalMultiplier <= 0))
+                throw new LlmBudgetException(compatible ? OpenAiEndpointSettings.MissingPrice : "模型没有可用于预算控制的单价");
             reservation = price.Estimate(ExpectedUsage(request, payload), regional, request.Route.ServiceTier);
             await budget.ReserveAsync(reservation, ct);
         }
@@ -116,12 +126,14 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             status = (int)response.StatusCode;
             if (aiStudio && response.Headers.TryGetValues("x-gemini-service-tier", out var values) && values.FirstOrDefault() is { } header)
-                actualTier = HttpDiagnostics.Summary(header.Trim(), endpoint.Token);
+                actualTier = endpoint.Redactor.Summary(header.Trim());
             raw = await response.Content.ReadAsStringAsync(timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
-                error = $"LLM 返回 HTTP {status}：" + HttpDiagnostics.Summary(raw, endpoint.Token);
-                wait = retry.Next(status, raw, response.Headers.RetryAfter);
+                string detail = LlmCallLog.SafeBody(raw, endpoint.Redactor)?.ToString() ?? "";
+                error = $"LLM 返回 HTTP {status}：" + endpoint.Redactor.Summary(detail);
+                wait = status is 400 or 422 && Adjust(request.Route, sent, raw) ? TimeSpan.Zero :
+                    retry.Next(status, raw, response.Headers.RetryAfter);
                 if (wait == null)
                     throw new HttpRequestException(error, null, response.StatusCode);
             }
@@ -130,20 +142,22 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 try { completion = Parse(JsonNode.Parse(raw)!.AsObject()); }
                 catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException or FormatException)
                 {
-                    throw new LlmFormatException(HttpDiagnostics.Redact(raw, endpoint.Token));
+                    throw new LlmFormatException(endpoint.Redactor.Redact(raw));
                 }
 
                 cost = completion.Cost;
-                if (cost == null && completion.Usage != null && Settings.LlmPricing.TryGetValue(request.Route.Model, out var price))
+                if (cost == null && completion.Usage != null && price != null)
                     cost = price.Estimate(completion.Usage, regional, LlmRoute.TryParseTier(actualTier, out var tier) ? tier : request.Route.ServiceTier);
 
-                ValidateFinish(completion, endpoint.Token);
+                ValidateFinish(completion, endpoint.Redactor);
 
-                var value = Decode(completion.Text, type, schema, router, endpoint.Token);
+                string json = JsonText(completion.Text, schema);
+                var value = Decode(json, type, schema, sent.Format == StructuredOutputMode.JsonSchema, endpoint.Redactor);
                 outcome = "完成";
-                return (new(value, completion.Text, completion.Usage ?? new(0, 0, 0, 0), cost,
+                return (new(value, json, completion.Usage ?? new(0, 0, 0, 0), cost,
                     total.Elapsed, request.Route.Model, completion.Version, completion.Finish, attempt)
-                    { Location = loggedLocation, RetryWait = retry.TotalWait, ActualServiceTier = actualTier }, TimeSpan.Zero);
+                    { Location = loggedLocation, RetryWait = retry.TotalWait, ActualServiceTier = actualTier,
+                        StructuredOutput = sent.Format, AdjustedParameters = sent.Adjustments ?? [] }, TimeSpan.Zero);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -160,8 +174,9 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         }
         catch (Exception ex)
         {
-            error = HttpDiagnostics.Summary(ex.Message, endpoint.Token);
-            if (ex.ToString().Contains(endpoint.Token, StringComparison.Ordinal))
+            error = endpoint.Redactor.Summary(ex.Message);
+            string diagnostic = ex.ToString();
+            if (endpoint.Redactor.Redact(diagnostic) != diagnostic)
             {
                 if (ex is HttpRequestException httpError) throw new HttpRequestException(error, null, httpError.StatusCode);
                 throw new InvalidOperationException(error);
@@ -173,25 +188,29 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             budget?.Settle(reservation, cost ?? (status is >= 400 ? 0m : null));
             await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(),
                 request.Route.Provider.ToString().ToLowerInvariant(), request.Route.Model, completion?.Version,
-                router ? null : request.Route.ThinkingLevel?.ToUpperInvariant(), request.CorrelationId, attempt, status,
+                sent.Adjustments?.Contains("reasoning_effort") == true ? null : request.Route.ThinkingLevel?.ToUpperInvariant(),
+                request.CorrelationId, attempt, status,
                 clock.ElapsedMilliseconds, completion?.Usage ?? new(0, 0, 0, 0), cost, completion?.Finish,
                 wait.HasValue ? "重试" : outcome, error, null, loggedLocation, (long)(wait?.TotalMilliseconds ?? 0),
                 location == retry.Location ? null : retry.Location, retry.PreferredLocation,
                 RequestedServiceTier: aiStudio ? request.Route.ServiceTier.ToString().ToLowerInvariant() : null,
-                ActualServiceTier: actualTier), payload, raw, endpoint.Token);
+                ActualServiceTier: actualTier, StructuredOutput: sent.Format?.ToString(), AdjustedParameters: sent.Adjustments,
+                Endpoint: compatible ? request.Route.Endpoint : null,
+                Warning: sent.Adjustments?.Contains("reasoning_effort") == true ? "端点拒绝 reasoning_effort，本次请求已省略思考强度。" : null),
+                payload, raw, endpoint.Redactor);
         }
         return (null, wait!.Value);
     }
 
-    internal static void ValidateFinish(LlmCompletion completion, string token)
+    internal static void ValidateFinish(LlmCompletion completion, HttpRedactor redactor)
     {
         if (completion.Finish is "MAX_TOKENS" or "length") throw new LlmTruncatedException();
         if (completion.PromptBlocked || completion.Finish is "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT"
             or "BLOCKLIST" or "SPII" or "MODEL_ARMOR" or "IMAGE_SAFETY" or "IMAGE_PROHIBITED_CONTENT"
             or "IMAGE_RECITATION" or "content_filter")
-            throw new LlmBlockedException(HttpDiagnostics.Summary(completion.Finish ?? "拒绝生成", token));
+            throw new LlmBlockedException(redactor.Summary(completion.Finish ?? "拒绝生成"));
         if (completion.Finish is not (null or "STOP" or "stop"))
-            throw new InvalidOperationException("模型未正常完成：" + HttpDiagnostics.Summary(completion.Finish, token));
+            throw new InvalidOperationException("模型未正常完成：" + redactor.Summary(completion.Finish));
     }
 
     // 预留包括思考和正文；发送给模型的硬上限独立于软预算。
@@ -212,7 +231,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         return Math.Min(request.MaxOutputTokens, expected);
     }
 
-    internal static T Decode<T>(string text, JsonTypeInfo<T> type, LlmSchema schema, bool strict, string token)
+    internal static T Decode<T>(string text, JsonTypeInfo<T> type, LlmSchema schema, bool strict, HttpRedactor redactor)
     {
         try
         {
@@ -220,6 +239,6 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             if (!schema.Matches(doc.RootElement, strict)) throw new JsonException();
             return doc.RootElement.Deserialize(type)!;
         }
-        catch (JsonException) { throw new LlmFormatException(HttpDiagnostics.Redact(text, token)); }
+        catch (JsonException) { throw new LlmFormatException(redactor.Redact(text)); }
     }
 }

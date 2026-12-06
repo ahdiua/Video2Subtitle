@@ -30,6 +30,9 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             ? result with { SuspiciousFields = ChineseTextReview.BibleFields(result.Bible) } : result;
     }
 
+    // 翻译命令可能先触发付费分析，两个阶段的配置须在首笔支出前确认。
+    internal Action? BeforeGeneration { get; init; }
+
     internal static (string Prompt, string[] Parts, string Hash) Inputs(string targetLanguage, Cue[] cues, LlmRoute route)
     {
         string prompt = TranslationText.Prompt("analyze").Replace("{language}", targetLanguage);
@@ -45,6 +48,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         Action<string>? progress, string? reviewedBibleHash, CancellationToken ct)
     {
         var route = routeOverride ?? project.Options.Analyze;
+        settings.OpenAiCompatible.CheckIdentity(route);
         var (prompt, parts, hash) = Inputs(project.Options.TargetLanguage, cues, route);
         FilmBible? existing = null;
         bool edited = false;
@@ -98,6 +102,8 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             }
             return new(bible, cues, false, false);
         }
+        BeforeGeneration?.Invoke();
+        settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
         return evaluation ? await Generate(ct) : await store.RunStageAsync(project, StageName.Analyze, hash, Generate, ct);
     }
 

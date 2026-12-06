@@ -9,6 +9,7 @@ namespace Video2Subtitle.Core.Workspace;
 
 public sealed record AccountStatus(bool Valid, string Message, string? ProjectId = null, string? Email = null);
 public sealed record ConnectionStatus(string OpenRouter, string AiStudio, string Vertex);
+public sealed record ModelListStatus(bool Success, string Message, string[] Models);
 
 public static class SettingsChecks
 {
@@ -48,14 +49,33 @@ public static class SettingsChecks
     public static bool ValidEnvName(string name) => name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') &&
         name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
-    public static string Redact(string message, AppSettings settings)
+    public static string Redact(string message, AppSettings settings, bool summarize = true)
     {
-        foreach (var secret in new[] { settings.OpenRouterKeyRef, settings.AiStudio.ApiKey })
+        foreach (var secret in new[] { settings.OpenRouterKeyRef, settings.AiStudio.ApiKey, settings.OpenAiCompatible.CurrentKey })
         {
             try { message = HttpDiagnostics.Redact(message, secret.ResolveStored() ?? ""); }
             catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or ArgumentException) { }
         }
-        return HttpDiagnostics.Summary(message, "");
+        return summarize ? HttpDiagnostics.Summary(message, "") : HttpDiagnostics.Redact(message, "");
+    }
+
+    public static string OpenAiKey(OpenAiEndpointSettings endpoint)
+    {
+        if (endpoint.Identity == null) return "请先填写有效端点地址。";
+        if (endpoint.CurrentKey.Reference != null) return Key(endpoint.CurrentKey);
+        return new Uri(endpoint.Identity).IsLoopback ? "本机服务使用无密钥访问。" : "这个端点还没有设置密钥；本机服务可以不填。";
+    }
+
+    public static string OpenAiEndpoint(OpenAiEndpointSettings endpoint)
+    {
+        if (endpoint.BaseUrlError != null) return endpoint.BaseUrlError;
+        if (endpoint.BaseUrl.Length == 0) return "尚未填写 OpenAI 兼容端点的 BaseUrl。";
+        var uri = new Uri(endpoint.BaseUrl);
+        bool key = HasKey(endpoint.CurrentKey);
+        string message = $"端点 {endpoint.Identity}，" + (key ? "已配置密钥。" : "使用无密钥访问。");
+        if (uri.Scheme == "http" && !uri.IsLoopback && key)
+            message += "警告：此非本机地址使用明文 HTTP，密钥可能泄露。";
+        return message;
     }
 
     public static async Task<AccountStatus> AccountAsync(VertexSettings settings, CancellationToken ct)
@@ -110,6 +130,34 @@ public static class SettingsChecks
 
 public sealed class ConnectionTester(HttpClient http)
 {
+    public async Task<ModelListStatus> OpenAiModelsAsync(OpenAiEndpointSettings endpoint, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, endpoint.Resource("models"));
+            string key = endpoint.Token();
+            if (key.Length > 0) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(endpoint.TimeoutSeconds));
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if ((int)response.StatusCode is 404 or 405 or 501)
+                return new(true, "这个端点不提供模型列表，请手动填写模型名。", []);
+            if ((int)response.StatusCode is 401 or 403) return new(false, "请检查 OpenAI 兼容端点的密钥及访问权限。", []);
+            if (!response.IsSuccessStatusCode) return new(false, $"获取模型列表失败（HTTP {(int)response.StatusCode}）。", []);
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(timeout.Token), cancellationToken: timeout.Token);
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("data", out var data)
+                || data.ValueKind != JsonValueKind.Array) return new(false, "模型列表缺少 data 数组。", []);
+            var redactor = new HttpRedactor(key);
+            var models = data.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object &&
+                x.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                .Select(x => x.GetProperty("id").GetString()!).Where(id => !string.IsNullOrWhiteSpace(id) && redactor.Redact(id) == id)
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            return new(true, $"已连接，获取到 {models.Length} 个模型。", models);
+        }
+        catch (ArgumentException ex) { return new(false, HttpDiagnostics.Summary(ex.Message, SettingsChecks.ReadKey(endpoint.CurrentKey) ?? ""), []); }
+        catch (Exception) when (!ct.IsCancellationRequested) { return new(false, "获取模型列表失败，请检查地址、网络和密钥设置。", []); }
+    }
+
     internal Func<VertexSettings, CancellationToken, Task<VertexAccess>> GetAccess { get; init; } =
         (settings, ct) => new VertexCredentials(settings).AccessAsync(ct);
 

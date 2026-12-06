@@ -26,6 +26,7 @@ public sealed partial class ProjectTranslation
     private async Task<BatchTranslationResult> RunBatchCoreAsync(string video, bool noWait, bool force, bool resumeMissing,
         LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, CancellationToken ct)
     {
+        budget ??= LlmCostBudget.FromLimits(null, settings.MaxCostPerRun);
         string correlation = correlationPrefix ?? Guid.NewGuid().ToString("N");
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
@@ -46,6 +47,8 @@ public sealed partial class ProjectTranslation
         {
             var project = await store.ReadSegmentedAsync(file, paths, ct);
             var route = routeOverride ?? project.Options.Translate;
+            settings.OpenAiCompatible.CheckIdentity(route);
+            settings.OpenAiCompatible.CheckIdentity(project.Options.Analyze);
             var timing = project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
             string folder = Path.Combine(paths.DirectoryPath, "batch");
             var states = await ReadRunsAsync(folder, ct);
@@ -162,13 +165,13 @@ public sealed partial class ProjectTranslation
                 settings.LlmPricing.TryGetValue(route.Model, out var price);
                 if (price is not { Input: > 0, Output: > 0, BatchMultiplier: > 0, RegionalMultiplier: > 0 })
                 {
-                    if (budget is { IsLimited: true }) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
+                    if (budget.IsLimited) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
                     price = null;
                 }
                 var prior = inherit ? active : null;
                 active = new() { FormatVersion = 2, CloudHash = hash, Hash = hash, RunId = Guid.NewGuid().ToString("N"), Bucket = bucket.ToString(),
                     Location = location, Route = route, Price = price, Started = DateTimeOffset.UtcNow,
-                    Normalize = normalize, Chinese = chinese, Limit = budget is { IsLimited: true } ? budget.Limit : prior?.Limit,
+                    Normalize = normalize, Chinese = chinese,
                     AnalysisCost = prior?.AnalysisCost ?? 0m,
                     UpstreamSpendByRun = prior?.UpstreamSpendByRun is { } totals ? new(totals) : [],
                     ContinuedFrom = prior?.RunId, Accepted = prior == null ? [] : new(prior.Accepted), Discarded = prior?.Discarded ?? 0,
@@ -188,21 +191,19 @@ public sealed partial class ProjectTranslation
             string writeHash = WriteFingerprint(hash, active.RunId, cues, options, chinese);
             active.WriteHash = writeHash;
             Task Save() => AtomicJson.WriteAsync(stateFile, active, BatchTranslationData.Json.TranslationBatchRun, CancellationToken.None);
-            if (!active.Committed && budget != null)
+            if (!active.Committed)
             {
                 string runKey = correlationPrefix ?? budget.RunId;
                 decimal upstream = budget.UpstreamSpent;
                 var totals = active.UpstreamSpendByRun ??= [];
                 decimal accounted = totals.GetValueOrDefault(runKey);
-                bool limitChanged = budget.IsLimited && active.Limit != budget.Limit;
-                if (limitChanged) active.Limit = budget.Limit;
                 if (upstream > accounted)
                 {
                     // 已入账的批次由各轮收据计费。轮询、恢复和人工续译只补记上游账本的增量。
                     active.AnalysisCost += upstream - accounted;
                     totals[runKey] = upstream;
+                    await Save();
                 }
-                if (upstream > accounted || limitChanged) await Save();
             }
             var stage = project.Stages.GetValueOrDefault(StageName.Translate);
             if (active.Committed && stage is { Status: StageStatus.Done } && stage.InputHash == writeHash &&
@@ -220,7 +221,7 @@ public sealed partial class ProjectTranslation
             }
             try
             {
-                var runner = new BatchRoundRunner(stateFile, active, jobs, gcs, paths);
+                var runner = new BatchRoundRunner(stateFile, active, jobs, gcs, paths, budget);
                 var advance = active.Committed ? BatchAdvance.Ready : await runner.AdvanceAsync(cues,
                     token => store.ReadCuesAsync(project, token), system, correlation, noWait, progress, ct);
                 var job = active.Rounds.LastOrDefault()?.Job;

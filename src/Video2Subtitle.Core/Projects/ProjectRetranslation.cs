@@ -49,8 +49,7 @@ public sealed partial class ProjectTranslation
 
     private LlmCostBudget SelectionBudget(decimal? maxCost)
     {
-        decimal limit = maxCost ?? settings.MaxCostPerRun;
-        return limit == 0 && maxCost == null ? new() : new(limit);
+        return LlmCostBudget.FromLimits(maxCost, settings.MaxCostPerRun);
     }
 
     private async Task<RetranslationResult> FillMissingAsync(Project project, Cue[] cues, FilmBible bible, LlmRoute route,
@@ -74,6 +73,7 @@ public sealed partial class ProjectTranslation
         IProgress<PipelineProgress>? progress, TranslationBatchCache? staging, CancellationToken ct)
     {
         route.ValidateServiceTier();
+        settings.OpenAiCompatible.CheckRoute(route, budget.IsLimited);
         var selected = ids.ToHashSet();
         var working = original.OrderBy(c => c.StartMs).Select(c => c with { }).ToArray();
         if (selected.Count == 0 || !selected.IsSubsetOf(working.Select(c => c.Id)))

@@ -49,7 +49,7 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
         await RunExclusiveAsync(async token =>
         {
             var timer = Stopwatch.StartNew();
-            var budget = settings.MaxCostPerRun > 0 ? new LlmCostBudget(settings.MaxCostPerRun) : new LlmCostBudget();
+            var budget = LlmCostBudget.FromLimits(null, settings.MaxCostPerRun);
             if (await confirm("重新分析会覆盖当前概要、人物和术语的手工改动，并产生模型费用。"))
                 await Task.Run(async () =>
                 {

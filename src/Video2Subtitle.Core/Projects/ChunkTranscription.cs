@@ -15,7 +15,7 @@ internal sealed record SttLogEntry(DateTimeOffset Time, string Chunk, string Mod
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? GenerationId, string Status);
 
 internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, SttOptions stt, VadResult vad,
-    TranscriptionOptions options, AudioExtractor extractor, ITranscriber transcriber, IProgress<TranscriptionProgress>? progress)
+    TranscriptionOptions options, AudioExtractor extractor, ITranscriber transcriber, IProgress<TranscriptionProgress>? progress, bool allowPaidRequests)
 {
     internal int ChunkCount { get; private set; }
     internal int CachedCount { get; private set; }
@@ -60,6 +60,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
             bool cached = parsed is not null;
             if (!split && parsed is null)
             {
+                if (!allowPaidRequests) throw new Llm.LlmBudgetException("预算为零，无法发送付费转写请求。");
                 string audio = Path.Combine(paths.DirectoryPath, $"{Guid.NewGuid():N}.flac");
                 try
                 {

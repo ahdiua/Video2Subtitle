@@ -36,6 +36,8 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
                 return "OpenRouter 密钥不可用。" + SettingsChecks.Key(settings.OpenRouterKeyRef);
             if (provider == LlmProvider.AiStudio && !SettingsChecks.HasKey(settings.AiStudio.ApiKey))
                 return "AI Studio 密钥不可用。" + SettingsChecks.Key(settings.AiStudio.ApiKey);
+            if (provider == LlmProvider.OpenAiCompatible && settings.OpenAiCompatible.Identity == null)
+                return settings.OpenAiCompatible.BaseUrlError ?? "请填写 OpenAI 兼容端点的 BaseUrl。";
         }
         return "";
     }

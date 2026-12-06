@@ -30,7 +30,7 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 | `--from-stage <阶段>` | 从这一阶段起强制重跑：`extract`、`vad`、`transcribe`、`segment`、`analyze`、`translate`、`export` |
 | `--batch` / `--realtime` | 翻译方式，不写时按设置 |
 | `--no-wait` | 批量翻译提交后立即返回，下次运行时再收取结果 |
-| `--max-cost <美元>` | 本次运行的大模型费用上限 |
+| `--max-cost <美元>` | 本次运行的大模型费用上限，见下文「费用上限」 |
 | `--use-settings-models` | 把设置里的模型应用到这个项目并保存（项目默认沿用第一次处理时的模型） |
 | `--layout` | `translation-above`、`source-above`、`translation-only` 或 `source-only` |
 | `--style` | `ass-anime` 或 `ass-default` |
@@ -62,7 +62,25 @@ v2s export movie.mkv --format srt --layout translation-only
 | `v2s translate <视频>` | 翻译。`--force` 重译机器译文，人工译文保留；`--route` 临时指定模型 |
 | `v2s retranslate <视频> --ids 12,15-18 [--hint 说明]` | 只重译指定的字幕，id 来自 `cues.json` |
 
-`split`、`analyze`、`translate`、`retranslate` 和 `run` 都支持 `--max-cost`，只限制大模型的费用，不含语音识别。
+### 费用上限
+
+`split`、`analyze`、`translate`、`retranslate`、`run` 和 `eval split` 都支持 `--max-cost`，只限制大模型的费用，不含语音识别。
+
+- 不写：用设置里的「每次运行费用上限」。设置为 0 时不限。
+- `--max-cost 5`：本次最多花 5 美元。
+- `--max-cost 0`：本次不发送任何新的付费请求，包括语音识别；单价填 0 的本地模型也不例外。已经缓存的结果照常使用。可以用来确认一条命令不会花钱。
+
+### 指定模型
+
+`--route` 和 `llm ping --route` 可以写设置里的用途名 `translate`、`analyze`、`split`，也可以直接写路由：
+
+| 服务商 | 写法 | 例子 |
+|---|---|---|
+| AI Studio、Vertex | `provider:模型[:思考强度[:档位]]` | `aistudio:gemini-4-argon:MEDIUM:flex`、`vertex:gemini-3.5-flash-lite:MINIMAL` |
+| OpenRouter | `openrouter:模型[#思考强度]` | `openrouter:google/gemini-4-argon#medium`、`openrouter:deepseek/deepseek-r1:free` |
+| OpenAI 兼容端点 | `openai:模型[#思考强度]` | `openai:deepseek-chat`、`openai:qwen3:14b#low` |
+
+OpenRouter 和兼容端点的模型名可以带冒号（OpenRouter 的 `:free` 变体、Ollama 的标签），所以思考强度用 `#` 隔开。不写 `#` 时不发送思考强度。兼容端点的地址、密钥和单价都取自设置。档位只有 AI Studio 能选：Standard、Flex 或 Priority。
 
 ## 批量翻译任务
 
@@ -79,8 +97,11 @@ v2s batch cancel movie.mkv                  # 取消进行中的任务
 
 ```powershell
 v2s llm ping --route translate
+v2s llm models
 ```
 
-用三句固定的日语检查大模型的结构化输出、延迟、费用和实际档位。`--route` 可以是 `translate`、`analyze`、`split`，也可以直接写 `provider:model[:思考强度[:档位]]`，例如 `aistudio:gemini-4-argon:MEDIUM:flex`。
+- `llm ping`：用三句固定的日语发一次真实请求（会产生少量费用），检查结构化输出、延迟、费用和实际档位。用兼容端点时，还会显示实际用的输出格式和被端点拒绝后省略的参数。
+- `llm models`：列出设置里 OpenAI 兼容端点提供的模型，每行一个，只请求一次 `GET /models`，不产生费用。端点不提供列表时会提示手填；密钥或权限有问题时退出码为 1。
+- `doctor` 也会显示兼容端点的配置状态，但只检查本地设置，不联网。
 
 `v2s eval split <视频> --ref <参考字幕.ass>` 用一份人工字幕作参考，比较不同断句模型和规则基线的效果。

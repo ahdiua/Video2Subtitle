@@ -26,6 +26,12 @@ public sealed partial class SettingsPage : Page
             {
                 DispatcherQueue.TryEnqueue(() => SectionIndex.SelectedIndex = section);
             }
+
+            // V2S_SCROLL：直接滚到指定像素偏移，截长分节的下半部分
+            if (double.TryParse(Environment.GetEnvironmentVariable("V2S_SCROLL"), out var scroll) && scroll > 0)
+            {
+                DispatcherQueue.TryEnqueue(() => FormScroller.ChangeView(null, scroll, null, true));
+            }
         };
     }
 
@@ -35,6 +41,40 @@ public sealed partial class SettingsPage : Page
     private void SaveOpenRouterKey_Click(object sender, RoutedEventArgs e) => SaveKey(OpenRouterKeyBox, ViewModel.SaveOpenRouterKeyCommand);
 
     private void SaveAiStudioKey_Click(object sender, RoutedEventArgs e) => SaveKey(AiStudioKeyBox, ViewModel.SaveAiStudioKeyCommand);
+
+    private void SaveOpenAiKey_Click(object sender, RoutedEventArgs e) => SaveKey(OpenAiKeyBox, ViewModel.SaveOpenAiKeyCommand);
+
+    // 常用地址：按钮的 Tag 是预设本身
+    private void OpenAiPreset_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.FillOpenAiPresetCommand.Execute((sender as FrameworkElement)?.Tag as Video2Subtitle.Core.Settings.EndpointPreset);
+
+    // 「列表」菜单：每次打开时按该行当前的候选现生成
+    private void ModelList_Opening(object? sender, object e)
+    {
+        if (sender is not MenuFlyout flyout)
+        {
+            return;
+        }
+
+        flyout.Items.Clear();
+        if ((flyout.Target as FrameworkElement)?.DataContext is not LlmRouteRow row)
+        {
+            return;
+        }
+
+        if (row.ModelCandidates.Length == 0)
+        {
+            flyout.Items.Add(new MenuFlyoutItem { Text = "还没有候选：先在下方点「获取模型列表」", IsEnabled = false });
+            return;
+        }
+
+        foreach (string model in row.ModelCandidates)
+        {
+            var item = new MenuFlyoutItem { Text = model };
+            item.Click += (_, _) => row.Model = model;
+            flyout.Items.Add(item);
+        }
+    }
 
     private static void SaveKey(PasswordBox box, System.Windows.Input.ICommand command)
     {

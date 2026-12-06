@@ -67,6 +67,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
     private async Task<RunPlan> PlanStagesAsync(string video, PipelineOptions options, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        var budget = LlmCostBudget.FromLimits(options.MaxCost, settings.MaxCostPerRun);
         var mode = settings.SelectTranslationMode(options.Batch, options.Realtime);
         var route = settings.Translate;
         Project? p = null;
@@ -76,12 +77,14 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         bool waiting = false, resumeExtract = false;
         if (!File.Exists(paths.Manifest)) return From(StageName.Extract);
         p = await store.ReadManifestAsync(paths, file.FullName, false, ct);
-        route = options.UseSettingsModels ? settings.Translate : p.Options.Translate;
+        updated = ProjectStages.EffectiveOptions(p, options, settings);
+        route = updated.Translate;
+        foreach (var pinned in new[] { updated.Split, updated.Analyze, updated.Translate })
+            settings.OpenAiCompatible.CheckIdentity(pinned);
         if (p.VideoMtimeUtc != file.LastWriteTimeUtc || p.VideoSize != file.Length) return From(StageName.Extract);
         resumeExtract = p.Stages.GetValueOrDefault(StageName.Extract) is { Status: not StageStatus.Done, InputHash: not null };
         waiting = mode == TranslationMode.Batch && await ProjectOverview.HasBatchAsync(paths, p, ct);
         saved = p.Options;
-        updated = ProjectStages.EffectiveOptions(p, options, settings);
         bool changed = updated != p.Options;
         p.Options = updated;
         var run = new PipelineRun(video, options, mode, new LlmCostBudget(), "");
@@ -139,6 +142,17 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         {
             if (first <= StageName.Translate && !fill) settings.ResolveTranslationMode(options.Batch, options.Realtime, route);
             var stages = Enum.GetValues<StageName>().Where(s => s >= first).ToArray();
+            foreach (var stage in stages)
+            {
+                var plannedRoute = stage switch
+                {
+                    StageName.Segment => updated?.Split ?? options.Split ?? settings.Split,
+                    StageName.Analyze => updated?.Analyze ?? settings.Analyze,
+                    StageName.Translate => route,
+                    _ => null
+                };
+                settings.OpenAiCompatible.CheckRoute(plannedRoute, budget.IsLimited);
+            }
             return new(stages, waiting, resumeExtract)
             {
                 PlannedOptions = updated,

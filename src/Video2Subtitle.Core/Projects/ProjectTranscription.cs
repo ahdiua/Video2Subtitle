@@ -30,6 +30,8 @@ internal sealed record TranscribeInputs(string VadHash, long TargetChunkMs, SttO
 public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extractor, SileroVad vad,
     ITranscriber transcriber, AppSettings settings)
 {
+    internal bool AllowPaidRequests { get; init; } = true;
+
     public async Task<TranscriptionResult> TranscribeAsync(string videoPath, TranscriptionOptions options,
         IProgress<TranscriptionProgress>? progress, CancellationToken ct)
     {
@@ -103,7 +105,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         }
 
         var plan = ChunkPlanner.Plan(analysis, options.TargetChunkMs);
-        var worker = new ChunkTranscription(paths, CompletedHash(project, StageName.Extract), stt, analysis, options, extractor, transcriber, progress);
+        var worker = new ChunkTranscription(paths, CompletedHash(project, StageName.Extract), stt, analysis, options, extractor, transcriber, progress, AllowPaidRequests);
         if (!cached) project.InvalidateAfter(StageName.Transcribe);
         try
         {

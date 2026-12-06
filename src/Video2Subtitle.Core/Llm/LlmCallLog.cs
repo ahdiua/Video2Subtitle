@@ -17,7 +17,11 @@ internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Pr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? JobName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BatchEntry = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RequestedServiceTier = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ActualServiceTier = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ActualServiceTier = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StructuredOutput = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? AdjustedParameters = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Endpoint = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Warning = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]
@@ -27,7 +31,7 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
 {
     private readonly string index = project?.Llm ?? Path.Combine(SettingsStore.AppDirectory, "logs", ProjectPaths.LlmFile);
 
-    internal async Task AppendAsync(LlmAttempt attempt, string request, string? response, string secret)
+    internal async Task AppendAsync(LlmAttempt attempt, string request, string? response, HttpRedactor redactor)
     {
         string directory = Path.GetDirectoryName(index)!;
         Directory.CreateDirectory(directory);
@@ -35,14 +39,14 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         {
             string id = Guid.NewGuid().ToString("N")[..12];
             string relative = $"llm/{attempt.Purpose}/{attempt.Time:yyyyMMdd-HHmmss-fff}-{id}.json";
-            var body = new JsonObject { ["request"] = SafeBody(request, secret), ["response"] = SafeBody(response, secret) };
+            var body = new JsonObject { ["request"] = SafeBody(request, redactor), ["response"] = SafeBody(response, redactor) };
             string bodyRoot = project?.DirectoryPath ?? SettingsStore.AppDirectory;
             await AtomicJson.WriteRawAsync(Path.Combine(bodyRoot, relative), Encoding.UTF8.GetBytes(body.ToJsonString(LogJson.Options)), CancellationToken.None);
             attempt = attempt with { BodyFile = relative };
         }
 
         var entry = JsonSerializer.SerializeToNode(attempt, LlmLogJson.Default.LlmAttempt)!;
-        Sanitize(entry, secret);
+        Sanitize(entry, redactor);
         byte[] line = Encoding.UTF8.GetBytes(entry.ToJsonString(LogJson.Options) + "\n");
         // 独占写句柄，多个 CLI 进程共享同一日志时也能保留完整的一行。
         await using var stream = await OpenAppendAsync();
@@ -61,21 +65,26 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         }
     }
 
-    private static JsonNode? SafeBody(string? raw, string key)
+    internal static JsonNode? SafeBody(string? raw, HttpRedactor redactor)
     {
         if (raw == null) return null;
         try
         {
             var node = JsonNode.Parse(raw);
-            return Sanitize(node, key);
+            return Sanitize(node, redactor);
         }
-        catch (JsonException) { return JsonValue.Create(HttpDiagnostics.Redact(raw, key)); }
+        catch (Exception ex) when (ex is JsonException or ArgumentException) { return JsonValue.Create(redactor.Redact(raw)); }
     }
 
-    private static JsonNode? Sanitize(JsonNode? node, string key)
+    private static JsonNode? Sanitize(JsonNode? node, HttpRedactor redactor)
     {
-        if (node is JsonValue value && value.TryGetValue<string>(out var text))
-            return JsonValue.Create(HttpDiagnostics.Redact(text, key));
+        if (node is JsonValue value)
+        {
+            if (value.TryGetValue<string>(out var text)) return JsonValue.Create(redactor.Redact(text));
+            string original = value.ToJsonString();
+            string safe = redactor.Redact(original);
+            return safe == original ? node : JsonValue.Create(safe);
+        }
         if (node is JsonObject obj)
         {
             foreach (var name in obj.Select(p => p.Key).ToArray())
@@ -86,8 +95,8 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
                     continue;
                 }
                 var old = obj[name];
-                var clean = Sanitize(old, key);
-                string safeName = HttpDiagnostics.Redact(name, key);
+                var clean = Sanitize(old, redactor);
+                string safeName = redactor.Redact(name);
                 if (name != safeName) obj.Remove(name);
                 if (name != safeName || !ReferenceEquals(old, clean)) obj[safeName] = clean;
             }
@@ -95,7 +104,7 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         if (node is JsonArray array)
             for (int i = 0; i < array.Count; i++)
             {
-                var clean = Sanitize(array[i], key);
+                var clean = Sanitize(array[i], redactor);
                 if (!ReferenceEquals(array[i], clean)) array[i] = clean;
             }
         return node;

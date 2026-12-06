@@ -174,6 +174,8 @@ internal static class SampleData
         var vm = new SettingsViewModel
         {
             OpenRouterKeyStatus = "已从环境变量 OR_API 读取。",
+            OpenAiBaseUrl = "http://localhost:11434/v1", OpenAiKeyRef = "", OpenAiKeyStatus = "无密钥访问。",
+            OpenAiConnectionStatus = "已连接，获取到 1 个模型。",
             AiStudioKeyStatus = "已从环境变量 GEMINI_API_KEY 读取。",
             FfprobeStatus = "从 PATH 找到 ffprobe 9.0.2。",
             ProjectsRootStatus = "项目根目录可以写入。",
@@ -184,9 +186,11 @@ internal static class SampleData
             MpvStatus = "mpv v0.42.0-dev",
             ProjectsRoot = Path.Combine(local, "Video2Subtitle", "projects"),
         };
-        vm.Routes.Add(new LlmRouteRow { Purpose = "翻译", Description = "逐批翻译台词", Model = "gemini-4-argon", ThinkingIndex = 2 });
-        vm.Routes.Add(new LlmRouteRow { Purpose = "全片分析", Description = "生成剧情概要、角色和术语表", Model = "gemini-4-argon", ThinkingIndex = 2 });
-        vm.Routes.Add(new LlmRouteRow { Purpose = "断句", Description = "在候选切点里挑选断句位置", Model = "gemini-3.5-flash-lite", ThinkingIndex = 0 });
+        vm.Routes.Add(new LlmRouteRow { Purpose = "翻译", Description = "逐批翻译台词", Model = "google/gemini-4-argon", ThinkingIndex = 2 });
+        vm.Routes.Add(new LlmRouteRow { Purpose = "全片分析", Description = "生成剧情概要、角色和术语表",
+            ProviderIndex = SettingsViewModel.ProviderIndexFor(Video2Subtitle.Core.Settings.LlmProvider.OpenAiCompatible),
+            Model = "qwen3:14b", EndpointModels = ["qwen3:14b"], ThinkingIndex = 4, InputPrice = "0", OutputPrice = "0" });
+        vm.Routes.Add(new LlmRouteRow { Purpose = "断句", Description = "在候选切点里挑选断句位置", Model = "google/gemini-3.5-flash-lite", ThinkingIndex = 0 });
         return vm;
     }
 

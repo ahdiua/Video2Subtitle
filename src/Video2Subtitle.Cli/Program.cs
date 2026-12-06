@@ -15,6 +15,7 @@ doctor.SetAction(async (result, cancellationToken) =>
         Console.WriteLine($"{tool.Name}：{tool.Path ?? "未找到"}（{tool.Version ?? tool.Error}）");
     }
     Console.WriteLine($"OR_API：{(report.IsApiKeySet ? "已设置" : "未设置")}");
+    Console.WriteLine($"OpenAI 兼容：{report.OpenAiStatus}");
 });
 
 var video = new Argument<string>("video") { Description = "视频文件路径" };

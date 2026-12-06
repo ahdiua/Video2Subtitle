@@ -17,12 +17,12 @@ internal sealed class AiStudioGeminiClient(AppSettings settings, LlmCallLog log,
         return Task.FromResult(new LlmEndpoint(new($"https://generativelanguage.googleapis.com/v1beta/models/{route.Model}:generateContent"), key));
     }
 
-    protected override JsonObject Payload(LlmRequest request, LlmSchema schema)
+    protected override LlmPayload Payload(LlmRequest request, LlmSchema schema)
     {
         var body = RenderRequest(request, schema);
         if (request.Route.ServiceTier != ServiceTier.Standard)
             body["service_tier"] = request.Route.ServiceTier.ToString().ToLowerInvariant();
-        return body;
+        return new(body);
     }
 
     protected override void SetHeaders(HttpRequestMessage message, LlmRoute route, LlmEndpoint endpoint)

@@ -7,7 +7,10 @@ namespace Video2Subtitle.Core.Diagnostics;
 
 public sealed record ToolStatus(string Name, string? Path, string? Version, string? Error);
 
-public sealed record EnvironmentReport(IReadOnlyList<ToolStatus> Tools, bool IsApiKeySet);
+public sealed record EnvironmentReport(IReadOnlyList<ToolStatus> Tools, bool IsApiKeySet)
+{
+    public string? OpenAiStatus { get; init; }
+}
 
 public static class EnvironmentProbe
 {
@@ -16,8 +19,9 @@ public static class EnvironmentProbe
         var settings = await new SettingsStore().LoadAsync(cancellationToken);
         if (mpvPath is not null)
             settings = settings with { MpvPath = mpvPath };
-        return await CheckAsync(new ToolLocator(settings), new ProcessRunner(),
+        var report = await CheckAsync(new ToolLocator(settings), new ProcessRunner(),
             !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OR_API")), cancellationToken);
+        return report with { OpenAiStatus = Workspace.SettingsChecks.OpenAiEndpoint(settings.OpenAiCompatible) };
     }
 
     internal static async Task<EnvironmentReport> CheckAsync(ToolLocator locator, IProcessRunner runner,

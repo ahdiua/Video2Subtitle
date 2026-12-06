@@ -27,7 +27,8 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
 
     public ProjectTranslationTests()
     {
-        settings = new() { ProjectsRoot = directory.FullName, LlmMaxConcurrency = 1 };
+        settings = new() { ProjectsRoot = directory.FullName, LlmMaxConcurrency = 1, Translate = LlmRoute.AnalysisDefault,
+            Analyze = LlmRoute.AnalysisDefault, Split = LlmRoute.SplitDefault };
         store = new(settings, new MediaProbe(new(settings), new ProcessRunner()));
     }
 
@@ -55,6 +56,20 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         JsonSerializer.Serialize(new TranslationAnswer(Input(request).Items.Select(i =>
             new TranslationItem(i.Id, $"译文{i.Id}")).ToArray()), TranslationText.Json.TranslationAnswer);
     private Task<Project> Manifest() => store.OpenOrCreateAsync(Video, Ct);
+
+    [Fact]
+    public async Task MissingCompatibleTranslationPriceStopsBeforeUpstreamAnalysis()
+    {
+        await WriteCues(2);
+        var fake = new LlmSplitterTests.Fake(_ => throw new InvalidOperationException("不应触发分析"));
+        var config = settings with { OpenAiCompatible = new() { BaseUrl = "http://localhost:1234/v1" } };
+        var op = new ProjectTranslation(store, config, fake);
+        var error = await Assert.ThrowsAsync<LlmBudgetException>(() => op.RunAsync(Video,
+            routeOverride: config.OpenAiCompatible.Bind(LlmRoute.Parse("openai:test")), budget: LlmCostBudget.FromLimits(1, 0), ct: Ct));
+        Assert.Contains("输入和输出单价", error.Message);
+        Assert.Empty(fake.Requests);
+        Assert.False(File.Exists(Paths.Bible));
+    }
 
     [Fact]
     public async Task PipelineExportRejectsCuesReplacedAfterTranslation()

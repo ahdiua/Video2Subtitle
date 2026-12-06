@@ -4,7 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:app="using:Video2Subtitle.App"
-    xmlns:vm="using:Video2Subtitle.App.ViewModels">
+    xmlns:vm="using:Video2Subtitle.App.ViewModels"
+    xmlns:settings="using:Video2Subtitle.Core.Settings">
 
     <Page.Resources>
         <!-- 表单：左标签 + 说明，右控件 -->
@@ -53,12 +54,34 @@
                     <ColumnDefinition Width="{StaticResource ThinkingColumn}" />
                     <ColumnDefinition Width="{StaticResource TierColumn}" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind Purpose}" Style="{StaticResource RowLabelStyle}" />
                     <TextBlock Text="{x:Bind Description}" Style="{StaticResource RowHintStyle}" />
                 </StackPanel>
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind Providers}" SelectedIndex="{x:Bind ProviderIndex, Mode=TwoWay}" />
-                <TextBox Grid.Column="2" VerticalAlignment="Center" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind Model, Mode=TwoWay}" />
+                <!-- 模型名一律手填。OpenAI 兼容另有「列表」按钮，从端点的模型列表里选。
+                     不用可编辑 ComboBox：ItemsSource 变化会把 Text 清空并经双向绑定写回 Model -->
+                <Grid Grid.Column="2" VerticalAlignment="Center" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind Model, Mode=TwoWay}" />
+                    <DropDownButton
+                        Grid.Column="1"
+                        Content="列表"
+                        Padding="10,5"
+                        ToolTipService.ToolTip="从端点的模型列表里选"
+                        Visibility="{x:Bind app:Ui.Show(IsOpenAiCompatible), Mode=OneWay}">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="ModelList_Opening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </Grid>
                 <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
                 <!-- 档位只有 AI Studio 能选，其他服务商固定为标准 -->
                 <ComboBox
@@ -69,6 +92,26 @@
                     SelectedIndex="{x:Bind ServiceTierIndex, Mode=TwoWay}"
                     IsEnabled="{x:Bind IsAiStudio, Mode=OneWay}"
                     ToolTipService.ToolTip="Flex 五折但单次可能要等 1～15 分钟；Priority 更快但贵 75%～100%。只有 AI Studio 提供" />
+
+                <!-- OpenAI 兼容的模型没有内置单价：可选填写，留空时费用记为未知 -->
+                <StackPanel
+                    Grid.Row="1"
+                    Grid.Column="2"
+                    Grid.ColumnSpan="3"
+                    Margin="0,10,0,0"
+                    Spacing="4"
+                    Visibility="{x:Bind app:Ui.Show(IsOpenAiCompatible), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="单价 $" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
+                        <TextBox Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="输入" Text="{x:Bind InputPrice, Mode=TwoWay}" />
+                        <TextBlock Text="/" Style="{StaticResource UnitStyle}" Margin="6,0" />
+                        <TextBox Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="输出" Text="{x:Bind OutputPrice, Mode=TwoWay}" />
+                        <TextBlock Text="/" Style="{StaticResource UnitStyle}" Margin="6,0" />
+                        <TextBox Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="缓存" Text="{x:Bind CachedInputPrice, Mode=TwoWay}" />
+                        <TextBlock Text="每百万 token" Style="{StaticResource UnitStyle}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource RowHintStyle}" Margin="0" Text="输入、输出必填才能算费用；缓存命中可空，按输入价算。本地模型填 0。留空时费用显示未知，设了费用上限就不能开始。" />
+                </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -232,6 +275,104 @@
                                 <TextBlock Text="0 表示不限" Style="{StaticResource UnitStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.MaxCostPerRunError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.MaxCostPerRunError), Mode=OneWay}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- OpenAI 兼容端点：服务商选「OpenAI 兼容」的用途都走这里 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="OpenAI 兼容端点" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="服务商选「OpenAI 兼容」的用途都发到这个地址" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="8">
+                            <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="https://api.example.com/v1" Text="{x:Bind ViewModel.OpenAiBaseUrl, Mode=TwoWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <TextBlock Text="常用" Style="{StaticResource UnitStyle}" Margin="0,0,6,0" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.OpenAiPresets}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Orientation="Horizontal" Spacing="2" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="settings:EndpointPreset">
+                                            <Button Content="{x:Bind Name}" Tag="{x:Bind}" Padding="8,3" Style="{StaticResource V2sQuietButtonStyle}" ToolTipService.ToolTip="{x:Bind BaseUrl}" Click="OpenAiPreset_Click" />
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind ViewModel.OpenAiEndpointStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiEndpointStatus), Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind ViewModel.OpenAiEndpointError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiEndpointError), Mode=OneWay}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="OpenAI 兼容密钥" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="每个地址各存一份，换地址不会带上别家的密钥。本机服务一般不需要" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="8">
+                            <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="不使用密钥" Text="{x:Bind ViewModel.OpenAiKeyRef, Mode=TwoWay}" />
+                            <TextBlock Text="{x:Bind ViewModel.OpenAiKeyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="OpenAiKeyBox" PlaceholderText="粘贴密钥" />
+                                <Button Grid.Column="1" Content="加密保存" Click="SaveOpenAiKey_Click" />
+                                <Button Grid.Column="2" Content="使用 env:OPENAI_API_KEY" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenAiKeyCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="输出格式" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="自动：依次试 JSON Schema、JSON 对象、仅提示词，端点明确不支持才退一级" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.OpenAiFormats}" SelectedIndex="{x:Bind ViewModel.OpenAiFormatIndex, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="超时与并发" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="本机模型慢，可以调长超时；同时发出的请求数，本机建议 1" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
+                            <StackPanel Orientation="Horizontal">
+                                <NumberBox Minimum="1" Maximum="86400" SmallChange="30" LargeChange="300" Value="{x:Bind ViewModel.OpenAiTimeoutSeconds, Mode=TwoWay}" />
+                                <TextBlock Text="秒" Style="{StaticResource UnitStyle}" />
+                                <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.OpenAiMaxConcurrency, Mode=TwoWay}" />
+                                <TextBlock Text="个并发" Style="{StaticResource UnitStyle}" />
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind ViewModel.OpenAiTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiTimeoutError), Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind ViewModel.OpenAiConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConcurrencyError), Mode=OneWay}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <Button Content="获取模型列表" Command="{x:Bind ViewModel.FetchOpenAiModelsCommand}" />
+                                <TextBlock Text="只读取端点的模型列表，不发生成请求，不产生费用" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind ViewModel.OpenAiConnectionStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConnectionStatus), Mode=OneWay}" />
                         </StackPanel>
                     </Grid>
 

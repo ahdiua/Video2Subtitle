@@ -8,6 +8,7 @@ internal static partial class HttpDiagnostics
     internal static string Redact(string text, string key)
     {
         if (!string.IsNullOrEmpty(key)) text = text.Replace(key, "[已隐藏]", StringComparison.Ordinal);
+        text = UrlQuery().Replace(text, "$1?[已隐藏]");
         return SecretFields().Replace(Credentials().Replace(text, "[已隐藏]"), "$1[已隐藏]");
     }
 
@@ -32,4 +33,14 @@ internal static partial class HttpDiagnostics
 
     [GeneratedRegex(@"[a-zA-Z0-9+/=]{100,}")]
     private static partial Regex LongEncodedValue();
+
+    [GeneratedRegex(@"(?i)((?:https?://|/)[^\s?""'<>]*)\?[^\s""'<>]+")]
+    private static partial Regex UrlQuery();
+}
+
+internal sealed class HttpRedactor(string token)
+{
+    internal static HttpRedactor Empty { get; } = new("");
+    internal string Redact(string text) => HttpDiagnostics.Redact(text, token);
+    internal string Summary(string text) => HttpDiagnostics.Summary(text, token);
 }

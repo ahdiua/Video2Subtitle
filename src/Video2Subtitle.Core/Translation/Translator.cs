@@ -20,6 +20,12 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     internal const int SegmentCount = 4, BatchSize = 25;
     internal Action? BatchCompleted { get; init; }
 
+    private string BatchHash(BatchInput input)
+    {
+        string hash = TranslationText.Hash(input, TranslationText.Json.BatchInput);
+        return route.Provider == LlmProvider.OpenAiCompatible ? TranslationText.Hash($"{route.Endpoint}\n{hash}") : hash;
+    }
+
     internal async Task<TranslationSegmentResult> TranslateSegmentAsync(Cue[] cues, int start, int end, TranslationBatchCache? cache,
         bool force, string correlationPrefix, CancellationToken ct)
     {
@@ -35,7 +41,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 batch.Where(HasEditedTranslation).Select(Context).ToArray());
             var timer = Stopwatch.StartNew();
             // 上一批可能由缓存恢复或重新生成；只有实际提供的上下文一致才复用。
-            string inputHash = TranslationText.Hash(input, TranslationText.Json.BatchInput);
+            string inputHash = BatchHash(input);
             (CachedTranslation? saved, string? cachedPath) = !force && cache != null
                 ? await cache.ReadAsync(offset, inputHash, pending, ct) : (null, null);
             var lines = saved?.Lines;
@@ -108,7 +114,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             items.Select(c => Source(c) with { Current = c.Translation }).ToArray(),
             cues[end..Math.Min(end + 4, cues.Length)].Select(Source).ToArray(), [],
             hint);
-        string hash = TranslationText.Hash(input, TranslationText.Json.BatchInput);
+        string hash = BatchHash(input);
         var saved = staging == null ? null : (await staging.ReadAsync(offset, hash, items, ct)).Batch;
         if (saved?.Lines.Any(line => line.IsPlaceholder) == true) saved = null;
         var (lines, firstPass) = saved != null ? (saved.Lines, saved.FirstPassValid) :

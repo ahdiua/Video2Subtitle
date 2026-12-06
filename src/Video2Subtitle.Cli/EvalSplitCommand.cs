@@ -30,22 +30,23 @@ internal static class EvalSplitCommand
             if (ass.Dialogue.Length == 0) throw new InvalidDataException("参考 ASS 中没有 Default 对白。");
             int repeats = r.GetValue(rounds);
             if (repeats <= 0) throw new ArgumentException("--rounds 必须为正数");
+            var budget = LlmCostBudget.FromLimits(r.GetValue(maxCost), settings.MaxCostPerRun);
             var combos = (from route in r.GetValue(routes)!.Split(',', StringSplitOptions.TrimEntries).Distinct()
                           where !route.Equals("dp", StringComparison.OrdinalIgnoreCase)
                           from format in r.GetValue(formats)!.Split(',', StringSplitOptions.TrimEntries).Distinct()
-                          select (Route: LlmRoute.Parse(route, requireLevel: true), Format: format.ToLowerInvariant() switch
+                          select (Route: settings.OpenAiCompatible.Bind(LlmRoute.Parse(route, requireLevel: true)), Format: format.ToLowerInvariant() switch
                           {
                               "pipe" => SplitFormat.Pipe,
                               "ids" => SplitFormat.Ids,
                               _ => throw new ArgumentException("未知断句格式")
                           })).ToArray();
+            foreach (var combo in combos) settings.OpenAiCompatible.CheckRoute(combo.Route, budget.IsLimited);
             var results = combos.ToDictionary(k => k, _ => new List<Observation>());
             var baseline = Observe(await service.RunAsync(path, null, true, SplitFormat.Ids, true, ct, evaluation: true), ass, 0);
             // 评测报告写在项目的 evaluation 目录里，和评测用的中间文件放在一起
             string output = Path.Combine(paths.Evaluation.DirectoryPath, $"eval-split-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.md");
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
             List<string> errors = [];
-            var budget = r.GetValue(maxCost) is decimal limit ? new LlmCostBudget(limit) : null;
             decimal? spent = 0;
             string? stopped = null;
             await Save();
@@ -53,7 +54,7 @@ internal static class EvalSplitCommand
             Random.Shared.Shuffle(jobs);
             foreach (var (round, combo) in jobs)
             {
-                if (budget != null && (spent == null || spent >= budget.Limit))
+                if (budget.IsLimited && (spent == null || spent >= budget.Limit))
                 {
                     stopped = "费用未知或已达预算，停止后续组合。";
                     break;
@@ -67,12 +68,12 @@ internal static class EvalSplitCommand
                 }
                 catch (LlmBudgetException ex)
                 {
-                    stopped = $"{combo.Route.Model}/{combo.Format} 第 {round} 轮未完成：{ex.Message}，停止后续组合。";
+                    stopped = $"{combo.Route}（{combo.Format}）第 {round} 轮未完成：{ex.Message}，停止后续组合。";
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     string reason = e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e.GetType().Name;
-                    errors.Add($"{combo.Route.Model}/{combo.Format} 第 {round} 轮未完成（{reason}）");
+                    errors.Add($"{combo.Route}（{combo.Format}）第 {round} 轮未完成（{reason}）");
                     Console.Error.WriteLine(errors[^1]);
                 }
                 decimal? cost = await LlmCostBudget.ReadCostAsync(log, prefix, ct);
@@ -80,7 +81,7 @@ internal static class EvalSplitCommand
                 if (result != null)
                 {
                     results[combo].Add(Observe(result, ass, cost));
-                    Console.WriteLine($"已完成 {combo.Route.Model}/{combo.Format} 第 {round} 轮。");
+                    Console.WriteLine($"已完成 {combo.Route}（{combo.Format}）第 {round} 轮。");
                 }
                 if (stopped != null) break;
                 await Save();
@@ -100,8 +101,7 @@ internal static class EvalSplitCommand
                 Row("纯 DP", [baseline], 1, false);
                 foreach (var (key, observations) in results)
                 {
-                    string tier = key.Route.Provider == LlmProvider.AiStudio ? $"/{key.Route.ServiceTier}" : "";
-                    Row($"{key.Route.Provider}/{key.Route.Model}/{key.Route.ThinkingLevel}{tier} {key.Format}", observations, repeats, key.Format == SplitFormat.Pipe);
+                    Row($"{key.Route} {key.Format}", observations, repeats, key.Format == SplitFormat.Pipe);
                 }
                 void Row(string name, List<Observation> observations, int target, bool pipe)
                 {
@@ -125,7 +125,7 @@ internal static class EvalSplitCommand
                     all.Count != combos.Length ? "组合尚未全部完成，暂不能定型。" :
                     winner.Name == null ? "没有组合满足全部选择门槛。" : $"达到门槛且成本最低：{winner.Name}。接近门槛时需加一集复核。");
                 foreach (string error in errors) table.AppendLine().AppendLine(error);
-                table.AppendLine().AppendLine($"本次调用日志累计费用 USD {spent?.ToString("0.##########") ?? "未知"}，费用软上限 {budget?.Limit.ToString() ?? "不限"}。{SplitCommand.BudgetNote}。");
+                table.AppendLine().AppendLine($"本次调用日志累计费用 USD {spent?.ToString("0.##########") ?? "未知"}，费用软上限 {(budget.IsLimited ? budget.Limit.ToString() : "不限")}。{SplitCommand.BudgetNote}。");
                 if (stopped != null) table.AppendLine().AppendLine(stopped);
                 string temp = output + ".tmp";
                 await File.WriteAllTextAsync(temp, table.ToString(), ct);

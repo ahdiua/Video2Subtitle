@@ -74,7 +74,7 @@ internal static class TranslationCommands
         var force = new Option<bool>("--force") { Description = analyze ? "重新生成全片参考，包括人工编辑的内容" : "重译自动译文，保留已编辑译文" };
         var dump = new Option<bool>("--dump") { Description = analyze ? "打印全片参考" : "按时间打印原文、译文、修正和标记" };
         var maxCost = SplitCommand.MaxCostOption();
-        var route = new Option<string?>("--route") { Description = "本次翻译路由 provider:model[:level[:tier]]" };
+        var route = new Option<string?>("--route") { Description = "本次翻译路由 " + LlmRoute.Syntax };
         var batch = new Option<bool>("--batch") { Description = "通过 Vertex batch prediction 翻译，按 batch 价格估算" };
         var realtime = new Option<bool>("--realtime") { Description = "强制实时翻译，与 --batch 互斥" };
         var resume = new Option<bool>("--resume-missing") { Description = "批量模式下继承失败任务结果与费用，只续译缺项，与 --force 互斥" };
@@ -89,12 +89,12 @@ internal static class TranslationCommands
             var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
             string source = r.GetValue(video)!;
             string prefix = Guid.NewGuid().ToString("N");
-            var budget = r.GetValue(maxCost) is decimal limit ? new LlmCostBudget(limit) : null;
+            var budget = LlmCostBudget.FromLimits(r.GetValue(maxCost), settings.MaxCostPerRun);
             ProjectPaths? paths = null;
             bool useBatch = false;
             try
             {
-                var selected = !analyze && r.GetValue(route) is { } value ? LlmRoute.Parse(value) : null;
+                var selected = !analyze && r.GetValue(route) is { } value ? settings.OpenAiCompatible.Bind(LlmRoute.Parse(value)) : null;
                 useBatch = !analyze && settings.SelectTranslationMode(r.GetValue(batch), r.GetValue(realtime)) == TranslationMode.Batch;
                 if (!analyze && r.GetValue(resume) && (!useBatch || r.GetValue(force)))
                     throw new ArgumentException("--resume-missing 仅用于批量续译，与全量重译 --force 互斥。");

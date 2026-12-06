@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Video2Subtitle.Core.Diagnostics;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
@@ -136,7 +137,7 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             var attempt = conflict ? o.Attempt with { Result = "同一请求的输出冲突" } : o.Attempt;
             if (attempt.Cost is decimal cost) known += cost; else unknown++;
             if (logged.Add(attempt.BatchEntry!))
-                await log.AppendAsync(attempt, "", null, "");
+                await log.AppendAsync(attempt, "", null, HttpRedactor.Empty);
             if (conflict) continue;
             Dictionary<int, SavedLine> accepted = [];
             Translator.AcceptRows(o.Input.Items, o.Rows, run.Normalize, accepted);
@@ -183,11 +184,11 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             if (failed || completion == null) outcome = "失败行";
             else
             {
-                LlmHttpClient.ValidateFinish(completion, "");
+                LlmHttpClient.ValidateFinish(completion, HttpRedactor.Empty);
                 try
                 {
                     rows = LlmHttpClient.Decode(completion.Text, TranslationJson.Default.TranslationAnswer,
-                        LlmSchema.TranslationItems, strict: false, token: "").Items ?? [];
+                        LlmSchema.TranslationItems, strict: false, HttpRedactor.Empty).Items ?? [];
                     outcome = "完成";
                 }
                 catch (LlmFormatException ex) { rows = Translator.RecoverItems(ex.RawText); outcome = "输出格式错误，逐条校验"; }

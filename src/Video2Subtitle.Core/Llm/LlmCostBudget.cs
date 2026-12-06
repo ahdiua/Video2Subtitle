@@ -8,7 +8,7 @@ public sealed class LlmCostBudget
 {
     public decimal Limit { get; }
     internal string RunId { get; } = Guid.NewGuid().ToString("N");
-    internal bool IsLimited { get; } = true;
+    public bool IsLimited { get; } = true;
     internal decimal KnownCost { get { lock (sync) return knownCost; } }
     internal int UnknownRows { get { lock (sync) return unknownRows; } }
     internal decimal UpstreamSpent { get { lock (sync) return spent - collectedBatchCost; } }
@@ -22,6 +22,9 @@ public sealed class LlmCostBudget
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
         Limit = limit;
     }
+
+    public static LlmCostBudget FromLimits(decimal? explicitLimit, decimal settingsLimit) =>
+        explicitLimit == null && settingsLimit == 0 ? new() : new(explicitLimit ?? settingsLimit);
 
     // 无上限运行也共用账本；无需供应商提供预估单价。
     internal LlmCostBudget() : this(decimal.MaxValue) => IsLimited = false;

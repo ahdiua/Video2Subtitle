@@ -28,7 +28,8 @@ internal static class ProjectModelMigration
         bool translate = old?.Translate == null && Done(StageName.Translate);
         if (!split && !analyze && !translate) return;
 
-        HashSet<LlmRoute> routes = [LlmRoute.SplitDefault, LlmRoute.AnalysisDefault, filled.Split, filled.Analyze, filled.Translate];
+        HashSet<LlmRoute> routes = [LlmRoute.SplitDefault, LlmRoute.AnalysisDefault, LlmRoute.OpenRouterSplit,
+            LlmRoute.OpenRouterAnalysis, filled.Split, filled.Analyze, filled.Translate];
         await ReadLogAsync(paths.Llm, row =>
         {
             if (Enum.TryParse<LlmProvider>(Text(row, "provider"), true, out var provider) && Text(row, "model") is { } model)
@@ -37,6 +38,9 @@ internal static class ProjectModelMigration
                 routes.Add(new(provider, model, Text(row, "thinkingLevel"), ServiceTier: tier));
             }
         }, ct);
+        // 缺少路由的旧清单不能把另一端点的已完成结果认领到当前兼容端点。
+        IEnumerable<LlmRoute> Candidates(LlmRoute target) => routes.Where(r => r == target ||
+            r.Provider != LlmProvider.OpenAiCompatible && target.Provider != LlmProvider.OpenAiCompatible);
         if (split && File.Exists(paths.Tokens) && File.Exists(paths.Vad))
         {
             var tokens = await AtomicJson.ReadAsync(paths.Tokens, V2sJsonContext.Default.TokenArray, ct);
@@ -46,7 +50,7 @@ internal static class ProjectModelMigration
                 var inputs = ProjectSegmentation.Inputs(tokens, vad, timing, LlmSplitter.LoadPrompt(SplitFormat.Ids),
                     filled.Split, SplitFormat.Ids, ProjectSegmentation.Groups(tokens, timing), p.Media);
                 var state = p.Stages[StageName.Segment];
-                foreach (var route in routes)
+                foreach (var route in Candidates(filled.Split))
                 {
                     var previous = inputs with { Model = inputs.Model! with { Route = route } };
                     if (!ProjectSegmentation.IsCurrent(state, paths, ProjectSegmentation.InputHash(previous), previous, filled.Preset, timing)) continue;
@@ -60,7 +64,7 @@ internal static class ProjectModelMigration
         var bible = await AtomicJson.ReadAsync(paths.Bible, V2sJsonContext.Default.FilmBible, ct);
         if (analyze)
         {
-            foreach (var route in routes)
+            foreach (var route in Candidates(filled.Analyze))
             {
                 string prior = ProjectAnalysis.Inputs(filled.TargetLanguage, cues, route).Hash;
                 if (!ProjectAnalysis.InspectExisting(p, bible, ref prior, out _)) continue;
@@ -74,7 +78,7 @@ internal static class ProjectModelMigration
         {
             foreach (var (_, receipt) in await ProjectTranslation.ReadRunsAsync(Path.Combine(paths.DirectoryPath, "batch"), ct))
                 routes.Add(receipt.Route);
-            foreach (var route in routes)
+            foreach (var route in Candidates(filled.Translate))
             {
                 if (!await ProjectTranslation.IsCompleteAsync(p, paths, cues, bible, route, timing, false, ct)) continue;
                 p.Stages[StageName.Translate] = p.Stages[StageName.Translate] with

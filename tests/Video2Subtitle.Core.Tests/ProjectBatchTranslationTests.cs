@@ -113,7 +113,7 @@ public sealed partial class ProjectTranslationTests
     }
 
     [Fact]
-    public async Task BudgetRejectsBeforeUploadAndStoredLimitAlsoCoversRepair()
+    public async Task CurrentBudgetRejectsBeforeUploadAndCountsPriorSpendForRepair()
     {
         await WriteCues(4);
         await store.WriteBibleAsync(project, Bible, Ct);
@@ -131,12 +131,43 @@ public sealed partial class ProjectTranslationTests
         await Assert.ThrowsAsync<LlmBudgetException>(() => BatchService(http).RunBatchAsync(Video, budget: new(.001m), ct: Ct));
         Assert.Empty(handler.Sent);
         await BatchService(http).RunBatchAsync(Video, noWait: true, budget: new(1), ct: Ct);
-        await Assert.ThrowsAsync<LlmBudgetException>(() => BatchService(http).RunBatchAsync(Video, ct: Ct));
+        await Assert.ThrowsAsync<LlmBudgetException>(() => BatchService(http, BatchSettings with { MaxCostPerRun = 1 }).RunBatchAsync(Video, ct: Ct));
         Assert.Single(handler.Jobs);
         var resumed = await BatchService(http).RunBatchAsync(Video, budget: new(8), ct: Ct);
         Assert.NotNull(resumed.Cues);
         Assert.Equal(2, handler.Jobs.Count);
         Assert.Equal(8, (await File.ReadAllLinesAsync(Paths.Llm, Ct)).Length);
+    }
+
+    [Fact]
+    public async Task ZeroBudgetCollectsFirstRoundAndUnlimitedResumeSubmitsOnlyMissingIds()
+    {
+        await BatchFixtureAsync();
+        var handler = new BatchHandler { Output = (round, index, request) =>
+            round == 1 && BatchHandler.Payload(request).Items[0].Id == 3
+                ? BatchHandler.Prediction(request, [], "MAX_TOKENS") : BatchHandler.Success(round, index, request) };
+        using var http = new HttpClient(handler);
+        var service = BatchService(http);
+        var first = await service.RunBatchAsync(Video, noWait: true, budget: new(2), ct: Ct);
+        Assert.NotNull(first.Job);
+        await Assert.ThrowsAsync<LlmBudgetException>(() => service.RunBatchAsync(Video, budget: LlmCostBudget.FromLimits(0, 0), ct: Ct));
+        Assert.Single(handler.Jobs);
+        string receipt = Journal();
+        var saved = JsonNode.Parse(await File.ReadAllTextAsync(receipt, Ct))!.AsObject();
+        Assert.True((bool)saved["rounds"]![0]!["collected"]!);
+        Assert.Null(saved["rounds"]![1]!["job"]);
+        Assert.False(saved.ContainsKey("limit"));
+        // 模拟上一版落盘的零上限，同一份收据继续收尾。
+        saved["limit"] = 0;
+        await File.WriteAllTextAsync(receipt, saved.ToJsonString(), Ct);
+        var result = await BatchService(http).RunBatchAsync(Video, ct: Ct);
+        Assert.Equal(2, handler.Jobs.Count);
+        Assert.Equal(first.Job.Name, handler.Jobs[0].Name);
+        Assert.Equal(3, Assert.Single(BatchHandler.Payload(Assert.Single(handler.Jobs[1].Input)).Items).Id);
+        Assert.All(result.Cues!, cue => Assert.Equal($"翻译{cue.Id}", cue.Translation));
+        Assert.False(JsonNode.Parse(await File.ReadAllTextAsync(receipt, Ct))!.AsObject().ContainsKey("limit"));
+        Assert.True((await BatchService(http).RunBatchAsync(Video, ct: Ct)).Skipped);
+        Assert.Equal(2, handler.Jobs.Count);
     }
 
     [Fact]

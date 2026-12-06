@@ -77,12 +77,27 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task NewProjectPinsNormalizedCompatibleRoutes()
+    {
+        var route = LlmRoute.Parse("openai:vendor/model:low#high");
+        var config = settings with { Translate = route, Analyze = route, Split = route,
+            OpenAiCompatible = new() { BaseUrl = "https://EXAMPLE.invalid:8443/Tenant/v1/" } };
+        var projects = new ProjectStore(config, new MediaProbe(new(config), runner));
+        var p = await projects.OpenOrCreateAsync(video, Ct);
+        Assert.All(new[] { p.Options.Split, p.Options.Analyze, p.Options.Translate },
+            r => Assert.Equal("https://example.invalid:8443/Tenant/v1", r.Endpoint));
+    }
+
+    [Fact]
     public async Task OpensExistingManifestAndReadsAtomicallyPublishedArtifacts()
     {
         var project = await store.OpenOrCreateAsync(video, Ct);
         Assert.Equal("custom-split", project.Options.Split.Model);
         Assert.Equal(7, project.Stages.Count);
+        project.Options = project.Options with { Translate = LlmRoute.AnalysisDefault, Analyze = LlmRoute.Parse("openai:qwen3:14b") };
+        await store.SaveAsync(project, Ct);
         var again = await store.OpenOrCreateAsync(video, Ct);
+        Assert.Equal(project.Options, again.Options);
         Assert.Equal(project.Id, again.Id);
         Assert.Equal(1, runner.Probes);
         Cue[] cues = [new() { Id = 2, Source = "話す" }];

@@ -18,7 +18,7 @@ internal static class SplitCommand
     {
         return new Option<decimal?>("--max-cost")
         {
-            Description = $"本次模型调用费用软上限（美元）。{BudgetNote}。",
+            Description = $"本次模型调用费用软上限（美元），显式 0 禁止发送新请求。省略时沿用设置，设置为 0 表示不限。{BudgetNote}。",
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = result =>
             {
@@ -44,11 +44,12 @@ internal static class SplitCommand
         var command = new Command("split", "按预切、模型建议和硬约束断句") { video, preset, format, noLlm, force, dump, maxCost };
         command.SetAction(async (r, ct) =>
         {
-            var service = Service(await new SettingsStore().LoadAsync(ct));
+            var settings = await new SettingsStore().LoadAsync(ct);
+            var service = Service(settings);
             Preset? selected = r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null;
             var result = await service.RunAsync(r.GetValue(video)!, selected, r.GetValue(noLlm),
                 Enum.Parse<SplitFormat>(r.GetValue(format)!, true), r.GetValue(force), ct,
-                budget: r.GetValue(maxCost) is decimal limit ? new LlmCostBudget(limit) : null);
+                budget: LlmCostBudget.FromLimits(r.GetValue(maxCost), settings.MaxCostPerRun));
             Console.WriteLine(result.Skipped ? "命中项目缓存。" : "断句完成。");
             if (r.GetValue(dump))
                 foreach (var cue in result.Cues)

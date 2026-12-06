@@ -3,7 +3,7 @@
 Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 - **语音识别**：通过 OpenRouter 调用 `microsoft/mai-transcribe-2.5`。
-- **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、Gemini AI Studio 或 Vertex AI。
+- **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、任意 OpenAI 兼容端点（DeepSeek、硅基流动、本地 Ollama 等）、Gemini AI Studio 或 Vertex AI，三个用途各选各的。
 
 所有设置都在 App 的设置页，保存在 `%LOCALAPPDATA%\Video2Subtitle\settings.json`。
 
@@ -38,21 +38,57 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 设置页的「大模型」区有三个用途，各自可以选服务商、模型和思考强度：
 
-| 用途 | 做什么 | 默认 |
+| 用途 | 做什么 | 新安装的默认 |
 |---|---|---|
-| 翻译 | 逐批翻译字幕 | Vertex · `gemini-4-argon` · MEDIUM |
-| 全片分析 | 通读全片，生成剧情概要、角色和术语表 | Vertex · `gemini-4-argon` · MEDIUM |
-| 断句 | 在预切好的台词里插入断点 | Vertex · `gemini-3.5-flash-lite` · MINIMAL |
+| 翻译 | 逐批翻译字幕 | OpenRouter · `google/gemini-4-argon` · MEDIUM |
+| 全片分析 | 通读全片，生成剧情概要、角色和术语表 | OpenRouter · `google/gemini-4-argon` · MEDIUM |
+| 断句 | 在预切好的台词里插入断点 | OpenRouter · `google/gemini-3.5-flash-lite` · MINIMAL |
+
+新安装只要一个 OpenRouter 密钥就能跑通全流程。从旧版本升级时，设置文件里没写的路由按旧默认补齐（Vertex · `gemini-4-argon` / `gemini-3.5-flash-lite`），已经在用的配置不会变。
 
 断句只需要插竖线，用最便宜的模型就够了。翻译和分析的质量直接取决于模型，建议用较强的模型。
+
+每个项目会记住第一次处理时用的模型。之后在设置里换了模型，已有项目仍用原来的；要换，在项目页确认「采用设置中的模型」，界面会先列出要重新付费的阶段。
 
 ### OpenRouter
 
 最省事的选择：一个密钥同时管识别和大模型。
 
 - 服务商选 OpenRouter。
-- 模型填 OpenRouter 上的完整名称，例如 `google/gemini-4-argon`、`google/gemini-3.5-flash-lite`。
+- 模型填 OpenRouter 上的完整名称，例如 `google/gemini-4-argon`、`google/gemini-3.5-flash-lite`。带变体后缀的（如 `deepseek/deepseek-r1:free`）照原样填。
 - 用的是和语音识别同一个 OpenRouter 密钥。
+- 思考强度按 `reasoning.effort` 发送。请求要求上游支持全部参数，所以个别模型可能报找不到可用的上游；这时把这一行的思考强度改成「不发送」，或换个模型。
+
+### OpenAI 兼容端点
+
+能用任何提供 `/chat/completions` 接口的服务，包括本地的 Ollama 和 LM Studio。目前只能配置一个端点，三个用途可以分别选这个端点上的不同模型。
+
+1. 在「OpenAI 兼容端点」填 BaseUrl，或点下面的常用地址：
+
+   | 服务 | BaseUrl |
+   |---|---|
+   | OpenAI | `https://api.openai.com/v1` |
+   | DeepSeek | `https://api.deepseek.com` |
+   | 硅基流动 | `https://api.siliconflow.cn/v1` |
+   | 阿里云百炼（北京） | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
+   | Moonshot | `https://api.moonshot.cn/v1` |
+   | Ollama | `http://localhost:11434/v1` |
+   | LM Studio | `http://localhost:1234/v1` |
+
+   粘贴完整的 `…/chat/completions` 地址也可以，会自动去掉末尾。地址不能带查询参数（`?…`），密钥请填在密钥栏。百炼的其他地域或专属域名请手填，并用对应地域的密钥。
+2. 密钥按端点分别保存：换到另一个端点时，密钥栏是空的，不会把上一家的密钥发给下一家；切回原来的端点，之前的密钥还在。可以粘贴后加密保存，也可以点「使用 env:OPENAI_API_KEY」读环境变量。本地服务不需要密钥，留空即可。远程地址用明文 `http://` 又带了密钥时，设置页会给出警告。
+3. 在「大模型」表里把某一行的服务商改成「OpenAI 兼容」，填模型 ID。点「获取模型列表」会请求一次 `GET /models` 取候选（不产生费用）；端点不提供列表时直接手填。Ollama 带标签的模型名（如 `qwen3:14b`）照原样填。
+4. 填单价（见下文「兼容端点的单价」）。
+
+**思考强度**：按 `reasoning_effort` 发送。端点明确拒绝这个参数时会自动省略，并在 `llm.jsonl` 里记一条警告。模型不支持思考时，选「不发送」。
+
+**输出格式**：默认「自动」，依次尝试 JSON Schema、JSON 对象、仅提示词。只有端点明确拒绝参数（HTTP 400 或 422）时才降一级；网络错误、限流和模型答错不会触发降级。也可以固定为其中一种。
+
+**超时与并发**：单次请求默认等 600 秒，同时最多发 1 个请求。本地模型建议从并发 1 起步。
+
+**限制**：兼容端点只支持实时翻译和 Standard 档位。
+
+**换端点**：项目会记下处理时用的端点地址（不含密钥）。换了端点以后，即使模型同名，已有项目也不会悄悄发往新端点：要在项目页「采用设置中的模型」，确认重跑后才会用新端点。
 
 ### Gemini AI Studio
 
@@ -101,11 +137,27 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - 每次大模型调用都记在项目目录的 `llm.jsonl` 里，包括模型、用量、费用和实际档位。
 
 **怎么控制**
-- **每次运行费用上限**：只算大模型。每次请求前先按预计用量预留额度；超出上限时停在当前阶段，下次可以接着跑。填 0 表示不限。
+- **每次运行费用上限**：只算大模型。每次请求前先按预计用量预留额度；超出上限时停在当前阶段，下次可以接着跑。设置里填 0 表示不限。
 - **缓存**：已经付过费的识别结果和翻译批次都会缓存。中断后续跑、或者改了与之无关的设置，都不会重复请求。
 - **重跑前提示**：改了模型或参数后重新处理时，会先列出哪些阶段要重新付费，确认后才开始。
 - **只重译选中的**：校对时只重译选中的几条，按项目的翻译模型计费。
 
-大模型的单价写在 `src/Video2Subtitle.Core/Settings/LlmPricing.cs`，用来预估费用和预留额度。
+**单价从哪来**
+- Gemini（Vertex、AI Studio）：内置单价，写在 `src/Video2Subtitle.Core/Settings/LlmPricing.cs`。
+- OpenRouter：优先用服务端返回的实际费用，没有时按内置单价估算。
+- OpenAI 兼容端点：没有内置单价，见下一节。
+
+### 兼容端点的单价
+
+在「大模型」表里选了「OpenAI 兼容」的行，下面会出现三个单价框，单位是**美元 / 百万 token**：
+
+- **输入、输出**：必填才能算费用。
+- **缓存命中**：可以留空，留空时按输入价算。
+- **本地模型**：都填 0。
+- **留空**：费用显示「未知」。设了费用上限时，缺单价的模型不能开始，会在发送请求前提示。
+
+单价按「端点 + 模型」分别保存。换到另一个端点时，即使模型同名，也要重新填；切回原来的端点，之前填的单价还在。同一端点的同一模型用在多个用途时共用一份单价。
+
+端点的响应里没有用量（usage）时，这次调用的费用记为未知；设了上限时按预留的额度计入已用。
 
 **实际扣费以服务商账单为准。**

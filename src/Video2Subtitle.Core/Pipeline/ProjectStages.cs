@@ -45,7 +45,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             case StageName.Vad:
                 return new(await Transcription().RunVadAsync(video, force, ct));
             case StageName.Transcribe:
-                var stt = await Transcription().RunSttAsync(video, force,
+                var stt = await Transcription(run.Budget.Limit != 0).RunSttAsync(video, force,
                     new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, $"转写 {p.Completed}/{p.Total} 块", p.TotalCost)), ct);
                 return new(stt.Skipped, OtherCost: stt.Cost);
             case StageName.Segment:
@@ -94,10 +94,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         }
     }
 
-    private ProjectTranscription Transcription()
+    private ProjectTranscription Transcription(bool allowPaidRequests = true)
     {
         var tools = new ToolLocator(settings);
-        return new(store, new AudioExtractor(tools, Process), new SileroVad(tools, Process), Transcriber ?? new OpenRouterTranscriber(settings), settings);
+        return new(store, new AudioExtractor(tools, Process), new SileroVad(tools, Process), Transcriber ?? new OpenRouterTranscriber(settings), settings)
+            { AllowPaidRequests = allowPaidRequests };
     }
 
     public async Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct)
@@ -110,7 +111,8 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         var updated = EffectiveOptions(project, options, settings);
         // 以锁内清单中的路由校验。已完成的翻译无需满足新执行方式的供应商条件。
         bool invalidKey = !SettingsChecks.ValidReference(settings.OpenRouterKeyRef) || !SettingsChecks.ValidReference(settings.AiStudio.ApiKey);
-        if (Reviewed != null || invalidKey || run.Mode == TranslationMode.Batch && updated.Translate.Provider != LlmProvider.Vertex)
+        bool compatible = new[] { updated.Translate, updated.Analyze, updated.Split }.Any(r => r.Provider == LlmProvider.OpenAiCompatible);
+        if (Reviewed != null || invalidKey || compatible || run.Mode == TranslationMode.Batch && updated.Translate.Provider != LlmProvider.Vertex)
         {
             var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
             if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);

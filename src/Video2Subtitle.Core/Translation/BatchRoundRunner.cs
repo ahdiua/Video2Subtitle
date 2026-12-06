@@ -11,7 +11,8 @@ internal enum BatchAdvance { Ready, Waiting, Recheck }
 internal sealed class BatchJobException(VertexBatchStatus job) : Exception(
     $"Vertex batch 任务 {job.Name} 已结束（{job.State}）。{job.Error} 可用 --batch --resume-missing 只续译缺项，--force 全量重译。");
 
-internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run, VertexBatchClient jobs, GcsClient gcs, ProjectPaths paths)
+internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run, VertexBatchClient jobs, GcsClient gcs,
+    ProjectPaths paths, LlmCostBudget budget)
 {
     private Task SaveAsync() => AtomicJson.WriteAsync(stateFile, run, BatchTranslationData.Json.TranslationBatchRun, CancellationToken.None);
 
@@ -121,7 +122,8 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
 
     private void CheckBudget(TranslationBatchRound next)
     {
-        if (run.Limit is not decimal limit) return;
+        if (!budget.IsLimited) return;
+        decimal limit = budget.Limit;
         if (run.Price == null || run.Price.Input <= 0 || run.Price.Output <= 0 || run.Price.RegionalMultiplier <= 0 ||
             run.Price.BatchMultiplier <= 0 || next.Estimate == null) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
         decimal prior = run.AnalysisCost + run.PriorKnownCost + run.PriorUnknownReserve +

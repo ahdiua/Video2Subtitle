@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Video2Subtitle.Core.Settings;
 
-public enum LlmProvider { Vertex, OpenRouter, AiStudio }
+public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible }
 public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch }
 public enum PlayerMode { Embedded, External }
@@ -12,8 +12,29 @@ public enum SubtitleLayout { TranslationAbove, SourceAbove, TranslationOnly, Sou
 public sealed record LlmRoute(LlmProvider Provider, string Model, string? ThinkingLevel = null, double? Temperature = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ServiceTier ServiceTier = ServiceTier.Standard)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Endpoint
+    {
+        get;
+        init => field = value == null ? null : OpenAiEndpointSettings.Normalize(value);
+    }
+    public const string Syntax = "openai:<模型名>[#<思考强度>]、openrouter:<模型名>[#<思考强度>] 或 provider:model[:level[:tier]]";
+    // OpenAI 兼容和 OpenRouter 的模型名可以带冒号（qwen3:8b、vendor/model:free），思考强度改用 # 隔开
+    public override string ToString() => HashPrefix(Provider) is { } prefix
+        ? $"{prefix}:{Model}" + (ThinkingLevel == null ? "" : "#" + ThinkingLevel.ToLowerInvariant())
+        : $"{Provider.ToString().ToLowerInvariant()}:{Model}" + (ThinkingLevel == null && ServiceTier == ServiceTier.Standard ? "" : ":" + ThinkingLevel)
+            + (ServiceTier == ServiceTier.Standard ? "" : ":" + ServiceTier.ToString().ToLowerInvariant());
+
+    private static string? HashPrefix(LlmProvider provider) => provider switch
+    {
+        LlmProvider.OpenAiCompatible => "openai",
+        LlmProvider.OpenRouter => "openrouter",
+        _ => null
+    };
     public static LlmRoute AnalysisDefault { get; } = new(LlmProvider.Vertex, "gemini-4-argon", "MEDIUM");
     public static LlmRoute SplitDefault { get; } = new(LlmProvider.Vertex, "gemini-3.5-flash-lite", "MINIMAL");
+    internal static LlmRoute OpenRouterAnalysis { get; } = new(LlmProvider.OpenRouter, "google/gemini-4-argon", "MEDIUM");
+    internal static LlmRoute OpenRouterSplit { get; } = new(LlmProvider.OpenRouter, "google/gemini-3.5-flash-lite", "MINIMAL");
 
     public void ValidateServiceTier()
     {
@@ -25,19 +46,46 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
     public static LlmRoute Parse(string value, bool requireLevel = false)
     {
         string[] parts = value.Split(':', StringSplitOptions.TrimEntries);
-        if (parts.Length is < 2 or > 4 || requireLevel && parts.Length < 3 || parts.Any(string.IsNullOrWhiteSpace) ||
+        LlmProvider? hashed = parts[0].ToLowerInvariant() switch
+        {
+            "openai" or "openaicompatible" => LlmProvider.OpenAiCompatible,
+            "openrouter" => LlmProvider.OpenRouter,
+            _ => null
+        };
+        if (hashed is { } provider)
+        {
+            string prefix = HashPrefix(provider)!;
+            string name = provider == LlmProvider.OpenRouter ? "OpenRouter " : "OpenAI 兼容";
+            string format = $"{name}路由格式为 {prefix}:<模型名>[#<思考强度>]，强度可选 MINIMAL、LOW、MEDIUM 或 HIGH。";
+            string[] fields = parts.Length < 2 ? [""] : value[(value.IndexOf(':') + 1)..].Split('#', 2, StringSplitOptions.TrimEntries);
+            if (fields[0].Length == 0) throw new ArgumentException($"请填写 {name}模型名。{format}");
+            string? effort = fields.ElementAtOrDefault(1);
+            if (effort == null && requireLevel || effort != null && !IsCompatibleEffort(effort))
+                throw new ArgumentException(format);
+            // OpenRouter 的模型变体（:free、:nitro 等）不会和强度、档位同名；旧写法 model:LEVEL[:tier] 直接报错，不悄悄当成模型名
+            string tail = fields[0][(fields[0].LastIndexOf(':') + 1)..];
+            if (provider == LlmProvider.OpenRouter && fields[0].Contains(':') && (IsCompatibleEffort(tail) || TryParseTier(tail, out _)))
+                throw new ArgumentException($"OpenRouter 的思考强度用 # 隔开，例如 openrouter:google/gemini-4-argon#medium；服务档位只有 AI Studio 能选。{format}");
+            return new(provider, fields[0], effort?.ToUpperInvariant());
+        }
+        bool omittedEffort = !requireLevel && parts.Length == 4 && parts[2].Length == 0 &&
+            parts[0].Equals(nameof(LlmProvider.AiStudio), StringComparison.OrdinalIgnoreCase);
+        if (parts.Length is < 2 or > 4 || requireLevel && parts.Length < 3 ||
+            parts.Where((_, i) => !omittedEffort || i != 2).Any(string.IsNullOrWhiteSpace) ||
             !Enum.GetNames<LlmProvider>().Contains(parts[0], StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException(requireLevel ? "路由格式应为 provider:model:level[:tier]" : "路由格式应为 provider:model[:level[:tier]]");
+            throw new ArgumentException("路由格式应为 " + Syntax);
         var tier = ServiceTier.Standard;
         if (parts.Length == 4 && !TryParseTier(parts[3], out tier))
             throw new ArgumentException("服务档位应为 Standard、Flex 或 Priority。");
-        var route = new LlmRoute(Enum.Parse<LlmProvider>(parts[0], true), parts[1], parts.ElementAtOrDefault(2), ServiceTier: tier);
+        var route = new LlmRoute(Enum.Parse<LlmProvider>(parts[0], true), parts[1], omittedEffort ? null : parts.ElementAtOrDefault(2), ServiceTier: tier);
         route.ValidateServiceTier();
         return route;
     }
 
     internal static bool TryParseTier(string? value, out ServiceTier tier) =>
         Enum.TryParse(value, true, out tier) && Enum.IsDefined(tier) && tier.ToString().Equals(value, StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsCompatibleEffort(string level) => level.ToUpperInvariant() is "MINIMAL" or "LOW" or "MEDIUM" or "HIGH";
 }
 
 public sealed record SttRoute(SttProvider Provider = SttProvider.OpenRouter, string Model = "microsoft/mai-transcribe-2.5");
@@ -97,12 +145,13 @@ public sealed record AppSettings
     public SecretRef OpenRouterKeyRef { get; init; } = new("env:OR_API");
     public VertexSettings Vertex { get; init; } = new();
     public AiStudioSettings AiStudio { get; init; } = new();
+    public OpenAiEndpointSettings OpenAiCompatible { get; init; } = new();
     public Dictionary<string, LlmPricing> LlmPricing { get; init; } = Settings.LlmPricing.Defaults();
     public bool LogLlmBodies { get; init; } = true;
     public int LlmMaxConcurrency { get; init; } = 4;
-    public LlmRoute Translate { get; init; } = LlmRoute.AnalysisDefault;
-    public LlmRoute Analyze { get; init; } = LlmRoute.AnalysisDefault;
-    public LlmRoute Split { get; init; } = LlmRoute.SplitDefault;
+    public LlmRoute Translate { get => OpenAiCompatible.Bind(field); init; } = LlmRoute.OpenRouterAnalysis;
+    public LlmRoute Analyze { get => OpenAiCompatible.Bind(field); init; } = LlmRoute.OpenRouterAnalysis;
+    public LlmRoute Split { get => OpenAiCompatible.Bind(field); init; } = LlmRoute.OpenRouterSplit;
     public SttRoute Stt { get; init; } = new();
     public SegmentationOptions Anime { get; init; } = new();
     public SegmentationOptions Lecture { get; init; } = new() { SourceSoftLimit = 42, SourceHardLimit = 42,

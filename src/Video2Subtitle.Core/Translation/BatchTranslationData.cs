@@ -37,7 +37,6 @@ internal sealed class TranslationBatchRun
     public DateTimeOffset Started { get; init; }
     public bool Normalize { get; init; }
     public bool Chinese { get; init; }
-    public decimal? Limit { get; set; }
     public decimal AnalysisCost { get; set; }
     public Dictionary<string, decimal>? UpstreamSpendByRun { get; set; }
     public bool Committed { get; set; }

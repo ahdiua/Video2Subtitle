@@ -29,7 +29,9 @@ public sealed class SettingsStore(string? filePath = null)
                 root["vertex"] = vertex;
             }
             // 源生成器会为缺失的 init 属性传入类型零值。旧版和手写设置应继承当前默认值。
-            var defaults = JsonSerializer.SerializeToNode(new AppSettings(), V2sJsonContext.Default.AppSettings)!.AsObject();
+            var existingDefaults = new AppSettings { Translate = LlmRoute.AnalysisDefault, Analyze = LlmRoute.AnalysisDefault,
+                Split = LlmRoute.SplitDefault };
+            var defaults = JsonSerializer.SerializeToNode(existingDefaults, V2sJsonContext.Default.AppSettings)!.AsObject();
             FillMissing(root, defaults);
             foreach (string preset in new[] { "anime", "lecture" })
                 if (root[preset] is JsonObject options) FillMissing(options, defaults[preset]!.AsObject());
@@ -37,6 +39,8 @@ public sealed class SettingsStore(string? filePath = null)
             FillMissing(configuredVertex, defaults["vertex"]!.AsObject());
             if (root["aiStudio"] is not JsonObject aiStudio) throw new JsonException("aiStudio 设置必须为 JSON 对象");
             FillMissing(aiStudio, defaults["aiStudio"]!.AsObject());
+            if (root["openAiCompatible"] is not JsonObject compatible) throw new JsonException("openAiCompatible 设置必须为 JSON 对象");
+            FillMissing(compatible, defaults["openAiCompatible"]!.AsObject());
             if (root["llmPricing"] is JsonObject prices)
                 foreach (var (_, value) in prices)
                     if (value is JsonObject price)
@@ -55,8 +59,12 @@ public sealed class SettingsStore(string? filePath = null)
         catch (DirectoryNotFoundException) { return new(); }
     }
 
-    public Task SaveAsync(AppSettings settings, CancellationToken ct) =>
-        AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);
+    public Task SaveAsync(AppSettings settings, CancellationToken ct)
+    {
+        settings.OpenAiCompatible.Validate(settings.Translate.Provider == LlmProvider.OpenAiCompatible ||
+            settings.Analyze.Provider == LlmProvider.OpenAiCompatible || settings.Split.Provider == LlmProvider.OpenAiCompatible);
+        return AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);
+    }
 
     private static void FillMissing(JsonObject target, JsonObject defaults)
     {

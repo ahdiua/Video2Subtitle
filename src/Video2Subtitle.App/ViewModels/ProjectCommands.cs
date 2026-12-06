@@ -79,9 +79,7 @@ public sealed partial class ProjectViewModel
 
     private PipelineOptions Options()
     {
-        var s = settings!.Current;
         return new((Preset)PresetIndex, sourceCodes[SourceLanguageIndex], targetCodes[TargetLanguageIndex],
-            MaxCost: s.MaxCostPerRun > 0 ? s.MaxCostPerRun : null,
             Export: CurrentExport())
         { AudioIndex = session!.Project!.Media.AudioTracks[AudioTrackIndex].AudioIndex };
     }
@@ -266,8 +264,7 @@ public sealed partial class ProjectViewModel
     }
 
     private static string RouteName(LlmRoute route) =>
-        $"{route.Provider}:{route.Model}{(route.ThinkingLevel == null ? "" : "/" + route.ThinkingLevel)}" +
-        $"{(route.ServiceTier == ServiceTier.Standard ? "" : "/" + route.ServiceTier)}" +
+        route.ToString() + (route.Provider == LlmProvider.OpenAiCompatible ? $"（端点 {route.Endpoint ?? "身份未知"}）" : "") +
         $"{(route.Temperature == null ? "" : $"（温度 {route.Temperature}）")}";
 
     private void ShowModels(ProjectOptions project, AppSettings defaults)

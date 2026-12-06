@@ -79,7 +79,7 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
 - **异步**：异步方法全链路传 `CancellationToken`，放在最后一个参数。
 - **外部进程**：ffmpeg、mpv 等外部进程统一走 `ProcessRunner`。参数用 `ArgumentList` 传，stdout 和 stderr 异步读完，取消时结束整个进程树。
 - **JSON**：用 System.Text.Json 源生成（`V2sJsonContext`）。项目文件用 `AtomicJson` 原子写入。
-- **HTTP**：`HttpClient` 复用。Vertex、AI Studio 和 OpenRouter 都直接用 HTTP 调用，不依赖各家的 SDK；服务账号认证用 Google.Apis.Auth。
+- **HTTP**：`HttpClient` 复用。Vertex、AI Studio、OpenRouter 和 OpenAI 兼容端点都直接用 HTTP 调用，不依赖各家的 SDK；服务账号认证用 Google.Apis.Auth。OpenRouter 和兼容端点共用 `Llm/ChatCompletionsClient` 的请求体和用量解析。
 - **密钥**：
   - 只从环境变量、设置里的 `env:` 引用或 DPAPI 密文读取。
   - 不要写进代码、日志、测试夹具或提交内容。

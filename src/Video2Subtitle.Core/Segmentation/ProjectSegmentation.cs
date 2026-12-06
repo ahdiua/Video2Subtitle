@@ -49,6 +49,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
             options.MinDurationMs < 1 || options.MaxDurationMs < options.MinDurationMs || options.MinGapFrames < 0 ||
             options.StartLeadMs < 0 || options.LlmSplitMinLength < 0) throw new ArgumentException("断句参数无效。");
         var route = routeOverride ?? project.Options.Split;
+        if (!noLlm) settings.OpenAiCompatible.CheckIdentity(route);
         var tokens = await store.ReadTokensAsync(project, ct);
         var vad = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
         if (!vad.IsComplete()) throw new InvalidDataException("VAD 缓存不完整。");

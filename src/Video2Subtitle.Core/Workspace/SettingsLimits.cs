@@ -15,4 +15,7 @@ public sealed record SettingsLimits(double SourceSoftLimit, double SourceHardLim
     private static string Range(double value, double min, double max, bool integer = false) =>
         double.IsFinite(value) && value >= min && value <= max && (!integer || Math.Truncate(value) == value) ? "" :
         $"请输入 {min} 到 {max} 之间的{(integer ? "整数" : "数值")}。";
+
+    public static string OpenAiTimeoutError(double seconds) => Range(seconds, 1, 86400, true);
+    public static string OpenAiConcurrencyError(double count) => Range(count, 1, 64, true);
 }

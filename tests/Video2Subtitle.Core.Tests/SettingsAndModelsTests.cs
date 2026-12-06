@@ -1,8 +1,10 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
 using Xunit;
 
 namespace Video2Subtitle.Core.Tests;
@@ -12,6 +14,165 @@ public sealed class SettingsAndModelsTests : IDisposable
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("v2s-settings-");
     private static readonly V2sJsonContext Json = V2sJsonContext.Default;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task BucketOnlySettingsKeepAllLegacyRoutesAcrossSave()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, """{"vertex":{"batchBucket":"gs://old-bucket"}}""", Ct);
+        var old = await store.LoadAsync(Ct);
+        Assert.Equal((LlmRoute.AnalysisDefault, LlmRoute.AnalysisDefault, LlmRoute.SplitDefault), (old.Translate, old.Analyze, old.Split));
+        await store.SaveAsync(old, Ct);
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(store.FilePath, Ct));
+        foreach (string name in new[] { "translate", "analyze", "split" })
+            Assert.Equal("Vertex", json.RootElement.GetProperty(name).GetProperty("provider").GetString());
+        var loaded = await store.LoadAsync(Ct);
+        Assert.Equal((old.Translate, old.Analyze, old.Split, "gs://old-bucket"), (loaded.Translate, loaded.Analyze, loaded.Split, loaded.Vertex.BatchBucket));
+    }
+
+    [Fact]
+    public async Task ExplicitRoutesAndPartialEndpointSettingsRoundTrip()
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, """
+            {"translate":{"provider":"OpenAiCompatible","model":"qwen3:14b"},"analyze":{"provider":"AiStudio","model":"other"},
+             "openAiCompatible":{"baseUrl":"http://localhost:11434/v1/chat/completions///","apiKey":"env:OLD_TEST_KEY","structuredOutput":"JsonObject",
+             "pricesByEndpoint":{"http://localhost:11434/v1":{"qwen3:14b":{"input":0,"output":1.2}}}}}
+            """, Ct);
+        var settings = await store.LoadAsync(Ct);
+        Assert.Equal(LlmRoute.SplitDefault, settings.Split);
+        Assert.Equal(LlmRoute.Parse("aistudio:other"), settings.Analyze);
+        Assert.Equal(LlmRoute.Parse("openai:qwen3:14b") with { Endpoint = "http://localhost:11434/v1" }, settings.Translate);
+        var endpoint = settings.OpenAiCompatible;
+        Assert.Equal(("http://localhost:11434/v1", StructuredOutputMode.JsonObject, 600, 1),
+            (endpoint.BaseUrl, endpoint.StructuredOutput, endpoint.TimeoutSeconds, endpoint.MaxConcurrency));
+        Assert.Null(endpoint.CurrentKey.Reference);
+        Assert.Equal(new ModelTokenRates(0, 1.2m), endpoint.RatesFor("qwen3:14b"));
+        Assert.Contains("Vertex", Assert.Throws<ArgumentException>(() => settings.ResolveTranslationMode(true, false)).Message);
+        Assert.Throws<ArgumentException>(() => (settings.Translate with { ServiceTier = ServiceTier.Flex }).ValidateServiceTier());
+        await store.SaveAsync(settings with { OpenAiCompatible = endpoint.WithKey(new("env:OPENAI_API_KEY")) }, Ct);
+        var loaded = await store.LoadAsync(Ct);
+        Assert.Equal("env:OPENAI_API_KEY", loaded.OpenAiCompatible.CurrentKey.Reference);
+        Assert.Equal(endpoint.RatesFor("qwen3:14b"), loaded.OpenAiCompatible.RatesFor("qwen3:14b"));
+        Assert.Equal(settings.Translate, loaded.Translate);
+        Assert.Contains("http", Assert.Throws<ArgumentException>(() => OpenAiEndpointSettings.Normalize("ftp://example.invalid")).Message);
+        var invalid = settings with { OpenAiCompatible = endpoint with { BaseUrl = "" } };
+        Assert.Contains("BaseUrl", (await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(invalid, Ct))).Message);
+    }
+
+    [Theory]
+    [InlineData("qwen3:14b", "qwen3:14b", null)]
+    [InlineData("gpt-5-mini#low", "gpt-5-mini", "LOW")]
+    [InlineData("org:qwen3:14b#hIgH", "org:qwen3:14b", "HIGH")]
+    [InlineData("qwen3:flex", "qwen3:flex", null)]
+    [InlineData("minimal", "minimal", null)]
+    [InlineData("vendor/model:low", "vendor/model:low", null)]
+    [InlineData("qwen3:8b#low", "qwen3:8b", "LOW")]
+    public void OpenAiCliRoutePreservesModelTags(string text, string model, string? level)
+    {
+        var route = LlmRoute.Parse("openai:" + text);
+        Assert.Equal(new LlmRoute(LlmProvider.OpenAiCompatible, model, level), route);
+        Assert.Equal(route, LlmRoute.Parse(route.ToString()));
+    }
+
+    [Theory]
+    [InlineData("openai:", false)]
+    [InlineData("openai:#high", false)]
+    [InlineData("openai:model#", false)]
+    [InlineData("openai:model#low:flex", false)]
+    [InlineData("openai:model#priority", false)]
+    [InlineData("openai:model:high", true)]
+    public void CompatibleRouteRejectsInvalidEffortOrMissingModel(string text, bool requireLevel) =>
+        Assert.Throws<ArgumentException>(() => LlmRoute.Parse(text, requireLevel));
+
+    [Theory]
+    [InlineData(double.NaN, false, false)]
+    [InlineData(double.PositiveInfinity, false, false)]
+    [InlineData(0, false, false)]
+    [InlineData(1.5, false, false)]
+    [InlineData(1, true, true)]
+    [InlineData(64, true, true)]
+    [InlineData(65, true, false)]
+    [InlineData(86400, true, false)]
+    [InlineData(86401, false, false)]
+    public void OpenAiNumberBoxesRequireBoundedWholeValues(double value, bool timeout, bool concurrency)
+    {
+        Assert.Equal(timeout, SettingsLimits.OpenAiTimeoutError(value) == "");
+        Assert.Equal(concurrency, SettingsLimits.OpenAiConcurrencyError(value) == "");
+    }
+
+    [Fact]
+    public void KeyStatusDistinguishesRemoteAndLocalEndpoints()
+    {
+        string name = "V2S_" + Guid.NewGuid().ToString("N");
+        Environment.SetEnvironmentVariable(name, Guid.NewGuid().ToString("N"));
+        try
+        {
+            var remote = new OpenAiEndpointSettings { BaseUrl = "http://example.invalid/v1" }.WithKey(new("env:" + name));
+            Assert.Contains("明文", SettingsChecks.OpenAiEndpoint(remote));
+            var cleared = remote.WithKey(SecretRef.Unconfigured);
+            Assert.Empty(cleared.KeysByEndpoint);
+            Assert.Contains("还没有设置密钥", SettingsChecks.OpenAiKey(cleared));
+            Assert.DoesNotContain("明文", SettingsChecks.OpenAiEndpoint(cleared));
+            var local = remote with { BaseUrl = "http://[::1]:8000/v1" };
+            Assert.Contains("无密钥访问", SettingsChecks.OpenAiKey(local));
+            Assert.DoesNotContain("明文", SettingsChecks.OpenAiEndpoint(local.WithKey(new("env:" + name))));
+        }
+        finally { Environment.SetEnvironmentVariable(name, null); }
+    }
+
+    [Theory]
+    [InlineData("https://example.invalid/v1?tenant=private-marker")]
+    [InlineData("https://example.invalid/v1/chat/completions?")]
+    public void EndpointWithQueryIsRejectedWithoutEchoingIt(string url)
+    {
+        var ex = Assert.Throws<ArgumentException>(() => OpenAiEndpointSettings.Normalize(url));
+        Assert.Contains("端点地址不能带查询参数", ex.Message);
+        Assert.Contains("密钥栏", ex.Message);
+        Assert.DoesNotContain("private-marker", ex.Message);
+        Assert.Throws<ArgumentException>(() => new OpenAiEndpointSettings { BaseUrl = url });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LegacyQueryEndpointLoadsInIsolationAndRequiresCorrection(bool selected)
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        var config = selected ? JsonNode.Parse("""
+            {"translate":{"provider":"OpenAiCompatible","model":"local"},"themeIndex":2,"vertex":{"batchBucket":"gs://old"}}
+            """)!.AsObject() : new JsonObject();
+        config["openAiCompatible"] = JsonNode.Parse("""{"baseUrl":"https://example.invalid/v1?tenant=private-marker","apiKey":"env:OLD_TEST_KEY"}""");
+        await File.WriteAllTextAsync(store.FilePath, config.ToJsonString(), Ct);
+        var settings = await store.LoadAsync(Ct);
+        var invalid = settings.OpenAiCompatible;
+        Assert.Null(invalid.Identity);
+        Assert.Null(invalid.CurrentKey.Reference);
+        Assert.Empty(invalid.KeysByEndpoint);
+        Assert.DoesNotContain("private-marker", invalid.BaseUrl);
+        Assert.Contains("端点地址不能带查询参数", invalid.BaseUrlError);
+        Assert.Equal(invalid.BaseUrlError, SettingsChecks.OpenAiEndpoint(invalid));
+        var route = selected ? settings.Translate : invalid.Bind(LlmRoute.Parse("openai:local"));
+        Assert.Equal(invalid.BaseUrlError, Assert.Throws<ArgumentException>(() => invalid.CheckRoute(route, false)).Message);
+        Assert.Throws<ArgumentException>(() => invalid.WithKey(new("env:OPENAI_API_KEY")));
+        if (selected)
+        {
+            Assert.Equal(2, settings.ThemeIndex);
+            Assert.Equal("gs://old", settings.Vertex.BatchBucket);
+            Assert.Equal(LlmProvider.OpenAiCompatible, settings.Translate.Provider);
+            await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(settings, Ct));
+        }
+        else
+        {
+            Assert.Equal(LlmRoute.AnalysisDefault, settings.Translate);
+            await store.SaveAsync(settings, Ct);
+            Assert.DoesNotContain("private-marker", await File.ReadAllTextAsync(store.FilePath, Ct));
+            Assert.Equal(invalid.BaseUrlError, (await store.LoadAsync(Ct)).OpenAiCompatible.BaseUrlError);
+        }
+        var fixedSettings = settings with { OpenAiCompatible = invalid with { BaseUrl = "https://example.invalid/v1" } };
+        await store.SaveAsync(fixedSettings, Ct);
+        Assert.Null((await store.LoadAsync(Ct)).OpenAiCompatible.BaseUrlError);
+    }
 
     [Fact]
     public async Task OldSettingsGainAiStudioDefaultsAndRoundTripNonstandardRoute()
@@ -39,22 +200,49 @@ public sealed class SettingsAndModelsTests : IDisposable
 
     [Theory]
     [InlineData("vertex:model", LlmProvider.Vertex, null, ServiceTier.Standard)]
-    [InlineData("openrouter:google/model:LOW", LlmProvider.OpenRouter, "LOW", ServiceTier.Standard)]
+    [InlineData("openrouter:google/model#LOW", LlmProvider.OpenRouter, "LOW", ServiceTier.Standard)]
     [InlineData("aistudio:gemini-4-argon:MEDIUM:flex", LlmProvider.AiStudio, "MEDIUM", ServiceTier.Flex)]
+    [InlineData("aistudio:gemini-4-argon::flex", LlmProvider.AiStudio, null, ServiceTier.Flex)]
     [InlineData("AiStudio:gemini-4-argon:LOW:PRIORITY", LlmProvider.AiStudio, "LOW", ServiceTier.Priority)]
     public void CliRouteParsesProviderLevelAndTier(string value, LlmProvider provider, string? level, ServiceTier tier)
     {
         var route = LlmRoute.Parse(value);
         Assert.Equal((provider, level, tier), (route.Provider, route.ThinkingLevel, route.ServiceTier));
+        Assert.Equal(route, LlmRoute.Parse(route.ToString()));
     }
 
     [Theory]
     [InlineData("vertex:gemini-4-argon:MEDIUM:flex", "Flex 只在 AI Studio")]
-    [InlineData("openrouter:google/model:HIGH:flex", "Flex 只在 AI Studio")]
+    [InlineData("openrouter:google/model:HIGH:flex", "服务档位只有 AI Studio 能选")]
     [InlineData("vertex:gemini-4-argon:LOW:priority", "Priority 只在 AI Studio")]
     [InlineData("aistudio:model:LOW:fast", "服务档位")]
     public void CliRouteRejectsUnsupportedTier(string route, string message) =>
         Assert.Contains(message, Assert.Throws<ArgumentException>(() => LlmRoute.Parse(route)).Message);
+
+    // OpenRouter 的模型变体带冒号（:free、:nitro），思考强度用 # 隔开
+    [Theory]
+    [InlineData("openrouter:deepseek/deepseek-r1:free", "deepseek/deepseek-r1:free", null)]
+    [InlineData("openrouter:deepseek/deepseek-r1:free#low", "deepseek/deepseek-r1:free", "LOW")]
+    [InlineData("OpenRouter:google/gemini-4-argon#MEDIUM", "google/gemini-4-argon", "MEDIUM")]
+    [InlineData("openrouter:meta-llama/llama-4:nitro", "meta-llama/llama-4:nitro", null)]
+    public void OpenRouterCliRoutePreservesVariantSuffix(string text, string model, string? level)
+    {
+        var route = LlmRoute.Parse(text);
+        Assert.Equal(new LlmRoute(LlmProvider.OpenRouter, model, level), route);
+        Assert.Equal(route, LlmRoute.Parse(route.ToString()));
+    }
+
+    [Theory]
+    [InlineData("openrouter:google/model:LOW", false, "# 隔开")]
+    [InlineData("openrouter:google/model:medium", false, "# 隔开")]
+    [InlineData("openrouter:google/model:flex", false, "# 隔开")]
+    [InlineData("openrouter:google/model#fast", false, "OpenRouter 路由格式")]
+    [InlineData("openrouter:google/model#", false, "OpenRouter 路由格式")]
+    [InlineData("openrouter:#low", false, "请填写 OpenRouter 模型名")]
+    [InlineData("openrouter", false, "请填写 OpenRouter 模型名")]
+    [InlineData("openrouter:google/model", true, "OpenRouter 路由格式")]
+    public void OpenRouterCliRouteRejectsLegacyOrInvalidEffort(string text, bool requireLevel, string message) =>
+        Assert.Contains(message, Assert.Throws<ArgumentException>(() => LlmRoute.Parse(text, requireLevel)).Message);
 
     [Fact]
     public void AiStudioBatchSelectionExplainsFlexAndRealtimeContext()
@@ -77,9 +265,9 @@ public sealed class SettingsAndModelsTests : IDisposable
         Assert.Equal("env:OR_API", JsonSerializer.SerializeToElement(settings, Json.AppSettings).GetProperty("openRouterKeyRef").GetString());
         Assert.Equal("global", settings.Vertex.Location);
         Assert.Equal(SubtitleLayout.TranslationAbove, settings.Layout);
-        Assert.Equal(new LlmRoute(LlmProvider.Vertex, "gemini-4-argon", "MEDIUM"), settings.Translate);
+        Assert.Equal(new LlmRoute(LlmProvider.OpenRouter, "google/gemini-4-argon", "MEDIUM"), settings.Translate);
         Assert.Equal(settings.Translate, settings.Analyze);
-        Assert.Equal(new LlmRoute(LlmProvider.Vertex, "gemini-3.5-flash-lite", "MINIMAL"), settings.Split);
+        Assert.Equal(new LlmRoute(LlmProvider.OpenRouter, "google/gemini-3.5-flash-lite", "MINIMAL"), settings.Split);
         Assert.Equal("microsoft/mai-transcribe-2.5", settings.Stt.Model);
         Assert.Equal((16, 24, "verbatim"), (settings.Anime.SourceSoftLimit, settings.Anime.SourceHardLimit, settings.Anime.TranscribeStyle));
         Assert.Equal((42, 42, "clean"), (settings.Lecture.SourceSoftLimit, settings.Lecture.SourceHardLimit, settings.Lecture.TranscribeStyle));
@@ -134,7 +322,7 @@ public sealed class SettingsAndModelsTests : IDisposable
     [Fact]
     public void TranslationModeFlagsOverrideSettingsAndRejectConflicts()
     {
-        var s = new AppSettings();
+        var s = new AppSettings { Translate = LlmRoute.AnalysisDefault };
         Assert.Equal(TranslationMode.Realtime, s.ResolveTranslationMode(false, false));
         Assert.Equal(TranslationMode.Batch, s.ResolveTranslationMode(true, false));
         s = s with { TranslationMode = TranslationMode.Batch };

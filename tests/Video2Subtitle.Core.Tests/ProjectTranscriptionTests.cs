@@ -34,7 +34,8 @@ public sealed class ProjectTranscriptionTests : IDisposable
         File.WriteAllBytes(video, [1]);
         Environment.SetEnvironmentVariable(env, Guid.NewGuid().ToString("N"));
         settings = new AppSettings { ProjectsRoot = dir.FullName, FfmpegPath = video, FfprobePath = video,
-            OpenRouterKeyRef = new("env:" + env) };
+            OpenRouterKeyRef = new("env:" + env), Translate = LlmRoute.AnalysisDefault,
+            Analyze = LlmRoute.AnalysisDefault, Split = LlmRoute.SplitDefault };
         var locator = new ToolLocator(settings);
         store = new(settings, new MediaProbe(locator, runner));
         client = new(api);
@@ -308,6 +309,92 @@ public sealed class ProjectTranscriptionTests : IDisposable
             TranslationService = new ProjectTranslation(store, config, llm)
             { BatchHttp = VertexBatchTests.Cloud(batchHttp), BatchDelay = (_, _) => Task.CompletedTask }
         });
+
+    [Fact]
+    public async Task LimitedPipelineChecksThePlannedCompatibleRouteBeforeTranscription()
+    {
+        var config = settings with { Translate = LlmRoute.Parse("openai:local"), MaxCostPerRun = 1,
+            OpenAiCompatible = new() { BaseUrl = "http://localhost:1234/v1" } };
+        var llm = OfflineLlm();
+        using var http = new HttpClient(new BatchHandler());
+        var pipeline = OfflineRunner(config, llm, http);
+        var result = await pipeline.RunAsync(video, new() { UseSettingsModels = true }, ct: Ct);
+        Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+        Assert.Contains("上限设为 0", result.Error);
+        Assert.Equal(0, api.Calls);
+        Assert.Empty(llm.Requests);
+        var zero = await pipeline.RunAsync(video, new(MaxCost: 0) { UseSettingsModels = true }, ct: Ct);
+        Assert.Contains("输入和输出单价", zero.Error);
+        Assert.Equal(0, api.Calls);
+        Assert.Empty(llm.Requests);
+    }
+
+    [Fact]
+    public async Task ZeroLimitRefusesNewTranscriptionAndAllowsCompletedRun()
+    {
+        var config = settings with { MaxCostPerRun = 3 };
+        var llm = OfflineLlm();
+        using var http = new HttpClient(new BatchHandler());
+        var pipeline = OfflineRunner(config, llm, http);
+        var zero = new PipelineOptions(MaxCost: 0);
+        var blocked = await pipeline.RunAsync(video, zero, ct: Ct);
+        Assert.Contains("预算为零", blocked.Error);
+        Assert.Equal(0, api.Calls);
+        Assert.Empty(llm.Requests);
+        Assert.Equal(PipelineOutcome.Completed, (await pipeline.RunAsync(video, new(), ct: Ct)).Outcome);
+        var completed = (api.Calls, llm.Requests.Count);
+        Assert.Equal(PipelineOutcome.Completed, (await pipeline.RunAsync(video, zero, ct: Ct)).Outcome);
+        Assert.Equal(completed, (api.Calls, llm.Requests.Count));
+    }
+
+    [Fact]
+    public async Task EndpointChangeRequiresAdoptionAndFreshTranslationBatches()
+    {
+        var first = settings with { OpenAiCompatible = new() { BaseUrl = "http://localhost:1234/v1" },
+            Translate = LlmRoute.Parse("openai:same") };
+        var second = first with { OpenAiCompatible = first.OpenAiCompatible with { BaseUrl = "https://example.invalid/v1" } };
+        var adopt = new PipelineOptions { UseSettingsModels = true };
+        using var http = new HttpClient(new BatchHandler());
+        var oldModel = OfflineLlm();
+        var run = await OfflineRunner(first, oldModel, http).RunAsync(video, adopt, ct: Ct);
+        Assert.True(run.Outcome == PipelineOutcome.Completed, run.Error);
+        var p = await store.OpenOrCreateAsync(video, Ct);
+        string oldHash = p.Stages[StageName.Translate].InputHash!;
+        Assert.Equal(first.OpenAiCompatible.Identity, p.Options.Translate.Endpoint);
+        var nextModel = OfflineLlm();
+        var planner = new RunPlanner(store, second);
+        async Task VerifyBlocked(string oldIdentity)
+        {
+            var failed = await OfflineRunner(second, nextModel, http).RunAsync(video, new(), ct: Ct);
+            Assert.Equal(PipelineOutcome.Failed, failed.Outcome);
+            Assert.Contains(oldIdentity, failed.Error);
+            Assert.Contains(second.OpenAiCompatible.Identity!, failed.Error);
+            Assert.Contains("在项目页采用设置中的模型", failed.Error);
+            Assert.Empty(nextModel.Requests);
+        }
+        await VerifyBlocked(first.OpenAiCompatible.Identity!);
+        p.Options = p.Options with { Translate = p.Options.Translate with { Endpoint = null } };
+        await store.SaveAsync(p, Ct);
+        await VerifyBlocked("身份未知");
+        var reviewed = await planner.PlanAsync(video, adopt, Ct);
+        Assert.Equal(StageName.Translate, reviewed.First);
+        Assert.Contains(StageName.Translate, reviewed.PaidReruns);
+        var adopted = await planner.ApplySettingsModelsAsync(video, new(), reviewed, Ct);
+        Assert.Equal(second.Translate, adopted.Options.Translate);
+        // 即使编辑恢复路径提供旧批次，也要核对批次自身携带的端点指纹。
+        var bible = await store.ReadBibleAsync(adopted, Ct);
+        string newHash = ProjectTranslation.CompletionHash(adopted, await store.ReadCuesAsync(adopted, Ct), bible, second.Translate, settings.Anime);
+        adopted.EditorCacheFallback = new(newHash, [oldHash]);
+        await store.SaveAsync(adopted, Ct);
+        var replay = await OfflineRunner(second, nextModel, http).RunAsync(video, new(), ct: Ct);
+        Assert.True(replay.Outcome == PipelineOutcome.Completed, replay.Error);
+        var batches = oldModel.Requests.Where(r => r.Purpose == LlmPurpose.Translate).ToArray();
+        Assert.NotEmpty(batches);
+        Assert.Equal(batches.Select(r => r.User), nextModel.Requests.Select(r => r.User));
+        Assert.All(nextModel.Requests, r => Assert.Equal(second.Translate, r.Route));
+        Assert.NotEqual(oldHash, (await store.OpenOrCreateAsync(video, Ct)).Stages[StageName.Translate].InputHash);
+        Assert.Empty((await planner.PlanAsync(video, new(), Ct)).Stages);
+    }
 
     [Fact]
     public async Task ResegmentationWarnsAboutSourceEdits()

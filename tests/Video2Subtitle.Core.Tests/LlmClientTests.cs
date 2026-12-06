@@ -411,6 +411,8 @@ public sealed partial class LlmClientTests : IDisposable
                 var payload = JsonNode.Parse(await msg.Content!.ReadAsStringAsync(ct))!;
                 Assert.Equal(temperature, (double)payload["temperature"]!);
                 Assert.True((bool)payload["provider"]!["require_parameters"]!);
+                Assert.Equal("minimal", (string?)payload["reasoning"]!["effort"]);
+                Assert.Null(payload["reasoning_effort"]);
                 Assert.Equal(["system", "user"], payload["messages"]!.AsArray().Select(x => (string?)x!["role"]));
                 Assert.True(JsonNode.DeepEquals(LlmSchema.TranslationItems.ToOpenRouter("ping"), payload["response_format"]));
                 var body = JsonNode.Parse("""
@@ -423,9 +425,30 @@ public sealed partial class LlmClientTests : IDisposable
             }));
             var client = new LlmRouter(new() { OpenRouterKeyRef = new("env:" + env) }, Paths, http);
             var result = await Generate(client, Request with { Route = new(LlmProvider.OpenRouter, model,
-                Temperature: temperature == .3 ? null : temperature) });
+                ThinkingLevel: "MINIMAL", Temperature: temperature == .3 ? null : temperature) });
             Assert.Equal(new(100, 50, 30, 10), result.Usage);
             Assert.Equal((decimal?)reported ?? .0002273m, result.Cost);
+        }
+        finally { Environment.SetEnvironmentVariable(env, null); }
+    }
+
+    // 手改设置文件填进 FREE 之类的值时，发送前就拦下，不让 OpenRouter 收到非法 reasoning.effort
+    [Fact]
+    public async Task OpenRouterRejectsUnknownThinkingLevelBeforeHttp()
+    {
+        string env = "V2S_TEST_" + Guid.NewGuid().ToString("N");
+        Environment.SetEnvironmentVariable(env, key);
+        try
+        {
+            int calls = 0;
+            using var http = new HttpClient(new Handler((_, _) => { calls++; return Task.FromResult(Reply()); }));
+            var client = new LlmRouter(new() { OpenRouterKeyRef = new("env:" + env) }, Paths, http);
+            var error = await Assert.ThrowsAsync<ArgumentException>(() => Generate(client, Request with
+            {
+                Route = new(LlmProvider.OpenRouter, "deepseek/deepseek-r1", ThinkingLevel: "FREE")
+            }));
+            Assert.Contains("OpenRouter 思考强度", error.Message);
+            Assert.Equal(0, calls);
         }
         finally { Environment.SetEnvironmentVariable(env, null); }
     }

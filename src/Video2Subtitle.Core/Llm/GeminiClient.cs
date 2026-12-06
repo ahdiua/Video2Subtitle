@@ -9,7 +9,7 @@ internal abstract partial class GeminiClient(AppSettings settings, LlmCallLog lo
     [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z")]
     internal static partial Regex Identifier();
 
-    protected override JsonObject Payload(LlmRequest request, LlmSchema schema) => RenderRequest(request, schema);
+    protected override LlmPayload Payload(LlmRequest request, LlmSchema schema) => new(RenderRequest(request, schema));
 
     internal static JsonObject RenderRequest(LlmRequest request, LlmSchema schema)
     {

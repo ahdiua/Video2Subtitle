@@ -47,6 +47,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         var project = await store.ReadSegmentedAsync(file, paths, ct);
         var route = routeOverride ?? project.Options.Translate;
         route.ValidateServiceTier();
+        settings.OpenAiCompatible.CheckIdentity(route);
         var cues = await store.ReadCuesAsync(project, ct);
         if (cues.Select(c => c.Id).Distinct().Count() != cues.Length)
             throw new InvalidDataException("字幕包含重复 id。");
@@ -67,8 +68,10 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         correlationPrefix ??= Guid.NewGuid().ToString("N");
         var llm = client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths);
         // 评测使用固定 bible。缺失时只在内存里分析，预算与翻译共享。
+        void CheckRoute() => settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
+        var analysis = new ProjectAnalysis(store, settings, llm) { BeforeGeneration = CheckRoute };
         FilmBible bible = evaluation && File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) :
-            (await new ProjectAnalysis(store, settings, llm).RunLockedAsync(project, paths, cues, false, evaluation,
+            (await analysis.RunLockedAsync(project, paths, cues, false, evaluation,
                 null, budget, correlationPrefix, progress, null, ct)).Bible;
         bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
         if (chinese && progress != null && ChineseTextReview.BibleFields(bible) is { Length: > 0 } fields)
@@ -82,9 +85,11 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         if (!evaluation && !force && await MatchesInputsAsync(project, paths, cues, bible, route, options, false, ct))
         {
             if (!cues.Any(IsMissing)) return new(cues, [], true);
+            CheckRoute();
             var fill = await FillMissingAsync(project, cues, bible, route, budget, correlationPrefix, progress, ct);
             return new(fill.Cues, fill.Batches, false);
         }
+        CheckRoute();
         if (force && !evaluation) project.TranslationCacheGeneration = Guid.NewGuid();
         TranslationBatchCache? cache = null;
         if (!evaluation)

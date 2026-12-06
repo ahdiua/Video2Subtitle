@@ -25,6 +25,8 @@ public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decim
 {
     public string? Location { get; init; }
     public string? ActualServiceTier { get; init; }
+    public StructuredOutputMode? StructuredOutput { get; init; }
+    public string[] AdjustedParameters { get; init; } = [];
     public TimeSpan RetryWait { get; init; }
 }
 
@@ -44,6 +46,7 @@ public sealed class LlmRouter : ILlmClient
     private readonly VertexGeminiClient vertex;
     private readonly OpenRouterChatClient openRouter;
     private readonly AiStudioGeminiClient aiStudio;
+    private readonly OpenAiCompatibleClient compatible;
 
     public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null, LlmCostBudget? budget = null)
     {
@@ -51,6 +54,7 @@ public sealed class LlmRouter : ILlmClient
         vertex = new(settings, log, http) { Budget = budget };
         openRouter = new(settings, log, http) { Budget = budget };
         aiStudio = new(settings, log, http) { Budget = budget };
+        compatible = new(settings, log, http) { Budget = budget };
     }
 
     public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
@@ -60,6 +64,7 @@ public sealed class LlmRouter : ILlmClient
             LlmProvider.Vertex => vertex,
             LlmProvider.OpenRouter => openRouter,
             LlmProvider.AiStudio => aiStudio,
+            LlmProvider.OpenAiCompatible => compatible,
             _ => throw new ArgumentOutOfRangeException(nameof(request), "未知的 LLM 服务商")
         };
         return client.GenerateJsonAsync(request, schema, type, ct);

@@ -84,13 +84,25 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAiStudio))]
+    [NotifyPropertyChangedFor(nameof(IsOpenAiCompatible))]
+    [NotifyPropertyChangedFor(nameof(ModelCandidates))]
     public partial int ProviderIndex { get; set; }
 
-    public bool IsAiStudio => ProviderIndex == (int)LlmProvider.AiStudio;
+    public bool IsAiStudio => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.AiStudio);
+    internal bool ChangingProvider { get; private set; }
+    public bool IsOpenAiCompatible => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.OpenAiCompatible);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelCandidates))]
+    public partial string[] EndpointModels { get; set; } = [];
+    public string[] ModelCandidates => IsOpenAiCompatible ? EndpointModels : [];
+    [ObservableProperty] public partial string InputPrice { get; set; } = "";
+    [ObservableProperty] public partial string OutputPrice { get; set; } = "";
+    [ObservableProperty] public partial string CachedInputPrice { get; set; } = "";
 
+    partial void OnProviderIndexChanging(int value) => ChangingProvider = true;
     partial void OnProviderIndexChanged(int value)
     {
-        if (value != (int)LlmProvider.AiStudio) ServiceTierIndex = (int)ServiceTier.Standard;
+        if (!IsAiStudio) ServiceTierIndex = (int)ServiceTier.Standard;
+        ChangingProvider = false;
     }
 
     [ObservableProperty]
@@ -126,9 +138,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial string SttModel { get; set; } = "microsoft/mai-transcribe-2.5";
 
     // ---- 大模型 ----
-    internal static readonly string[] ProviderNames = ["Vertex AI", "OpenRouter", "AI Studio"];
+    internal static readonly LlmProvider[] ProviderOrder = [LlmProvider.OpenRouter, LlmProvider.OpenAiCompatible,
+        LlmProvider.AiStudio, LlmProvider.Vertex];
+    internal static readonly string[] ProviderNames = ["OpenRouter", "OpenAI 兼容", "AI Studio", "Vertex AI"];
+    internal static int ProviderIndexFor(LlmProvider provider) => Array.IndexOf(ProviderOrder, provider);
 
-    internal static readonly string[] ThinkingLevelNames = ["MINIMAL", "LOW", "MEDIUM", "HIGH"];
+    internal static readonly string[] ThinkingLevelNames = ["MINIMAL", "LOW", "MEDIUM", "HIGH", "不发送"];
 
     public string[] Providers => ProviderNames;
 

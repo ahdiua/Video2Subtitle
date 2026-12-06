@@ -44,6 +44,13 @@ public sealed partial class SettingsViewModel
         ThemeIndex = s.ThemeIndex;
         OpenRouterKeyRef = s.OpenRouterKeyRef.Reference ?? "";
         AiStudioKeyRef = s.AiStudio.ApiKey.Reference ?? "";
+        OpenAiBaseUrl = s.OpenAiCompatible.BaseUrl;
+        displayedEndpoint = s.OpenAiCompatible.Identity;
+        OpenAiKeyRef = s.OpenAiCompatible.CurrentKey.Reference ?? "";
+        OpenAiEndpointError = s.OpenAiCompatible.BaseUrlError ?? "";
+        OpenAiFormatIndex = (int)s.OpenAiCompatible.StructuredOutput;
+        OpenAiTimeoutSeconds = s.OpenAiCompatible.TimeoutSeconds;
+        OpenAiMaxConcurrency = s.OpenAiCompatible.MaxConcurrency;
         SttModel = s.Stt.Model;
         VertexCredentialsPath = s.Vertex.CredentialsPath ?? "";
         VertexProjectId = s.Vertex.ProjectId ?? "";
@@ -72,11 +79,13 @@ public sealed partial class SettingsViewModel
         PropertyChanged += FieldChanged;
         void AddRoute(string purpose, string description, LlmRoute route)
         {
-            var row = new LlmRouteRow { Purpose = purpose, Description = description, ProviderIndex = (int)route.Provider,
-                Model = route.Model, ThinkingIndex = Array.FindIndex(ThinkingLevelNames, l => l.Equals(route.ThinkingLevel, StringComparison.OrdinalIgnoreCase)),
+            var row = new LlmRouteRow { Purpose = purpose, Description = description, ProviderIndex = ProviderIndexFor(route.Provider),
+                Model = route.Model, ThinkingIndex = route.ThinkingLevel == null ? ThinkingLevelNames.Length - 1 :
+                    Array.FindIndex(ThinkingLevelNames, l => l.Equals(route.ThinkingLevel, StringComparison.OrdinalIgnoreCase)),
                 ServiceTierIndex = (int)route.ServiceTier };
+            LoadPrices(row, s.OpenAiCompatible);
             Routes.Add(row);
-            row.PropertyChanged += (_, e) => { if (e.PropertyName != nameof(row.IsAiStudio)) SaveFields(); };
+            row.PropertyChanged += (_, e) => RouteChanged(row, e.PropertyName);
         }
     }
 
@@ -84,13 +93,20 @@ public sealed partial class SettingsViewModel
     {
         if (service == null) return;
         ValidateMode(service.Current);
+        UpdateEndpointStatus(service.Current.OpenAiCompatible);
         await RefreshChecksAsync();
     }
 
     private async void FieldChanged(object? sender, PropertyChangedEventArgs args)
     {
         string? name = args.PropertyName;
-        if (name == null || name.EndsWith("Error") || name.EndsWith("Status") || name is nameof(IsTesting) or nameof(IsBatchTranslation)) return;
+        if (syncingEndpointFields || name == null || name.EndsWith("Error") || name.EndsWith("Status") || name is nameof(IsTesting) or nameof(IsBatchTranslation)) return;
+        if (name is nameof(OpenAiBaseUrl) or nameof(OpenAiKeyRef))
+        {
+            ++modelListVersion;
+            DisplayModels([]);
+            OpenAiConnectionStatus = "";
+        }
         SaveFields();
         if (name is nameof(OpenRouterKeyRef) or nameof(AiStudioKeyRef) or nameof(VertexCredentialsPath) or nameof(VertexProjectId)
             or nameof(FfmpegPath) or nameof(FfprobePath) or nameof(MpvPath) or nameof(LibMpvPath) or nameof(ProjectsRoot))
@@ -128,8 +144,8 @@ public sealed partial class SettingsViewModel
                 RouteError = $"请检查{row.Purpose}路由的提供方、模型和档位。";
                 return original;
             }
-            return original with { Provider = (LlmProvider)row.ProviderIndex, Model = row.Model.Trim(),
-                ThinkingLevel = row.ThinkingIndex == -1 ? null : ThinkingLevelNames[row.ThinkingIndex],
+            return original with { Provider = ProviderOrder[row.ProviderIndex], Model = row.Model.Trim(),
+                ThinkingLevel = row.ThinkingIndex == -1 || row.ThinkingIndex == ThinkingLevelNames.Length - 1 ? null : ThinkingLevelNames[row.ThinkingIndex],
                 ServiceTier = row.IsAiStudio ? (ServiceTier)row.ServiceTierIndex : ServiceTier.Standard };
         }
         var anime = s.Anime;
@@ -160,6 +176,19 @@ public sealed partial class SettingsViewModel
         };
         ValidateMode(proposed);
         if (TranslationModeError != "") proposed = proposed with { Translate = s.Translate, TranslationMode = s.TranslationMode };
+        try
+        {
+            var endpoint = ReadEndpoint(s.OpenAiCompatible);
+            proposed = proposed with { OpenAiCompatible = endpoint };
+            UpdateEndpointStatus(endpoint);
+            OpenAiEndpointError = endpoint.BaseUrlError ?? "";
+        }
+        catch (ArgumentException ex)
+        {
+            OpenAiEndpointError = ex.Message;
+            service.Update(s, OpenAiEndpointError);
+            return;
+        }
         string[] errors = [TranslationModeError, MaxCostPerRunError, SttModelError, RouteError, SourceSoftLimitError,
             SourceHardLimitError, TranslationLimitError, MinDurationSecError, MaxDurationSecError, CpsWarningError];
         service.Update(proposed, errors.FirstOrDefault(e => e.Length > 0) ?? "");
@@ -210,6 +239,8 @@ public sealed partial class SettingsViewModel
             var result = await tester!.TestAsync(s, CancellationToken.None);
             if (version == connectionVersion)
                 (OpenRouterKeyStatus, AiStudioKeyStatus, VertexCredentialsStatus) = (result.OpenRouter, result.AiStudio, result.Vertex);
+            if (version == connectionVersion && Routes.Any(row => row.IsOpenAiCompatible))
+                await FetchOpenAiModelsAsync(CancellationToken.None);
         }
         finally { IsTesting = false; }
     }

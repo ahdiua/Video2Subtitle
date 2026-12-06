@@ -45,6 +45,9 @@
   - 装了 [mpv.net](https://github.com/mpvnet-player/mpv.net)，校对页里就能直接播放。
   - 点一条字幕就跳到对应位置；改完字幕，画面马上刷新。
   - 也可以开外部 mpv 窗口全屏看。
+- **模型自己选**
+  - 断句、全片分析、翻译三个用途各选各的服务商和模型。
+  - 支持 OpenRouter、Gemini AI Studio、Vertex AI，以及任意 OpenAI 兼容端点：DeepSeek、硅基流动、百炼、Moonshot，或者本地的 Ollama、LM Studio。
 - **省钱，可续跑**
   - 每一步都有缓存，中断后从断点继续；改了设置只重跑受影响的部分。
   - 支持 Gemini 的 Flex 档位和 Vertex 批量翻译，都是半价。
@@ -62,7 +65,7 @@
 | 系统 | Windows 10 1809 或更新版本，x64 |
 | ffmpeg | 需要 `ffmpeg` 和 `ffprobe`，放进 PATH，或者在设置里指定路径 |
 | OpenRouter 密钥 | 语音识别必须用它 |
-| 大模型 | 三选一：OpenRouter（可以和识别共用一个密钥）、Gemini AI Studio 密钥、Vertex AI 服务账号 |
+| 大模型 | 默认用 OpenRouter，和识别共用一个密钥。也可以换成任意 OpenAI 兼容端点、Gemini AI Studio 或 Vertex AI |
 | mpv.net（可选） | 内嵌预览要用它自带的 `libmpv-2.dll`。不装也行：可以用外部 mpv 窗口预览，或者不预览 |
 
 各项服务怎么配置、大概花多少钱，见[服务、密钥与费用](docs/services.md)。
@@ -86,9 +89,7 @@ dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64
 1. **设置 OpenRouter 密钥**，两种方式任选：
    - 在系统环境变量里加 `OR_API`；
    - 打开「设置 → 语音识别」粘贴密钥。密钥用当前 Windows 账户加密后保存。
-2. **选择大模型**：默认用 Vertex AI。如果只有 OpenRouter 密钥：
-   - 在「设置 → 大模型」里，把三个用途的服务商都改成 OpenRouter；
-   - 模型填 `google/gemini-4-argon`。断句用便宜的 `google/gemini-3.5-flash-lite` 就够了。
+2. **选择大模型（可跳过）**：默认全部走 OpenRouter，翻译和分析用 `google/gemini-4-argon`，断句用便宜的 `google/gemini-3.5-flash-lite`。想换成别的服务，到「设置 → 大模型」里给每个用途分别选，比如翻译用 DeepSeek，断句用本地 Ollama。
 3. **开始处理**：把视频拖进项目页，确认音轨、语言和场景，点「开始处理」。
 4. **校对并导出**：处理完以后到校对页逐条检查，然后导出。字幕默认和视频同名，放在视频旁边，播放器会自动加载。
 
