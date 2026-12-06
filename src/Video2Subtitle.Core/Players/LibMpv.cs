@@ -31,8 +31,8 @@ public static class LibMpv
         foreach (var dir in locations.InstallerDirectories("mpv.net")) yield return (dir, "mpv.net 安装目录");
         foreach (var dir in locations.ScoopDirectories("mpv.net")) yield return (dir, "mpv.net（Scoop）");
         foreach (var dir in locations.UserInstallDirectories("mpv-AnimeJaNai")) yield return (dir, "mpv.net（AnimeJaNai）");
-        var mpv = new ToolLocator(settings, locations).FindInstalled("mpv");
-        if (mpv != null) yield return (Path.GetDirectoryName(mpv)!, "mpv 可执行文件目录");
+        foreach (var mpv in new ToolLocator(settings, locations).InstalledCandidates("mpv"))
+            yield return (Path.GetDirectoryName(mpv)!, "mpv 可执行文件目录");
         yield return (app, "应用目录");
         foreach (var dir in locations.PathDirectories) yield return (dir, "PATH");
     }

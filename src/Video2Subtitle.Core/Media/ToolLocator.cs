@@ -31,16 +31,16 @@ public sealed class ToolLocator
         };
         if (!string.IsNullOrWhiteSpace(configured))
             return Path.GetFullPath(configured.Trim().Trim('"'));
-        return FindInstalled(name);
+        return InstalledCandidates(name).FirstOrDefault();
     }
 
-    internal string? FindInstalled(string name)
+    internal IEnumerable<string> InstalledCandidates(string name)
     {
         string file = OperatingSystem.IsWindows() ? name + ".exe" : name;
         var candidates = locations.PathDirectories.Select(dir => Path.Combine(dir, file));
         if (name == "mpv")
             candidates = candidates.Concat(locations.MpvInstallDirectories().Select(dir => Path.Combine(dir, "mpv.exe")));
-        return candidates.Where(File.Exists).Select(Path.GetFullPath).FirstOrDefault();
+        return candidates.Where(File.Exists).Select(Path.GetFullPath);
     }
 
     internal string Require(string name)

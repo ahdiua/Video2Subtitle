@@ -15,6 +15,7 @@ public interface IPreviewPlayer : IAsyncDisposable
     Task TogglePauseAsync(CancellationToken ct);
     Task ToggleMuteAsync(CancellationToken ct);
     Task ReloadAsync(CancellationToken ct);
+    Task RequestStop();
 }
 
 public abstract class PreviewPlayer : IPreviewPlayer
@@ -31,6 +32,7 @@ public abstract class PreviewPlayer : IPreviewPlayer
     public event Action<string>? Failed;
     public abstract Task StartAsync(string video, string preview, long startMs, CancellationToken ct);
     public abstract Task ReloadAsync(CancellationToken ct);
+    public abstract Task RequestStop();
     public abstract ValueTask DisposeAsync();
     protected abstract Task SetPauseAsync(bool paused, CancellationToken ct);
     protected abstract Task SeekCoreAsync(long ms, CancellationToken ct);

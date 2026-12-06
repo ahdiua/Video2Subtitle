@@ -15,8 +15,10 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
     internal Func<string, CancellationToken, Task<Stream>> ConnectPipe { get; init; } = MpvIpc.ConnectAsync;
     internal TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(8);
     private Task<ProcessResult>? process;
-    private Task? closing;
-    private int started;
+    private readonly CancellationTokenSource processLifetime = new();
+    private readonly object terminationSync = new();
+    private bool terminationIssued;
+    private Task? opening, closing;
     private MpvIpc? ipc;
     private int track;
     private bool disconnected;
@@ -31,82 +33,94 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
 
     public override async Task StartAsync(string video, string preview, long startMs, CancellationToken ct)
     {
-        if (Interlocked.Exchange(ref started, 1) != 0) throw new InvalidOperationException("此播放器会话已启动。");
+        Task start;
+        lock (sync)
+        {
+            ObjectDisposedException.ThrowIf(closing != null, this);
+            if (opening != null) throw new InvalidOperationException("此播放器会话已启动。");
+            start = opening = Task.Run(() => OpenAsync(video, preview, startMs, ct), ct);
+        }
+        try { await start.ConfigureAwait(false); }
+        catch (Exception ex)
+        {
+            bool stopped;
+            lock (sync) stopped = closing != null;
+            await RequestStop().ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (process?.IsCompletedSuccessfully == true && process.Result.ExitCode != 0) throw ExitError(process.Result);
+            if (ex is OperationCanceledException && !stopped) throw new TimeoutException("连接 mpv 或等待预览字幕轨超时。", ex);
+            throw;
+        }
+    }
+
+    private async Task OpenAsync(string video, string preview, long startMs, CancellationToken ct)
+    {
         var path = new ToolLocator(settings).Find("mpv");
         if (!File.Exists(path)) throw new FileNotFoundException("找不到播放器，请在设置中指定 mpv.exe 或 mpvnet.exe。");
         if (ToolLocator.IsMpvNetConsole(path)) throw new ArgumentException(ToolLocator.ConsolePathError);
         bool mpvNet = ToolLocator.IsMpvNet(path);
-        using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token);
+        using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token, processLifetime.Token);
         startup.CancelAfter(Timeout);
-        try
+        startup.Token.ThrowIfCancellationRequested();
+        Publish(s => s with { PositionMs = startMs });
+        bool profile = false;
+        if (!mpvNet && settings.MpvDisableUpscale && !profiles.TryGetValue(path, out profile))
         {
-            Publish(s => s with { PositionMs = startMs });
-            bool profile = false;
-            if (!mpvNet && settings.MpvDisableUpscale && !profiles.TryGetValue(path, out profile))
+            var help = await Runner.RunAsync(new(path, ["--profile=help"]), startup.Token);
+            profile = (help.StandardOutput + "\n" + help.StandardError).Split('\n')
+                .Any(line => line.Trim().Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() == "upscale-off");
+            profiles[path] = profile;
+        }
+        startup.Token.ThrowIfCancellationRequested();
+        string pipe = $"v2s-mpv-{Environment.ProcessId}-{Interlocked.Increment(ref sequence)}";
+        process = Runner.RunAsync(new(path, Arguments(video, pipe, preview, startMs, profile, mpvNet))
+        {
+            CollectOutput = false, CollectError = false, OnError = line =>
             {
-                var help = await Runner.RunAsync(new(path, ["--profile=help"]), startup.Token);
-                profile = (help.StandardOutput + "\n" + help.StandardError).Split('\n')
-                    .Any(line => line.Trim().Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() == "upscale-off");
-                profiles[path] = profile;
-            }
-            string pipe = $"v2s-mpv-{Environment.ProcessId}-{Interlocked.Increment(ref sequence)}";
-            process = Runner.RunAsync(new(path, Arguments(video, pipe, preview, startMs, profile, mpvNet))
-            {
-                CollectOutput = false, CollectError = false, OnError = line =>
+                lock (sync)
                 {
-                    lock (sync)
-                    {
-                        stderrTail = stderrTail + "\n" + line;
-                        if (stderrTail.Length > 4096) stderrTail = stderrTail[^4096..];
-                    }
+                    stderrTail = stderrTail + "\n" + line;
+                    if (stderrTail.Length > 4096) stderrTail = stderrTail[^4096..];
                 }
-            }, lifetime.Token);
-            var connect = ConnectPipe(pipe, startup.Token);
-            if (await Task.WhenAny(process, connect) == process)
-            {
-                startup.Cancel();
-                try { (await connect).Dispose(); } catch (OperationCanceledException) { }
-                throw ExitError(await process);
             }
-            ipc = new(await connect, Timeout);
-            ipc.Event += OnEvent;
-            ipc.Disconnected += OnDisconnected;
-            ipc.Start();
-            await Command(new("observe_property", 1, "time-pos"), startup.Token);
-            await Command(new("observe_property", 2, "pause"), startup.Token);
-            await Command(new("observe_property", 3, "mute"), startup.Token);
-            while (true)
-            {
-                JsonElement tracks = default;
-                try { tracks = await Command(new("get_property", "track-list"), startup.Token); }
-                catch (MpvCommandException ex) when (ex.Reason == "property unavailable") { /* 媒体尚未加载。 */ }
-                if (tracks.ValueKind == JsonValueKind.Array)
-                    foreach (var item in tracks.EnumerateArray())
-                        if (item.TryGetProperty("type", out var type) && type.GetString() == "sub" &&
-                            item.TryGetProperty("external-filename", out var name) && name.GetString() is { Length: > 0 } file &&
-                            IsPreview(file, preview))
-                            track = item.GetProperty("id").GetInt32();
-                if (track != 0) break;
-                await Task.Delay(50, startup.Token);
-            }
-            if (mpvNet && settings.MpvDisableUpscale)
-            {
-                var list = await Command(new("get_property", "profile-list"), startup.Token);
-                if (list.ValueKind == JsonValueKind.Array && list.EnumerateArray().Any(p =>
-                    p.TryGetProperty("name", out var name) && name.GetString() == "upscale-off"))
-                    await Command(new("apply-profile", "upscale-off"), startup.Token);
-            }
-            await Command(new("set_property", "sid", track), startup.Token);
-            Publish(s => disconnected ? throw new IOException("mpv 在启动期间已关闭。") : s with { Connected = true });
-        }
-        catch (Exception ex)
+        }, processLifetime.Token);
+        var connect = ConnectPipe(pipe, startup.Token);
+        if (await Task.WhenAny(process, connect) == process)
         {
-            await DisposeAsync();
-            ct.ThrowIfCancellationRequested();
-            if (process?.IsCompletedSuccessfully == true && process.Result.ExitCode != 0) throw ExitError(process.Result);
-            if (ex is OperationCanceledException) throw new TimeoutException("连接 mpv 或等待预览字幕轨超时。", ex);
-            throw;
+            startup.Cancel();
+            try { (await connect).Dispose(); } catch (OperationCanceledException) { }
+            throw ExitError(await process);
         }
+        ipc = new(await connect, Timeout);
+        ipc.Event += OnEvent;
+        ipc.Disconnected += OnDisconnected;
+        ipc.Start();
+        await Command(new("observe_property", 1, "time-pos"), startup.Token);
+        await Command(new("observe_property", 2, "pause"), startup.Token);
+        await Command(new("observe_property", 3, "mute"), startup.Token);
+        while (true)
+        {
+            JsonElement tracks = default;
+            try { tracks = await Command(new("get_property", "track-list"), startup.Token); }
+            catch (MpvCommandException ex) when (ex.Reason == "property unavailable") { /* 媒体尚未加载。 */ }
+            if (tracks.ValueKind == JsonValueKind.Array)
+                foreach (var item in tracks.EnumerateArray())
+                    if (item.TryGetProperty("type", out var type) && type.GetString() == "sub" &&
+                        item.TryGetProperty("external-filename", out var name) && name.GetString() is { Length: > 0 } file &&
+                        IsPreview(file, preview))
+                        track = item.GetProperty("id").GetInt32();
+            if (track != 0) break;
+            await Task.Delay(50, startup.Token);
+        }
+        if (mpvNet && settings.MpvDisableUpscale)
+        {
+            var list = await Command(new("get_property", "profile-list"), startup.Token);
+            if (list.ValueKind == JsonValueKind.Array && list.EnumerateArray().Any(p =>
+                p.TryGetProperty("name", out var name) && name.GetString() == "upscale-off"))
+                await Command(new("apply-profile", "upscale-off"), startup.Token);
+        }
+        await Command(new("set_property", "sid", track), startup.Token);
+        Publish(s => disconnected ? throw new IOException("mpv 在启动期间已关闭。") : s with { Connected = true });
     }
 
     private IOException ExitError(ProcessResult result)
@@ -115,8 +129,12 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
     }
 
 
-    private Task<JsonElement> Command(JsonArray args, CancellationToken ct) =>
-        (ipc ?? throw new IOException("mpv 未连接。")).CommandAsync(args, ct);
+    private async Task<JsonElement> Command(JsonArray args, CancellationToken ct)
+    {
+        using var command = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token);
+        command.Token.ThrowIfCancellationRequested();
+        return await (ipc ?? throw new IOException("mpv 未连接。")).CommandAsync(args, command.Token).ConfigureAwait(false);
+    }
 
     public override Task ReloadAsync(CancellationToken ct) => Command(new("sub-reload", track), ct);
     protected override Task SetPauseAsync(bool paused, CancellationToken ct) => Command(new("set_property", "pause", paused), ct);
@@ -144,36 +162,51 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
         return s with { Connected = false, Paused = true };
     });
 
-    public override ValueTask DisposeAsync()
+    // 与编辑器操作锁无关。即使有命令仍在等待 IPC，也可以并行发送 quit。
+    public override Task RequestStop()
     {
-        lock (sync) return new(closing ??= CloseAsync());
+        lock (sync) return closing ??= Task.Run(CloseAsync);
     }
+
+    internal void TerminateProcessTree()
+    {
+        lock (terminationSync)
+        {
+            if (terminationIssued) return;
+            terminationIssued = true;
+            // ProcessRunner 在本会话自己的 Process 对象上注册了 Kill(entireProcessTree: true)。
+            processLifetime.Cancel();
+        }
+    }
+
+    public override ValueTask DisposeAsync() => new(RequestStop());
 
     private async Task CloseAsync()
     {
-        var pipe = Interlocked.Exchange(ref ipc, null);
-        try
+        using (processLifetime)
+        using (lifetime)
         {
-            if (pipe != null)
+            lifetime.Cancel();
+            // 启动任务交回管道和进程后再接管资源，启动错误由原调用者接收。
+            if (opening != null) await opening.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await using var pipe = Interlocked.Exchange(ref ipc, null);
+            try
             {
+                if (pipe == null) return;
                 using var quit = new CancellationTokenSource(TimeSpan.FromSeconds(1));
                 try { await pipe.CommandAsync(new("quit"), quit.Token); }
                 catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException or ObjectDisposedException) { }
-                await pipe.DisposeAsync();
+                if (process != null) await Task.WhenAny(process, Task.Delay(TimeSpan.FromMilliseconds(500)));
             }
-            if (process != null)
+            finally
             {
-                try { await process.WaitAsync(TimeSpan.FromMilliseconds(500)); }
-                catch (TimeoutException) { }
-                catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+                try { TerminateProcessTree(); }
+                finally
+                {
+                    try { if (process != null) await process; }
+                    catch (OperationCanceledException) when (processLifetime.IsCancellationRequested) { }
+                }
             }
-        }
-        finally
-        {
-            lifetime.Cancel();
-            try { if (process != null) await process; }
-            catch (OperationCanceledException) { }
-            finally { lifetime.Dispose(); }
         }
     }
 }

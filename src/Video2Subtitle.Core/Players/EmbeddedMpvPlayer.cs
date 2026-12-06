@@ -257,7 +257,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         Send(c => c.Command("sub-reload", track.ToString(CultureInfo.InvariantCulture)), ct);
 
     // 立即解除托管等待。返回的任务表示工作线程已真正退出，可用于安排 HWND 回收。
-    public Task RequestStop()
+    public override Task RequestStop()
     {
         lock (sync)
         {

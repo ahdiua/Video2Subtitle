@@ -10,6 +10,7 @@ namespace Video2Subtitle.App.ViewModels;
 public sealed partial class EditorViewModel
 {
     private IPreviewPlayer? player;
+    internal MpvController? OwnedExternalPlayer { get; private set; }
     private nint videoHost;
     private LibMpvInfo? library;
     private (PlayerMode Mode, string? Dll, string? Exe)? configuration;
@@ -137,6 +138,7 @@ public sealed partial class EditorViewModel
                 var opened = player = IsEmbeddedPlayer
                     ? new EmbeddedMpvPlayer(library!.Path!, videoHost)
                     : new MpvController(settings.Current);
+                if (opened is MpvController external) OwnedExternalPlayer = external;
                 var progress = new Progress<PlayerState>(s => PlayerChanged(opened, s));
                 opened.Changed += ((IProgress<PlayerState>)progress).Report;
                 var errors = new Progress<string>(message =>
@@ -295,9 +297,9 @@ public sealed partial class EditorViewModel
     private async Task ClosePlayerAsync(IPreviewPlayer? expected)
     {
         if (expected != null && player != expected) return;
+        CancelSeek();
         starting?.Cancel();
-        // 在获取门之前取消正在执行的原生命令，否则 seek、暂停或预览重载也可能占住门。
-        if (player is EmbeddedMpvPlayer embedded) _ = embedded.RequestStop();
+        if (player != null) _ = player.RequestStop();
         await playerGate.WaitAsync();
         try { if (expected == null || player == expected) await ReleasePlayerAsync(); }
         finally { playerGate.Release(); PlayerCommandsChanged(); }
@@ -328,7 +330,11 @@ public sealed partial class EditorViewModel
             await exit;
             if (active != null) SetPlayerStatus(playerFailure ?? "mpv 已关闭");
         }
-        finally { releasingPlayer = false; }
+        finally
+        {
+            if (active is MpvController external && OwnedExternalPlayer == external) OwnedExternalPlayer = null;
+            releasingPlayer = false;
+        }
     }
 
     private static async Task CloseSessionAsync(IPreviewPlayer? active, PreviewSubtitles? subs)

@@ -85,12 +85,13 @@ public sealed partial class MainWindow : Window
                 catch (TimeoutException) { throw new InvalidOperationException("任务正在取消，请等待写入结束后再关闭窗口。"); }
             }
             await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
+            var editor = App.Get<EditorViewModel>();
             async Task StopPlayersAsync()
             {
-                await App.Get<EditorViewModel>().ClosePlayerAsync();
+                await editor.ClosePlayerAsync();
                 await Surface.WaitForRetiredAsync();
             }
-            if (!await VideoSurfaceLifetime.WaitForExitAsync(StopPlayersAsync(), VideoSurfaceLifetime.ShutdownTimeout))
+            if (!await PreviewShutdown.CloseWindowAsync(editor.OwnedExternalPlayer, StopPlayersAsync, VideoSurfaceLifetime.ShutdownTimeout))
             {
                 // 常规 Close 会级联销毁子 HWND。已保存数据，直接结束进程交由系统统一回收。
                 Environment.Exit(0);

@@ -68,6 +68,8 @@ public sealed class MpvTests : IDisposable
         public TaskCompletionSource Paused { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool CloseOnToggle;
         public TaskCompletionSource? PauseEntered, ReleasePause;
+        public TaskCompletionSource? HungSeek, AllowExit;
+        public TaskCompletionSource TreeTermination { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
         {
             if (request.ArgumentList.Contains("--profile=help"))
@@ -75,6 +77,7 @@ public sealed class MpvTests : IDisposable
                 Probes++;
                 return new(0, profile ? "Available profiles:\n  upscale-off\n" : "  my-upscale-off", "");
             }
+            using var killTree = ct.Register(() => TreeTermination.TrySetResult());
             var args = request.ArgumentList.ToArray();
             Launches.Add(args);
             Executables.Add(request.FileName);
@@ -106,6 +109,13 @@ public sealed class MpvTests : IDisposable
                     data = new JsonArray(new JsonObject { ["type"] = "sub", ["id"] = 3 },
                         new JsonObject { ["type"] = "sub", ["id"] = 4, ["external-filename"] = "other.ass" },
                         new JsonObject { ["type"] = "sub", ["id"] = 9, ["external-filename"] = preview });
+                }
+                if (op == "seek" && HungSeek != null)
+                {
+                    HungSeek.TrySetResult();
+                    // 模拟播放器挂在 seek，后续的 quit 也无人读取。终止请求与退出确认可以分开。
+                    try { await Task.Delay(System.Threading.Timeout.Infinite, ct); }
+                    finally { if (AllowExit != null) await AllowExit.Task; }
                 }
                 if (op == "set_property" && (string?)command[1] == "pause" && PauseEntered?.TrySetResult() == true)
                     await ReleasePause!.Task.WaitAsync(ct);
@@ -176,6 +186,75 @@ public sealed class MpvTests : IDisposable
         Assert.Equal(0, fake.Probes);
     }
 
+    [Theory]
+    [InlineData("mpv.exe", false, true)]
+    [InlineData("mpvnet.exe", true, true)]
+    [InlineData("mpv.exe", false, false)]
+    public async Task WindowCloseWithUnansweredSeekTerminatesOnlyOwnedProcessTree(string executable, bool gateStaysBlocked, bool confirmExit)
+    {
+        string path = Path.Combine(directory.FullName, executable);
+        await File.WriteAllBytesAsync(path, [], Ct);
+        var settings = new AppSettings { MpvPath = path, MpvDisableUpscale = false };
+        var fake = new FakeProcess(false, "preview.ass")
+        {
+            HungSeek = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            AllowExit = new(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        await using var player = new MpvController(settings)
+            { Runner = fake, ConnectPipe = (name, ct) => fake.Endpoint!.ConnectAsync(name, ct) };
+        var other = new FakeProcess(false, "other.ass");
+        await using var independent = new MpvController(settings)
+            { Runner = other, ConnectPipe = (name, ct) => other.Endpoint!.ConnectAsync(name, ct) };
+        await independent.StartAsync("other.mkv", "other.ass", 0, Ct);
+        await player.StartAsync("film.mkv", "preview.ass", 0, Ct);
+
+        using var gate = new SemaphoreSlim(1);
+        var unlock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task SeekUnderGateAsync()
+        {
+            await gate.WaitAsync(Ct);
+            try { await player.SeekAsync(1250, Ct); }
+            finally
+            {
+                if (gateStaysBlocked) await unlock.Task;
+                gate.Release();
+            }
+        }
+        async Task CloseUnderGateAsync()
+        {
+            await gate.WaitAsync(Ct);
+            try { await player.DisposeAsync(); }
+            finally { gate.Release(); }
+        }
+
+        var seek = SeekUnderGateAsync();
+        var release = Task.CompletedTask;
+        try
+        {
+            await fake.HungSeek.Task.WaitAsync(TimeSpan.FromSeconds(2), Ct);
+            // 短预算先触发窗口超时分支，长预算则验证正常关闭中的 quit 超时兜底。
+            var budget = gateStaysBlocked || !confirmExit ? TimeSpan.FromSeconds(1) : VideoSurfaceLifetime.ShutdownTimeout;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            deadline.CancelAfter(budget + TimeSpan.FromMilliseconds(400));
+            var window = PreviewShutdown.CloseWindowAsync(player, () => release = CloseUnderGateAsync(), budget);
+            await fake.TreeTermination.Task.WaitAsync(deadline.Token);
+            Assert.False(window.IsCompleted);
+            if (confirmExit) fake.AllowExit.SetResult();
+            Assert.Equal(!gateStaysBlocked && confirmExit, await window.WaitAsync(deadline.Token));
+            Assert.Equal(confirmExit, player.RequestStop().IsCompletedSuccessfully);
+            Assert.False(other.TreeTermination.Task.IsCompleted);
+            await independent.ReloadAsync(Ct);
+            Assert.True(independent.State.Connected);
+        }
+        finally
+        {
+            fake.AllowExit.TrySetResult();
+            unlock.TrySetResult();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => seek.WaitAsync(TimeSpan.FromSeconds(2), Ct));
+            await release.WaitAsync(TimeSpan.FromSeconds(2), Ct);
+        }
+    }
+
     private sealed class StartupProcess(bool exit) : IProcessRunner
     {
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
@@ -184,6 +263,34 @@ public sealed class MpvTests : IDisposable
             request.OnError?.Invoke("测试配置无法载入");
             return new(3, "", "");
         }
+    }
+
+    [Fact]
+    public async Task StopDuringPipeConnectionJoinsStartupAndCancelsOwnedRunner()
+    {
+        string path = Path.Combine(directory.FullName, "fake.exe");
+        await File.WriteAllBytesAsync(path, [], Ct);
+        var connecting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fake = new FakeProcess(false, "preview.ass");
+        await using var player = new MpvController(new() { MpvPath = path, MpvDisableUpscale = false })
+        {
+            Runner = fake,
+            ConnectPipe = async (_, ct) =>
+            {
+                connecting.SetResult();
+                await Task.Delay(System.Threading.Timeout.Infinite, ct);
+                return Stream.Null;
+            }
+        };
+        var start = player.StartAsync("film.mkv", "preview.ass", 0, Ct);
+        await connecting.Task.WaitAsync(TimeSpan.FromSeconds(2), Ct);
+        Task stop = player.RequestStop();
+        Assert.Same(stop, player.RequestStop());
+        await stop.WaitAsync(VideoSurfaceLifetime.ShutdownTimeout, Ct);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+        Assert.True(fake.TreeTermination.Task.IsCompletedSuccessfully);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => player.StartAsync("next.mkv", "preview.ass", 0, Ct));
+        Assert.Single(fake.Launches);
     }
 
     [Theory]

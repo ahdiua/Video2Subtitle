@@ -123,6 +123,22 @@ public sealed class PlayerDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void StandaloneMpvOnPathDoesNotHideCompatibleScoopLibrary()
+    {
+        env.Variables["PATH"] = Dir("standalone");
+        env.Variables["SCOOP"] = Dir("scoop");
+        string first = Touch("standalone", OperatingSystem.IsWindows() ? "mpv.exe" : "mpv");
+        Touch("scoop/apps/mpv/current", "mpv.exe");
+        string dll = Touch("scoop/apps/mpv/current", LibMpv.FileName);
+
+        Assert.Equal(first, new ToolLocator(new(), new PlayerLocations(env)).Find("mpv"));
+        var library = Probe(new());
+        Assert.True(library.Available, library.Message);
+        Assert.Equal(dll, library.Path);
+        Assert.Contains("mpv 可执行文件目录", library.Message);
+    }
+
+    [Fact]
     public void IsolatedLocalAppDataStillFindsTheInstalledUserBundle()
     {
         env.Variables["LOCALAPPDATA"] = Dir("isolated");
