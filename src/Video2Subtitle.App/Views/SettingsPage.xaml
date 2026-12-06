@@ -137,7 +137,47 @@
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Routes}" ItemTemplate="{StaticResource RouteTemplate}" />
                     </StackPanel>
 
+                    <!-- 翻译方式：实时 / 批量，各写明取舍 -->
                     <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,12,0,0">
+                            <TextBlock Text="翻译方式" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="批量只支持 Vertex" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <RadioButtons Grid.Column="1" MaxColumns="1" SelectedIndex="{x:Bind ViewModel.TranslationModeIndex, Mode=TwoWay}">
+                            <StackPanel Margin="0,0,0,4" Spacing="3">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="实时" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock Text="默认" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="按顺序分批翻译，每批都参考前文已经译好的中文，人名、称呼和语气前后更连贯。高峰期可能被限流，会自动重试。" />
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="批量" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock Text="五折" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sAmberTextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="全片一次提交到 Vertex 后台，价格五折，不受限流。完成时间不固定，可能要等几个小时。" />
+                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Foreground="{ThemeResource V2sInkSecondaryBrush}" Text="各批同时翻译，只能参考前文原文、看不到已译中文。批次交界处（约每 25 句）的人名和称呼可能前后不一致，导出前建议检查。" />
+                            </StackPanel>
+                        </RadioButtons>
+                    </Grid>
+                    <Grid Visibility="{x:Bind ViewModel.IsBatchTranslation, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="批量存储桶" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock Text="临时存放批量任务的输入和结果，收集完自动删除" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <TextBox Grid.Column="1" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="gs://桶名/前缀" Text="{x:Bind ViewModel.VertexBatchBucket, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />

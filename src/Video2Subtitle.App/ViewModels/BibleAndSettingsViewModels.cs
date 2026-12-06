@@ -139,6 +139,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string VertexLocation { get; set; } = "global";
 
+    /// <summary>翻译方式：0 实时（默认），1 批量（Vertex batch，五折，只看原文上下文）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBatchTranslation))]
+    public partial int TranslationModeIndex { get; set; }
+
+    public bool IsBatchTranslation => TranslationModeIndex == 1;
+
+    /// <summary>batch 输入输出的临时位置，形如 gs://桶名/前缀。</summary>
+    [ObservableProperty]
+    public partial string VertexBatchBucket { get; set; } = "";
+
     // ---- 断句与时间轴（动画预设） ----
     [ObservableProperty]
     public partial double SourceSoftLimit { get; set; } = 16;

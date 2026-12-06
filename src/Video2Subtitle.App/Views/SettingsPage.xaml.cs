@@ -28,7 +28,11 @@ public sealed partial class SettingsPage : Page
             };
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             SelectIndex(0);
-            // 开发期可用 V2S_SECTION 跳到指定分节，便于截图自查
+            // 开发期：V2S_DEMO=batch 预选批量翻译；V2S_SECTION 跳到指定分节，便于截图自查
+            if (Environment.GetEnvironmentVariable("V2S_DEMO") == "batch")
+            {
+                ViewModel.TranslationModeIndex = 1;
+            }
             if (int.TryParse(Environment.GetEnvironmentVariable("V2S_SECTION"), out var section) && section > 0 && section < sections.Length)
             {
                 DispatcherQueue.TryEnqueue(() => SectionIndex.SelectedIndex = section);
