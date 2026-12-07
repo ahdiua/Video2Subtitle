@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.UI.Dispatching;
 using Video2Subtitle.Core.Players;
 
 namespace Video2Subtitle.App.Services;
@@ -15,6 +16,10 @@ internal sealed partial class VideoSurface : IDisposable
     private bool disposed;
     private VideoBounds? placed;
     private bool shown, suspended;
+    // 子窗口跟不上 XAML 的页面转场：切页后先藏住，等新页落定再显示
+    private readonly DispatcherQueueTimer reveal;
+    private TimeSpan? holdPending;
+    private bool holding;
     internal nint Handle => windows.Current;
     internal Controls.VideoHost? Host { get; set; }
 
@@ -41,7 +46,34 @@ internal sealed partial class VideoSurface : IDisposable
             if (!DestroyWindow(hwnd)) throw new Win32Exception(Marshal.GetLastPInvokeError());
         });
         windows.Acquire();
+        reveal = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        reveal.IsRepeating = false;
+        reveal.Tick += (_, _) =>
+        {
+            holding = false;
+            Host?.RefreshSurface();
+        };
         Debug.WriteLine($"视频宿主顶层窗口 WS_EX_NOREDIRECTIONBITMAP = {(GetWindowLongW(parent, -20) & 0x00200000) != 0}");
+    }
+
+    // 页面导航前调用。计时从新页的宿主首次摆放开始，那时进场动画才开始播放。
+    internal void HoldFor(TimeSpan transition)
+    {
+        holdPending = transition;
+        holding = false;
+        reveal.Stop();
+    }
+
+    private bool Held()
+    {
+        if (holdPending is { } transition)
+        {
+            holdPending = null;
+            holding = true;
+            reveal.Interval = transition;
+            reveal.Start();
+        }
+        return holding;
     }
 
     internal void Suspend(bool value)
@@ -54,6 +86,7 @@ internal sealed partial class VideoSurface : IDisposable
     internal void Place(VideoBounds bounds, bool visible)
     {
         if (disposed || suspended) return;
+        if (Held()) visible = false;
         windows.Acquire();
         if (!visible) Hide();
         if (placed == bounds && shown == visible) return;
@@ -101,6 +134,7 @@ internal sealed partial class VideoSurface : IDisposable
     public void Dispose()
     {
         disposed = true;
+        reveal.Stop();
         Hide();
         windows.DisposeCurrent();
     }

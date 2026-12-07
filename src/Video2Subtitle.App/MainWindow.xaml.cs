@@ -186,8 +186,17 @@ public sealed partial class MainWindow : Window
         _navIndex = index;
         if (RootFrame.CurrentSourcePageType != NavPages[index].Page)
         {
-            RootFrame.Navigate(NavPages[index].Page, null, new SlideNavigationTransitionInfo { Effect = effect });
+            Navigate(NavPages[index].Page, effect);
         }
+    }
+
+    // WinUI 横向滑动：新页先透明 150 ms 等旧页淡出，再用 300 ms 滑入
+    private static readonly TimeSpan SlideTransition = TimeSpan.FromMilliseconds(450);
+
+    private void Navigate(Type page, SlideNavigationTransitionEffect effect)
+    {
+        Surface.HoldFor(SlideTransition);
+        RootFrame.Navigate(page, null, new SlideNavigationTransitionInfo { Effect = effect });
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -199,7 +208,7 @@ public sealed partial class MainWindow : Window
 
         NavBar.SelectedItem = null;
         _navIndex = NavPages.Length;
-        RootFrame.Navigate(typeof(SettingsPage), null, new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+        Navigate(typeof(SettingsPage), SlideNavigationTransitionEffect.FromRight);
     }
 
     [LibraryImport("user32.dll")]
