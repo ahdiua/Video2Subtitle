@@ -6,7 +6,7 @@ namespace Video2Subtitle.Core.Llm;
 
 public interface ILlmClient
 {
-    /// <summary>向下传递请求预算，在实际 HTTP 发送及每次重试时使用同一份额度。</summary>
+    /// <summary>向下传递请求预算，按请求计费的后端在发送及每次重试时使用同一份额度。</summary>
     Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct);
 }
 
@@ -30,7 +30,10 @@ public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decim
     public StructuredOutputMode? StructuredOutput { get; init; }
     public string[] AdjustedParameters { get; init; } = [];
     public TimeSpan RetryWait { get; init; }
+    public ConversationCleanup? ConversationCleanup { get; init; }
 }
+
+public enum ConversationCleanup { Deleted, Failed, Disabled, NoId }
 
 public sealed class LlmFormatException(string rawText) : Exception(Messages.TheModelOutputDoesNotMatchTheRequested)
 {
@@ -49,14 +52,19 @@ public sealed class LlmRouter : ILlmClient
     private readonly OpenRouterChatClient openRouter;
     private readonly AiStudioGeminiClient aiStudio;
     private readonly OpenAiCompatibleClient compatible;
+    private readonly AntigravityClient antigravity;
 
     public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null, LlmCostBudget? budget = null)
+        : this(settings, project, http, budget, new Media.ProcessRunner()) { }
+
+    internal LlmRouter(AppSettings settings, ProjectPaths? project, HttpClient? http, LlmCostBudget? budget, Media.IProcessRunner process)
     {
         var log = new LlmCallLog(settings.LogLlmBodies, project);
         vertex = new(settings, log, http) { Budget = budget };
         openRouter = new(settings, log, http) { Budget = budget };
         aiStudio = new(settings, log, http) { Budget = budget };
         compatible = new(settings, log, http) { Budget = budget };
+        antigravity = new(settings, log, process);
     }
 
     public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
@@ -67,6 +75,7 @@ public sealed class LlmRouter : ILlmClient
             LlmProvider.OpenRouter => openRouter,
             LlmProvider.AiStudio => aiStudio,
             LlmProvider.OpenAiCompatible => compatible,
+            LlmProvider.Antigravity => antigravity,
             _ => throw new ArgumentOutOfRangeException(nameof(request), Messages.UnknownLanguageModelProvider)
         };
         return client.GenerateJsonAsync(request, schema, type, ct);

@@ -87,7 +87,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         int? status = null;
         string? raw = null, error = null;
         string? actualTier = null;
-        string outcome = "失败";
+        string outcome = LlmCallLog.Failed;
         LlmCompletion? completion = null;
         decimal? cost = null;
         TimeSpan? wait = null;
@@ -154,7 +154,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
 
                 string json = JsonText(completion.Text, schema);
                 var value = Decode(json, type, schema, sent.Format == StructuredOutputMode.JsonSchema, endpoint.Redactor);
-                outcome = "完成";
+                outcome = LlmCallLog.Completed;
                 return (new(value, json, completion.Usage ?? new(0, 0, 0, 0), cost,
                     total.Elapsed, request.Route.Model, completion.Version, completion.Finish, attempt)
                     { Location = loggedLocation, RetryWait = retry.TotalWait, ActualServiceTier = actualTier,
@@ -163,7 +163,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            outcome = "取消";
+            outcome = LlmCallLog.Canceled;
             error = Messages.RequestCanceled;
             throw new OperationCanceledException(ct);
         }
@@ -192,7 +192,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 sent.Adjustments?.Contains("reasoning_effort") == true ? null : request.Route.ThinkingLevel?.ToUpperInvariant(),
                 request.CorrelationId, attempt, status,
                 clock.ElapsedMilliseconds, completion?.Usage ?? new(0, 0, 0, 0), cost, completion?.Finish,
-                wait.HasValue ? "重试" : outcome, error, null, loggedLocation, (long)(wait?.TotalMilliseconds ?? 0),
+                wait.HasValue ? LlmCallLog.Retry : outcome, error, null, loggedLocation, (long)(wait?.TotalMilliseconds ?? 0),
                 location == retry.Location ? null : retry.Location, retry.PreferredLocation,
                 RequestedServiceTier: aiStudio ? request.Route.ServiceTier.ToString().ToLowerInvariant() : null,
                 ActualServiceTier: actualTier, StructuredOutput: sent.Format?.ToString(), AdjustedParameters: sent.Adjustments,

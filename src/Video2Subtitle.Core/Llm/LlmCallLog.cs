@@ -21,7 +21,10 @@ internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Pr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StructuredOutput = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? AdjustedParameters = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Endpoint = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Warning = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Warning = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Billing = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationCleanup = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]
@@ -29,6 +32,8 @@ internal partial class LlmLogJson : JsonSerializerContext;
 
 internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
 {
+    internal const string Completed = "完成", Failed = "失败", Canceled = "取消", Retry = "重试";
+
     private readonly string index = project?.Llm ?? Path.Combine(SettingsStore.AppDirectory, "logs", ProjectPaths.LlmFile);
 
     internal async Task AppendAsync(LlmAttempt attempt, string request, string? response, HttpRedactor redactor)

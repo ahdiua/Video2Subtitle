@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Workspace;
 
@@ -15,7 +16,7 @@ internal static class LlmCommand
         var route = new Option<string>("--route") { DefaultValueFactory = _ => "translate",
             Description = "translate、analyze、split 或 " + LlmRoute.Syntax };
         var provider = new Option<string?>("--provider");
-        provider.AcceptOnlyFromAmong("vertex", "openrouter", "aistudio", "openai");
+        provider.AcceptOnlyFromAmong("vertex", "openrouter", "aistudio", "openai", "antigravity");
         var model = new Option<string?>("--model");
         var thinking = new Option<string?>("--thinking");
         var location = new Option<string?>("--location") { Description = "固定本次 Vertex 请求的区域，关闭本次换区" };
@@ -38,7 +39,9 @@ internal static class LlmCommand
                     string id = selected.Model;
                     if (target == LlmProvider.OpenRouter && id.StartsWith("gemini-", StringComparison.Ordinal)) id = "google/" + id;
                     if (target is LlmProvider.AiStudio or LlmProvider.Vertex && id.StartsWith("google/gemini-", StringComparison.Ordinal)) id = id[7..];
-                    selected = selected with { Provider = target, Model = id };
+                    selected = target == LlmProvider.Antigravity && selected.Provider != target
+                        ? new(target, AntigravitySettings.DefaultModel)
+                        : selected with { Provider = target, Model = id };
                 }
                 selected = selected with { Model = args.GetValue(model) ?? selected.Model,
                     ThinkingLevel = args.GetValue(thinking) ?? selected.ThinkingLevel };
@@ -47,7 +50,7 @@ internal static class LlmCommand
                     if (selected.Provider != LlmProvider.Vertex) throw new ArgumentException("--location 仅适用于 Vertex");
                     settings = settings with { Vertex = settings.Vertex with { Location = region, FallbackLocations = [] } };
                 }
-                selected = settings.OpenAiCompatible.Bind(selected);
+                selected = settings.OpenAiCompatible.Bind(selected.ValidateAntigravity());
                 var proxy = HttpClient.DefaultProxy as NetworkProxy ?? new NetworkProxy(settings.Proxy, HttpClient.DefaultProxy);
                 string? previousProxy = null;
                 void Print(string line) => args.InvocationConfiguration.Output.WriteLine(SettingsChecks.Redact(line, settings, summarize: false));
@@ -75,19 +78,36 @@ internal static class LlmCommand
                     Print($"结构化输出 {result.StructuredOutput}，自动调整参数：{(result.AdjustedParameters.Length == 0 ? "无" : string.Join("、", result.AdjustedParameters))}");
                 Print($"区域 {result.Location ?? "—"}，尝试 {result.Attempts} 次，退避 {result.RetryWait.TotalSeconds:F3} 秒");
                 Print($"输入 {usage.Input}，输出 {usage.Output}，思考 {usage.Thoughts}，缓存 {usage.Cached}，费用 {cost}");
+                if (selected.Provider == LlmProvider.Antigravity)
+                {
+                    string cleanup = result.ConversationCleanup switch
+                    {
+                        ConversationCleanup.Deleted => "已删除",
+                        ConversationCleanup.Failed => "清理失败",
+                        ConversationCleanup.Disabled => "已关闭自动清理",
+                        _ => "未返回会话 ID"
+                    };
+                    Print($"实际模型 {result.Model}，使用订阅额度，会话{cleanup}");
+                    Print((await SettingsChecks.AntigravityUsageAsync(settings, ct)).Message);
+                }
                 return 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                args.InvocationConfiguration.Error.WriteLine(settings == null ? "无法读取设置，请检查 settings.json。" : SettingsChecks.Redact(ex.Message, settings));
+                args.InvocationConfiguration.Error.WriteLine(settings == null ? "无法读取设置，请检查 settings.json。" :
+                    SettingsChecks.Redact(ex.Message, settings, summarize: PipelineErrors.Classify(ex) != PipelineFailure.AntigravityModelSelection));
                 return 1;
             }
         });
-        var models = new Command("models", "获取 OpenAI 兼容端点的模型列表");
+        var modelsProvider = new Option<string>("--provider") { DefaultValueFactory = _ => "openai" };
+        modelsProvider.AcceptOnlyFromAmong("openai", "antigravity");
+        var models = new Command("models", "获取 OpenAI 兼容端点或 Antigravity 的模型列表") { modelsProvider };
         models.SetAction(async (args, ct) =>
         {
             var settings = await (store?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
-            var result = await (tester ?? new ConnectionTester(ModelListHttp)).OpenAiModelsAsync(settings.OpenAiCompatible, ct);
+            var result = args.GetValue(modelsProvider) == "antigravity"
+                ? await SettingsChecks.AntigravityModelsAsync(settings, ct)
+                : await (tester ?? new ConnectionTester(ModelListHttp)).OpenAiModelsAsync(settings.OpenAiCompatible, ct);
             if (!result.Success || result.Models.Length == 0)
                 (result.Success ? args.InvocationConfiguration.Output : args.InvocationConfiguration.Error).WriteLine(result.Message);
             foreach (string id in result.Models) args.InvocationConfiguration.Output.WriteLine(id);

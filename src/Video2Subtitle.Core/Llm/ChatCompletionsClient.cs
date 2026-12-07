@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Video2Subtitle.Core.Settings;
@@ -52,38 +51,7 @@ internal abstract class ChatCompletionsClient(AppSettings settings, LlmCallLog l
     }
 
     // 只取一个完整 JSON 值，尊重 JSON 字符串里的括号、围栏和 <think> 字面文本。
-    protected override string JsonText(string content, LlmSchema schema)
-    {
-        ReadOnlySpan<byte> remaining = Encoding.UTF8.GetBytes(content);
-        while (remaining.Length > 0)
-        {
-            if (remaining.StartsWith("<think>"u8))
-            {
-                int close = remaining.IndexOf("</think>"u8);
-                if (close < 0) return "";
-                remaining = remaining[(close + 8)..];
-                continue;
-            }
-            var first = (char)remaining[0];
-            bool candidate = schema.Type switch
-            {
-                "object" => first == '{', "array" => first == '[', "string" => first == '"',
-                "integer" or "number" => char.IsAsciiDigit(first) || first == '-', "boolean" => first is 't' or 'f', _ => false
-            };
-            if (candidate)
-            {
-                var reader = new Utf8JsonReader(remaining);
-                try
-                {
-                    using var value = JsonDocument.ParseValue(ref reader);
-                    return value.RootElement.GetRawText();
-                }
-                catch (JsonException) { return Encoding.UTF8.GetString(remaining); }
-            }
-            remaining = remaining[1..];
-        }
-        return content;
-    }
+    protected override string JsonText(string content, LlmSchema schema) => LlmJsonText.Extract(content, schema);
 }
 
 internal sealed record ChatParameters(StructuredOutputMode Format = StructuredOutputMode.JsonSchema,

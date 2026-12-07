@@ -3,9 +3,11 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
 using Xunit;
 
@@ -20,6 +22,60 @@ public sealed partial class ProjectTranslationTests
             string json = await answer(request, ct);
             return new(JsonSerializer.Deserialize(json, type)!, json, new(1, 1, 0, 0), 0m, TimeSpan.Zero, "mock", null, "STOP", 1);
         }
+    }
+
+    [Fact]
+    public async Task AntigravityRateLimitExhaustionLeavesFullContextReadyToResume()
+    {
+        await WriteCues(41);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        string executable = Path.Combine(directory.FullName, "agy.exe");
+        await File.WriteAllBytesAsync(executable, [], Ct);
+        var route = LlmRoute.Parse("antigravity:gemini-4-hydrogen:LOW");
+        var config = settings with { Translate = route, Antigravity = new() { AgyPath = executable, MaxAttempts = 2 } };
+        List<int> started = [];
+        bool recovered = false;
+        var fake = new AntigravityTests.FakeProcess(request =>
+        {
+            if (request.ArgumentList[0] == "conversations") return new ProcessResult(0, "Deleted 1 conversation(s).", "");
+            using var input = JsonDocument.Parse(request.StandardInput!);
+            string prompt = input.RootElement.GetProperty("message").GetProperty("content").GetString()!;
+            int marker = prompt.LastIndexOf(FullContextPrompt.RequestMarker, StringComparison.Ordinal);
+            Assert.True(marker >= 0);
+            var batch = JsonSerializer.Deserialize(prompt[(marker + FullContextPrompt.RequestMarker.Length)..], TranslationText.Json.BatchInput)!;
+            int id = batch.Items[0].Id;
+            started.Add(id);
+            if (id == 41 && !recovered)
+                return AntigravityTests.Output("""{"status":"ERROR","error":"Weekly quota exhausted. Sign in to view usage. Please sign in."}""", code: 1);
+            var items = batch.Items.Select(item => new TranslationItem(item.Id, $"译文{item.Id}")).ToArray();
+            string json = JsonSerializer.Serialize(new TranslationAnswer(items), TranslationText.Json.TranslationAnswer);
+            return AntigravityTests.Output($$"""{"status":"SUCCESS","structured_output":{{json}}}""");
+        });
+        var budget = LlmCostBudget.FromLimits(0, 0);
+        var llm = new LlmRouter(config, Paths, http: null, budget, fake);
+        var translation = new ProjectTranslation(store, config, llm);
+        var failure = await Assert.ThrowsAsync<TranslationIncompleteException>(() =>
+            translation.RunOnlineAsync(Video, fullContext: true, routeOverride: route, budget: budget, correlationPrefix: "quota", ct: Ct));
+        Assert.Equal(1, failure.UnfinishedBatches);
+        Assert.Single(failure.CompletedBatches);
+        Assert.Equal(HttpStatusCode.TooManyRequests, Assert.IsType<HttpRequestException>(failure.InnerException).StatusCode);
+        Assert.Contains("重跑会续译", failure.Message);
+        Assert.Equal([1, 41, 41], started);
+        Assert.Equal(3, fake.Calls.Count(call => call.ArgumentList[0] == "conversations"));
+        Assert.Equal((0m, 0), await LlmCostBudget.ReadCostsAsync(Paths.Llm, "quota", Ct));
+        Assert.Equal(3, (await LlmCostBudget.ReadTranslationUsageAsync(Paths.Llm, "quota", Ct)).MissingUsage);
+        Assert.Equal(["完成", "重试", "失败"], File.ReadLines(Paths.Llm).Select(line =>
+        {
+            using var log = JsonDocument.Parse(line);
+            return log.RootElement.GetProperty("result").GetString();
+        }));
+
+        started.Clear();
+        recovered = true;
+        var completed = await translation.RunOnlineAsync(Video, fullContext: true, routeOverride: route, budget: budget, ct: Ct);
+        Assert.Equal([41], started);
+        Assert.True(completed.Batches[0].Cached);
+        Assert.All(completed.Cues, cue => Assert.Equal($"译文{cue.Id}", cue.Translation));
     }
 
     [Theory]

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using Video2Subtitle.Core.Media;
 using Xunit;
 
@@ -30,6 +32,68 @@ public sealed class ProcessRunnerTests
         Assert.Equal(new ProcessResult(7, "", ""), result);
         Assert.Equal("output", Assert.Single(output).Trim());
         Assert.Equal("error", Assert.Single(error).Trim());
+    }
+
+    [Fact, Trait("Category", "Local")]
+    public async Task WritesUtf8StdinWithoutBomClosesItAndAppliesEnvironmentAndWorkingDirectory()
+    {
+        var shell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(shell)) Assert.Skip("本机缺少 Windows PowerShell");
+        var directory = Directory.CreateTempSubdirectory("v2s-process-");
+        const string input = "{\"sentence\":\"月が出た。月亮出来了。\"}\n";
+        try
+        {
+            const string script = """
+                $buffer = [IO.MemoryStream]::new()
+                [Console]::OpenStandardInput().CopyTo($buffer)
+                [Console]::WriteLine([Convert]::ToBase64String($buffer.ToArray()))
+                [Console]::WriteLine($env:V2S_PROCESS_SAMPLE)
+                [Console]::WriteLine([Environment]::CurrentDirectory)
+                """;
+            var request = new ProcessRequest(shell, ["-NoProfile", "-NonInteractive", "-Command", script])
+            {
+                StandardInput = input, WorkingDirectory = directory.FullName,
+                EnvironmentOverrides = new Dictionary<string, string?> { ["V2S_PROCESS_SAMPLE"] = "override" }
+            };
+            var output = await new ProcessRunner().RunAsync(request, TestContext.Current.CancellationToken);
+            Assert.Equal(0, output.ExitCode);
+            string[] lines = output.StandardOutput.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal([Convert.ToBase64String(Encoding.UTF8.GetBytes(input)), "override", directory.FullName], lines);
+        }
+        finally { directory.Delete(); }
+    }
+
+    [Fact, Trait("Category", "Local")]
+    public async Task StreamsMegabyteStdinWhileChildFillsBothOutputPipesFirst()
+    {
+        var shell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(shell)) Assert.Skip("本机缺少 Windows PowerShell");
+        string input = string.Concat(Enumerable.Repeat("月が出た。\n", 65536));
+        byte[] expected = Encoding.UTF8.GetBytes(input);
+        const string script = """
+            $outLine = 'o' * 65536
+            $errLine = 'e' * 65536
+            for ($i = 0; $i -lt 16; $i++) {
+                [Console]::Out.WriteLine($outLine)
+                [Console]::Error.WriteLine($errLine)
+            }
+            $buffer = [IO.MemoryStream]::new()
+            [Console]::OpenStandardInput().CopyTo($buffer)
+            $hash = [Security.Cryptography.SHA256]::Create()
+            [Console]::Out.WriteLine($buffer.Length)
+            [Console]::Out.WriteLine([Convert]::ToBase64String($hash.ComputeHash($buffer.ToArray())))
+            """;
+        var request = new ProcessRequest(shell, ["-NoProfile", "-NonInteractive", "-Command", script]) { StandardInput = input };
+        var result = await new ProcessRunner().RunAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(0, result.ExitCode);
+        string[] stdout = result.StandardOutput.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        string[] stderr = result.StandardError.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(18, stdout.Length);
+        Assert.Equal(16, stderr.Length);
+        Assert.All(stdout[..16], line => Assert.Equal(new string('o', 65536), line));
+        Assert.All(stderr, line => Assert.Equal(new string('e', 65536), line));
+        Assert.Equal(expected.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), stdout[16]);
+        Assert.Equal(Convert.ToBase64String(SHA256.HashData(expected)), stdout[17]);
     }
 
     [Fact, Trait("Category", "Local")]

@@ -69,6 +69,7 @@ v2s export movie.mkv --format srt --layout translation-only
 - 不写：用设置里的「每次运行费用上限」。设置为 0 时不限。
 - `--max-cost 5`：本次最多花 5 美元。
 - `--max-cost 0`：本次不发送任何新的付费请求，包括语音识别；单价填 0 的本地模型也不例外。已经缓存的结果照常使用。可以用来确认一条命令不会花钱。
+- **例外：Antigravity（agy）不受费用上限限制**，包括 `--max-cost 0`。它用的是订阅额度，账目记为 $0，所以路由选了 agy 时，加 `--max-cost 0` 仍会真的发请求，消耗每周额度和 5 小时额度。想做不消耗任何额度的试跑，先把相关路由换成别的服务商。
 
 ### 指定模型
 
@@ -79,8 +80,9 @@ v2s export movie.mkv --format srt --layout translation-only
 | AI Studio、Vertex | `provider:模型[:思考强度[:档位]]` | `aistudio:gemini-4-argon:MEDIUM:flex`、`vertex:gemini-3.5-flash-lite:MINIMAL` |
 | OpenRouter | `openrouter:模型[#思考强度]` | `openrouter:google/gemini-4-argon#medium`、`openrouter:deepseek/deepseek-r1:free` |
 | OpenAI 兼容端点 | `openai:模型[#思考强度]` | `openai:deepseek-chat`、`openai:qwen3:14b#low` |
+| Antigravity（agy） | `antigravity:模型[:思考强度]` | `antigravity:gemini-4-hydrogen:MEDIUM` |
 
-OpenRouter 和兼容端点的模型名可以带冒号（OpenRouter 的 `:free` 变体、Ollama 的标签），所以思考强度用 `#` 隔开。不写 `#` 时不发送思考强度。兼容端点的地址、密钥和单价都取自设置。档位只有 AI Studio 能选：Standard、Flex 或 Priority。
+OpenRouter 和兼容端点的模型名可以带冒号（OpenRouter 的 `:free` 变体、Ollama 的标签），所以思考强度用 `#` 隔开。不写 `#` 时不发送思考强度。兼容端点的地址、密钥和单价都取自设置。档位只有 AI Studio 能选：Standard、Flex 或 Priority。Antigravity 的思考强度是 LOW、MEDIUM、HIGH、XHIGH 或 MAX，不写时用 agy 的默认值。
 
 ## 批量翻译任务
 
@@ -101,7 +103,8 @@ v2s llm models
 ```
 
 - `llm ping`：用三句固定的日语发一次真实请求（会产生少量费用），检查结构化输出、延迟、费用和实际档位。用兼容端点时，还会显示实际用的输出格式和被端点拒绝后省略的参数。
-- `llm models`：列出设置里 OpenAI 兼容端点提供的模型，每行一个，只请求一次 `GET /models`，不产生费用。端点不提供列表时会提示手填；密钥或权限有问题时退出码为 1。
+- `llm models`：列出设置里 OpenAI 兼容端点提供的模型，每行一个，只请求一次 `GET /models`，不产生费用。端点不提供列表时会提示手填；密钥或权限有问题时退出码为 1。`llm models --provider antigravity` 改为列出 `agy models` 的结果。
+- 用 Antigravity 路由时，`llm ping` 消耗的是订阅额度，还会显示会话是否已删除，以及每周和 5 小时额度的剩余比例。
 - `doctor` 也会显示兼容端点的配置状态，但只检查本地设置，不联网。
 
 `v2s eval split <视频> --ref <参考字幕.ass>` 用一份人工字幕作参考，比较不同断句模型和规则基线的效果。

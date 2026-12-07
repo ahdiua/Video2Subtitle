@@ -1520,4 +1520,43 @@
   <data name="ProxyDraftNotApplied" xml:space="preserve">
     <value>{0}当前仍在使用：{1}</value>
   </data>
+  <data name="Antigravity" xml:space="preserve">
+    <value>Antigravity</value>
+  </data>
+  <data name="SettingsAgyProgram.Text" xml:space="preserve">
+    <value>agy 程序</value>
+  </data>
+  <data name="SettingsAgyProgramHint.Text" xml:space="preserve">
+    <value>官方 Antigravity CLI。先在终端运行一次 agy 完成登录</value>
+  </data>
+  <data name="SettingsAgyPath.PlaceholderText" xml:space="preserve">
+    <value>留空自动查找</value>
+  </data>
+  <data name="SettingsAgyCheck.Content" xml:space="preserve">
+    <value>检查</value>
+  </data>
+  <data name="SettingsAgyQuotaNote.Text" xml:space="preserve">
+    <value>用的是 Google AI 订阅额度，不按次计费。每次请求另带约 1.5 万 token 的固定开销，同样计入额度</value>
+  </data>
+  <data name="SettingsAgyTimeoutHint.Text" xml:space="preserve">
+    <value>单次请求的时限；同一账号同时开太多容易被限流</value>
+  </data>
+  <data name="SettingsAgyDeleteConversations.Text" xml:space="preserve">
+    <value>自动删除会话</value>
+  </data>
+  <data name="SettingsAgyDeleteConversationsHint.Text" xml:space="preserve">
+    <value>agy 每次请求都会留下一条约 0.5 MB 的会话记录</value>
+  </data>
+  <data name="AntigravityChecking" xml:space="preserve">
+    <value>正在检查 agy 的登录状态和额度…</value>
+  </data>
+  <data name="SettingsAgyModelCannotContainColon" xml:space="preserve">
+    <value>{0}的 Antigravity 模型名不能包含冒号。请在强度下拉框单独选择思考强度。</value>
+  </data>
+  <data name="OnlyMissingItemsWillUseSubscriptionQuota" xml:space="preserve">
+    <value>只处理这些缺项，将使用 Antigravity 订阅额度。</value>
+  </data>
+  <data name="CompletedStagesWillUseSubscriptionQuota" xml:space="preserve">
+    <value>已完成的{0}将重新执行，可能消耗 Antigravity 订阅额度。</value>
+  </data>
 </root>

@@ -97,7 +97,8 @@
                         </DropDownButton.Flyout>
                     </DropDownButton>
                 </Grid>
-                <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels, Mode=OneTime}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
+                <!-- Antigravity 的强度档与 Gemini 不同（LOW…MAX），切换服务商时选项随之更换 -->
+                <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels, Mode=OneWay}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
                 <!-- 档位只有 AI Studio 能选，其他服务商固定为标准 -->
                 <ComboBox x:Uid="SettingsFlexCostsLessButMayTakeMinutesPer"
                     Grid.Column="4"
@@ -411,6 +412,68 @@
                                     <TextBlock x:Uid="SettingsAutomaticallyRetriesInEuIfTheQuotaIs" Style="{StaticResource RowHintStyle}" />
                                 </StackPanel>
                                 <TextBox Grid.Column="1" Width="200" HorizontalAlignment="Left" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexLocation, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Antigravity：启动本机官方 agy CLI 的无头模式，用 Google AI 订阅额度，没有密钥要填 -->
+                    <Border Style="{StaticResource ProviderCardStyle}" Visibility="{x:Bind ViewModel.AntigravityUse.IsUsed, Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Spacing="22">
+                            <ContentPresenter Content="{x:Bind ViewModel.AntigravityUse, Mode=OneTime}" ContentTemplate="{StaticResource ProviderHeaderTemplate}" Margin="0,0,0,-4" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsAgyProgram" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsAgyProgramHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Uid="SettingsAgyPath" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.AgyPath, Mode=TwoWay}" />
+                                        <Button x:Uid="SettingsAgyCheck" Grid.Column="1" Command="{x:Bind ViewModel.CheckAntigravityCommand}" />
+                                    </Grid>
+                                    <!-- 检查结果多行：登录状态，以及每周、5 小时额度的剩余比例和重置时间 -->
+                                    <TextBlock Text="{x:Bind ViewModel.AntigravityStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.AntigravityStatus), Mode=OneWay}" />
+                                    <TextBlock x:Uid="SettingsAgyQuotaNote" Style="{StaticResource RowHintStyle}" Margin="0" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsTimeoutAndConcurrency" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsAgyTimeoutHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <NumberBox Minimum="1" Maximum="86400" SmallChange="60" LargeChange="300" Value="{x:Bind ViewModel.AgyTimeoutSeconds, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
+                                        <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.AgyMaxConcurrency, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind ViewModel.AntigravityTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.AntigravityTimeoutError), Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.AntigravityConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.AntigravityConcurrencyError), Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsAgyDeleteConversations" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsAgyDeleteConversationsHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.AgyDeleteConversations, Mode=TwoWay}" />
                             </Grid>
                         </StackPanel>
                     </Border>

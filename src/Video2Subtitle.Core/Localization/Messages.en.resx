@@ -1314,4 +1314,76 @@
   <data name="ProxyResolutionFailed" xml:space="preserve">
     <value>Could not determine the system proxy. Check your proxy configuration.</value>
   </data>
+  <data name="LlmRouteSyntaxWithAntigravity" xml:space="preserve">
+    <value>openai:&lt;model&gt;[#effort], openrouter:&lt;model&gt;[#effort], antigravity:&lt;model&gt;[:effort], or provider:model[:level[:tier]]</value>
+  </data>
+  <data name="AntigravityRouteFormat" xml:space="preserve">
+    <value>Use antigravity:&lt;model&gt;[:effort] for an Antigravity route.</value>
+  </data>
+  <data name="AntigravityInvalidEffort" xml:space="preserve">
+    <value>Antigravity accepts LOW, MEDIUM, HIGH, XHIGH, or MAX as the effort. You can also omit it.</value>
+  </data>
+  <data name="AntigravityServiceTierUnsupported" xml:space="preserve">
+    <value>Antigravity routes do not support service tiers.</value>
+  </data>
+  <data name="AntigravitySettingsMustBeObject" xml:space="preserve">
+    <value>Antigravity settings must be a JSON object.</value>
+  </data>
+  <data name="AntigravitySettingInvalid" xml:space="preserve">
+    <value>Antigravity setting {0}. {1}</value>
+  </data>
+  <data name="AntigravityNotFound" xml:space="preserve">
+    <value>agy was not found. Install Antigravity CLI or set the path to agy.exe in settings.</value>
+  </data>
+  <data name="AntigravityStartFailed" xml:space="preserve">
+    <value>Could not start agy. {0}</value>
+  </data>
+  <data name="AntigravityMissingResult" xml:space="preserve">
+    <value>agy exited without returning a result event.</value>
+  </data>
+  <data name="AntigravityProcessFailed" xml:space="preserve">
+    <value>agy exited with code {0}. {1}</value>
+  </data>
+  <data name="AntigravityInterrupted" xml:space="preserve">
+    <value>The agy request ended with {0}. You can run it again.</value>
+  </data>
+  <data name="AntigravityLoginRequired" xml:space="preserve">
+    <value>Run agy once in a terminal to sign in to Antigravity.</value>
+  </data>
+  <data name="AntigravityRequestFailed" xml:space="preserve">
+    <value>The agy request failed ({0}). {1}</value>
+  </data>
+  <data name="AntigravityQuotaRemaining" xml:space="preserve">
+    <value>{0} · {1} {2:P2} remaining, resets at {3:yyyy-MM-dd HH:mm:ss zzz}</value>
+  </data>
+  <data name="AntigravityWeeklyWindow" xml:space="preserve">
+    <value>Weekly quota</value>
+  </data>
+  <data name="AntigravityFiveHourWindow" xml:space="preserve">
+    <value>5-hour quota</value>
+  </data>
+  <data name="AntigravityLoggedIn" xml:space="preserve">
+    <value>Found agy and confirmed sign-in. {0}</value>
+  </data>
+  <data name="AntigravityFoundNotLoggedIn" xml:space="preserve">
+    <value>Found agy at {0}. {1}</value>
+  </data>
+  <data name="AntigravityInvalidUsage" xml:space="preserve">
+    <value>The agy usage JSON is missing the expected status or quota groups.</value>
+  </data>
+  <data name="AntigravityNoQuotaData" xml:space="preserve">
+    <value>agy reported no weekly or 5-hour quota data.</value>
+  </data>
+  <data name="AntigravityUsageFailed" xml:space="preserve">
+    <value>Found agy at {0}. Could not check sign-in or quota. {1}</value>
+  </data>
+  <data name="AntigravityModelsFailed" xml:space="preserve">
+    <value>Could not fetch the agy model list. {0}</value>
+  </data>
+  <data name="AntigravityMalformedResult" xml:space="preserve">
+    <value>agy returned a malformed result event. A result object with a status is required.</value>
+  </data>
+  <data name="AntigravityModelCannotContainColon" xml:space="preserve">
+    <value>An Antigravity model name cannot contain a colon. Enter the model name and set the effort separately.</value>
+  </data>
 </root>

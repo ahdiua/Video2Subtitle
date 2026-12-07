@@ -25,6 +25,7 @@ public sealed record LlmSchema
         Array(Object(new("id", Integer()), new("zh", String()), new("src_fix", String() with { Nullable = true }, Required: false)))));
 
     public JsonObject ToVertex() => Render(strict: false);
+    internal JsonObject StrictJsonSchema() => Render(strict: true);
     public JsonObject ToOpenRouter(string name) => new()
     {
         ["type"] = "json_schema",

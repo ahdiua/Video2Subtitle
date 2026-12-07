@@ -14,6 +14,7 @@ public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool Resu
 {
     internal static string ChangedMessage => Messages.ProjectContentChangedConfirmTheProcessingStepsAgain;
     internal bool SameWork(RunPlan other) => Stages.SequenceEqual(other.Stages) && PaidReruns.SequenceEqual(other.PaidReruns) &&
+        SubscriptionReruns.SequenceEqual(other.SubscriptionReruns) &&
         WaitingForBatch == other.WaitingForBatch && PlannedOptions == other.PlannedOptions && Change == other.Change && GlossaryChanged == other.GlossaryChanged &&
         ReplacedEditCount == other.ReplacedEditCount &&
         MissingIds.SequenceEqual(other.MissingIds);
@@ -24,6 +25,7 @@ public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool Resu
     public string RerunReason { get; init; } = "";
     internal string? CuesHash { get; init; }
     public StageName[] PaidReruns { get; init; } = [];
+    public StageName[] SubscriptionReruns { get; init; } = [];
     public int[] MissingIds { get; init; } = [];
     public int ReplacedEditCount { get; init; }
     public StageName? First => Stages.Length == 0 ? null : Stages[0];
@@ -122,7 +124,10 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         {
             GlossaryChanged = true,
             RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
-            PaidReruns = p.UsedBible != null ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns
+            PaidReruns = p.UsedBible != null && route.Provider != LlmProvider.Antigravity
+                ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns,
+            SubscriptionReruns = p.UsedBible != null && route.Provider == LlmProvider.Antigravity
+                ? result.SubscriptionReruns.Append(StageName.Translate).Distinct().ToArray() : result.SubscriptionReruns
         } : result;
         if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
         {
@@ -149,16 +154,10 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
             if (first <= StageName.Translate && !fill) settings.ResolveTranslationMode(options.Batch, options.Realtime, route, options.FullContext);
             var stages = Enum.GetValues<StageName>().Where(s => s >= first).ToArray();
             foreach (var stage in stages)
-            {
-                var plannedRoute = stage switch
-                {
-                    StageName.Segment => updated?.Split ?? options.Split ?? settings.Split,
-                    StageName.Analyze => updated?.Analyze ?? settings.Analyze,
-                    StageName.Translate => route,
-                    _ => null
-                };
-                settings.OpenAiCompatible.CheckRoute(plannedRoute, budget.IsLimited);
-            }
+                settings.OpenAiCompatible.CheckRoute(PlannedRoute(stage), budget.IsLimited);
+            var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Translate &&
+                p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray();
+            bool UsesSubscription(StageName s) => PlannedRoute(s)?.Provider == LlmProvider.Antigravity;
             var change = saved?.TargetLanguage != updated?.TargetLanguage ? InputChange.TargetLanguage :
                 saved?.SourceLanguage != updated?.SourceLanguage ? InputChange.SourceLanguage :
                 saved?.AudioIndex != updated?.AudioIndex ? InputChange.AudioTrack :
@@ -175,9 +174,17 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                     InputChange.Preset => Messages.PresetChanged,
                     _ => UiCulture.Format(Messages.UpstreamChanged, WorkspaceProgress.Name(first))
                 },
-                PaidReruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Translate &&
-                    p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray()
+                PaidReruns = reruns.Where(s => !UsesSubscription(s)).ToArray(),
+                SubscriptionReruns = reruns.Where(UsesSubscription).ToArray()
             };
         }
+
+        LlmRoute? PlannedRoute(StageName stage) => stage switch
+        {
+            StageName.Segment => updated?.Split ?? options.Split ?? settings.Split,
+            StageName.Analyze => updated?.Analyze ?? settings.Analyze,
+            StageName.Translate => route,
+            _ => null
+        };
     }
 }

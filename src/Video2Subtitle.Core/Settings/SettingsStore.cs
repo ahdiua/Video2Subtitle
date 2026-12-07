@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Workspace;
 
 namespace Video2Subtitle.Core.Settings;
 
@@ -52,6 +53,8 @@ public sealed class SettingsStore(string? filePath = null)
             FillMissing(aiStudio, defaults["aiStudio"]!.AsObject());
             if (root["openAiCompatible"] is not JsonObject compatible) throw new JsonException(Messages.OpenAICompatibleSettingsMustBeAJSONObject);
             FillMissing(compatible, defaults["openAiCompatible"]!.AsObject());
+            if (root["antigravity"] is not JsonObject antigravity) throw new JsonException(Messages.AntigravitySettingsMustBeObject);
+            FillMissing(antigravity, defaults["antigravity"]!.AsObject());
             if (root["llmPricing"] is JsonObject prices)
                 foreach (var (_, value) in prices)
                     if (value is JsonObject price)
@@ -73,10 +76,22 @@ public sealed class SettingsStore(string? filePath = null)
     public Task SaveAsync(AppSettings settings, CancellationToken ct)
     {
         settings = settings with { Proxy = settings.Proxy.Normalize() };
+        if (SettingsChecks.UsesAntigravity(settings))
+        {
+            SettingsLimits.ValidateAntigravity(settings.Antigravity);
+            settings = ApplyAntigravityRoutes(settings);
+        }
         settings.OpenAiCompatible.Validate(settings.Translate.Provider == LlmProvider.OpenAiCompatible ||
             settings.Analyze.Provider == LlmProvider.OpenAiCompatible || settings.Split.Provider == LlmProvider.OpenAiCompatible);
         return AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);
     }
+
+    private static AppSettings ApplyAntigravityRoutes(AppSettings settings) => settings with
+    {
+        Translate = settings.Translate.ValidateAntigravity(),
+        Analyze = settings.Analyze.ValidateAntigravity(),
+        Split = settings.Split.ValidateAntigravity()
+    };
 
     private static void FillMissing(JsonObject target, JsonObject defaults)
     {

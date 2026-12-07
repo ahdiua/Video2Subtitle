@@ -27,10 +27,15 @@ public sealed class ToolLocator
             "ffmpeg" => settings.FfmpegPath,
             "ffprobe" => settings.FfprobePath,
             "mpv" => settings.MpvPath,
+            "agy" => settings.Antigravity.AgyPath,
             _ => throw new ArgumentException(Messages.UnknownTool, nameof(name))
         };
         if (!string.IsNullOrWhiteSpace(configured))
-            return Path.GetFullPath(configured.Trim().Trim('"'));
+        {
+            try { return Path.GetFullPath(configured.Trim().Trim('"')); }
+            catch (Exception ex) when (name == "agy" && ex is ArgumentException or NotSupportedException or PathTooLongException)
+            { return null; }
+        }
         return InstalledCandidates(name).FirstOrDefault();
     }
 
@@ -40,6 +45,8 @@ public sealed class ToolLocator
         var candidates = locations.PathDirectories.Select(dir => Path.Combine(dir, file));
         if (name == "mpv")
             candidates = candidates.Concat(locations.MpvInstallDirectories().Select(dir => Path.Combine(dir, "mpv.exe")));
+        if (name == "agy" && locations.LocalAppData is { } local)
+            candidates = candidates.Append(Path.Combine(local, "agy", "bin", "agy.exe"));
         return candidates.Where(File.Exists).Select(Path.GetFullPath);
     }
 

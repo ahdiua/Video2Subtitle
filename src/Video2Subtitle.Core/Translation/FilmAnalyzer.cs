@@ -51,7 +51,7 @@ internal sealed class FilmAnalyzer(ILlmClient client, LlmRoute route, string pro
         for (int i = 0; i < parts.Length; i++)
         {
             ct.ThrowIfCancellationRequested();
-            TranslationText.CheckBudget(budget);
+            TranslationText.CheckBudget(budget, route);
             var request = new LlmRequest(route, prompt, parts[i], 32768, LlmPurpose.Analyze,
                 $"{correlationPrefix}/analyze/{i + 1}") { Budget = budget };
             var result = await client.GenerateJsonAsync(request, Schema, TranslationJson.Default.AnalysisAnswer, ct);

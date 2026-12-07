@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Video2Subtitle.Core.Settings;
 
-public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible }
+public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible, Antigravity }
 public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch, FullContext }
 public enum PlayerMode { Embedded, External }
@@ -19,11 +19,12 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
         get;
         init => field = value == null ? null : OpenAiEndpointSettings.Normalize(value);
     }
-    public static string Syntax => Messages.OpenaiModelEffortOpenrouterModelEffortOrProvider;
+    public static string Syntax => Messages.LlmRouteSyntaxWithAntigravity;
     // OpenAI 兼容和 OpenRouter 的模型名可以带冒号（qwen3:8b、vendor/model:free），思考强度改用 # 隔开
     public override string ToString() => HashPrefix(Provider) is { } prefix
         ? $"{prefix}:{Model}" + (ThinkingLevel == null ? "" : "#" + ThinkingLevel.ToLowerInvariant())
-        : $"{Provider.ToString().ToLowerInvariant()}:{Model}" + (ThinkingLevel == null && ServiceTier == ServiceTier.Standard ? "" : ":" + ThinkingLevel)
+        : $"{Provider.ToString().ToLowerInvariant()}:{Model}" + (ThinkingLevel == null && ServiceTier == ServiceTier.Standard ? "" :
+            ":" + (Provider == LlmProvider.Antigravity ? ThinkingLevel?.ToUpperInvariant() : ThinkingLevel))
             + (ServiceTier == ServiceTier.Standard ? "" : ":" + ServiceTier.ToString().ToLowerInvariant());
 
     private static string? HashPrefix(LlmProvider provider) => provider switch
@@ -42,6 +43,19 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
         if (!Enum.IsDefined(ServiceTier)) throw new ArgumentException(Messages.ServiceTierMustBeStandardFlexOrPriority);
         if (Provider != LlmProvider.AiStudio && ServiceTier != ServiceTier.Standard)
             throw new ArgumentException(UiCulture.Format(Messages.IsAvailableOnlyWithAIStudio, ServiceTier));
+    }
+
+    public LlmRoute ValidateAntigravity()
+    {
+        if (Provider != LlmProvider.Antigravity) return this;
+        ValidateServiceTier();
+        if (string.IsNullOrWhiteSpace(Model)) throw new ArgumentException(Messages.AntigravityRouteFormat);
+        if (Model.Contains(':')) throw new ArgumentException(Messages.AntigravityModelCannotContainColon);
+        if (ThinkingLevel == null) return this;
+        string effort = ThinkingLevel.ToUpperInvariant();
+        if (effort is not ("LOW" or "MEDIUM" or "HIGH" or "XHIGH" or "MAX"))
+            throw new ArgumentException(Messages.AntigravityInvalidEffort);
+        return effort == ThinkingLevel ? this : this with { ThinkingLevel = effort };
     }
 
     public static LlmRoute Parse(string value, bool requireLevel = false)
@@ -68,6 +82,13 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
             if (provider == LlmProvider.OpenRouter && fields[0].Contains(':') && (IsCompatibleEffort(tail) || TryParseTier(tail, out _)))
                 throw new ArgumentException(UiCulture.Format(Messages.UseBeforeOpenRouterReasoningEffortEGOpenrouter, format));
             return new(provider, fields[0], effort?.ToUpperInvariant());
+        }
+        if (parts[0].Equals("antigravity", StringComparison.OrdinalIgnoreCase))
+        {
+            if (parts.Length == 4) throw new ArgumentException(Messages.AntigravityServiceTierUnsupported);
+            if (parts.Length is < 2 or > 3 || (requireLevel && parts.Length < 3) || parts.Skip(1).Any(string.IsNullOrWhiteSpace))
+                throw new ArgumentException(Messages.AntigravityRouteFormat);
+            return new LlmRoute(LlmProvider.Antigravity, parts[1], parts.ElementAtOrDefault(2)).ValidateAntigravity();
         }
         bool omittedEffort = !requireLevel && parts.Length == 4 && parts[2].Length == 0 &&
             parts[0].Equals(nameof(LlmProvider.AiStudio), StringComparison.OrdinalIgnoreCase);
@@ -156,6 +177,7 @@ public sealed record AppSettings
     public VertexSettings Vertex { get; init; } = new();
     public AiStudioSettings AiStudio { get; init; } = new();
     public OpenAiEndpointSettings OpenAiCompatible { get; init; } = new();
+    public AntigravitySettings Antigravity { get; init; } = new();
     public Dictionary<string, LlmPricing> LlmPricing { get; init; } = Settings.LlmPricing.Defaults();
     public bool LogLlmBodies { get; init; } = true;
     public int LlmMaxConcurrency { get; init; } = 4;
@@ -168,6 +190,17 @@ public sealed record AppSettings
         TranscribeStyle = "clean", NormalizeChinesePunctuation = false };
     public SubtitleLayout Layout { get; init; } = SubtitleLayout.TranslationAbove;
     public string StylePreset { get; init; } = "ass-anime";
+}
+
+public sealed record AntigravitySettings
+{
+    public const string DefaultModel = "gemini-4-hydrogen";
+    public string? AgyPath { get; init; }
+    public int TimeoutSeconds { get; init; } = 900;
+    public int MaxConcurrency { get; init; } = 2;
+    public int MaxAttempts { get; init; } = 3;
+    public int RetryWaitBudgetSeconds { get; init; } = 300;
+    public bool DeleteConversations { get; init; } = true;
 }
 
 public sealed record AiStudioSettings

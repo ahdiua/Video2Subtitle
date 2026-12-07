@@ -62,8 +62,9 @@ internal static class TranslationText
     internal static string Hash<T>(T value, JsonTypeInfo<T> type) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, type)));
 
-    internal static void CheckBudget(LlmCostBudget? budget)
+    internal static void CheckBudget(LlmCostBudget? budget, LlmRoute route)
     {
-        if (budget?.Limit == 0) throw new LlmBudgetException(Messages.TheCostLimitIsZeroModelRequestsAre);
+        if (budget?.Limit == 0 && route.Provider != LlmProvider.Antigravity)
+            throw new LlmBudgetException(Messages.TheCostLimitIsZeroModelRequestsAre);
     }
 }

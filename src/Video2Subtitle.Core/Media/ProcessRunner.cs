@@ -5,6 +5,9 @@ namespace Video2Subtitle.Core.Media;
 
 public sealed record ProcessRequest(string FileName, IReadOnlyList<string> ArgumentList)
 {
+    public string? StandardInput { get; init; }
+    public string? WorkingDirectory { get; init; }
+    public IReadOnlyDictionary<string, string?>? EnvironmentOverrides { get; init; }
     public Action<string>? OnOutput { get; init; }
     public Func<Stream, CancellationToken, Task>? StdoutHandler { get; init; }
     public Action<string>? OnError { get; init; }
@@ -31,11 +34,18 @@ public sealed class ProcessRunner : IProcessRunner
         var info = new ProcessStartInfo(request.FileName)
         {
             UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = request.StandardInput != null,
             RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
+        if (request.StandardInput != null) info.StandardInputEncoding = new UTF8Encoding(false);
+        if (request.WorkingDirectory != null) info.WorkingDirectory = request.WorkingDirectory;
         foreach (var argument in request.ArgumentList)
             info.ArgumentList.Add(argument);
+        if (request.EnvironmentOverrides != null)
+            foreach (var (name, value) in request.EnvironmentOverrides)
+                if (value == null) info.Environment.Remove(name);
+                else info.Environment[name] = value;
         info.Environment.Remove("OR_API");
         timeout.Token.ThrowIfCancellationRequested();
         using var process = Process.Start(info)!;
@@ -83,13 +93,22 @@ public sealed class ProcessRunner : IProcessRunner
             }
         }
 
+        async Task WriteInputAsync()
+        {
+            if (request.StandardInput is not { } input) return;
+            // 直接写字节，关闭 stdin 发送 EOF，即使输入为空也不会写 BOM。
+            using var stream = process.StandardInput.BaseStream;
+            try { await stream.WriteAsync(Encoding.UTF8.GetBytes(input), timeout.Token); }
+            catch (IOException) { /* 子进程提前关闭 stdin 时，仍通过退出码和输出报告原因。 */ }
+        }
+
         using var registration = timeout.Token.Register(KillTree);
         var stderr = DrainAsync(process.StandardError, request.CollectError, request.OnError);
         var stdout = ReadOutputAsync();
         try
         {
             // 等待被取消的进程真正退出，再让调用方清理临时文件。
-            await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr);
+            await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr, WriteInputAsync());
             timeout.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeout.IsCancellationRequested)

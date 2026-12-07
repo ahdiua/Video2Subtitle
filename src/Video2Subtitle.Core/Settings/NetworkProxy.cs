@@ -33,6 +33,13 @@ public sealed partial class NetworkProxy : IWebProxy, ICredentials
 
     public void Update(ProxySettings settings) => current = Parse(settings);
 
+    internal static (ProxyMode Mode, Uri? Endpoint) ProcessRoute(ProxySettings fallback)
+    {
+        var route = HttpClient.DefaultProxy is NetworkProxy installed ? installed.current : Parse(fallback);
+        if (route.Error != null) throw new ArgumentException(route.Error);
+        return (route.Mode, route.Endpoint);
+    }
+
     private static Route Parse(ProxySettings settings)
     {
         try

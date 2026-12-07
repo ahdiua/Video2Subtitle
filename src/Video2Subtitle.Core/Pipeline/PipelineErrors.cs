@@ -2,7 +2,7 @@ using Video2Subtitle.Core.Llm;
 
 namespace Video2Subtitle.Core.Pipeline;
 
-public enum PipelineFailure { None, ProjectBusy, Budget, OpenRouterKey, AiStudioKey, CompatibleKey }
+public enum PipelineFailure { None, ProjectBusy, Budget, OpenRouterKey, AiStudioKey, CompatibleKey, AntigravityLogin, AntigravityModelSelection }
 
 public static class PipelineErrors
 {

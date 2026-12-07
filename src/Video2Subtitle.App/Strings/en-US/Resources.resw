@@ -1520,4 +1520,43 @@ Only the model selections will be saved.</value>
   <data name="ProxyDraftNotApplied" xml:space="preserve">
     <value>{0} Still using: {1}</value>
   </data>
+  <data name="Antigravity" xml:space="preserve">
+    <value>Antigravity</value>
+  </data>
+  <data name="SettingsAgyProgram.Text" xml:space="preserve">
+    <value>agy executable</value>
+  </data>
+  <data name="SettingsAgyProgramHint.Text" xml:space="preserve">
+    <value>The official Antigravity CLI. Run agy once in a terminal to sign in first</value>
+  </data>
+  <data name="SettingsAgyPath.PlaceholderText" xml:space="preserve">
+    <value>Leave blank to find it automatically</value>
+  </data>
+  <data name="SettingsAgyCheck.Content" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="SettingsAgyQuotaNote.Text" xml:space="preserve">
+    <value>Uses your Google AI subscription quota, with no per-request charge. Each request also carries about 15,000 tokens of fixed overhead, which counts against the quota</value>
+  </data>
+  <data name="SettingsAgyTimeoutHint.Text" xml:space="preserve">
+    <value>Time limit per request. Too many at once on one account may be rate limited</value>
+  </data>
+  <data name="SettingsAgyDeleteConversations.Text" xml:space="preserve">
+    <value>Delete conversations</value>
+  </data>
+  <data name="SettingsAgyDeleteConversationsHint.Text" xml:space="preserve">
+    <value>agy saves a conversation of about 0.5 MB for every request</value>
+  </data>
+  <data name="AntigravityChecking" xml:space="preserve">
+    <value>Checking agy sign-in and quota…</value>
+  </data>
+  <data name="SettingsAgyModelCannotContainColon" xml:space="preserve">
+    <value>The Antigravity model name for {0} cannot contain a colon. Set the effort in the separate dropdown.</value>
+  </data>
+  <data name="OnlyMissingItemsWillUseSubscriptionQuota" xml:space="preserve">
+    <value>Only missing items will be processed. This uses Antigravity subscription quota.</value>
+  </data>
+  <data name="CompletedStagesWillUseSubscriptionQuota" xml:space="preserve">
+    <value>Completed stages will run again: {0}. This may use Antigravity subscription quota.</value>
+  </data>
 </root>

@@ -41,6 +41,8 @@ internal sealed class PlayerLocations(IPlayerEnvironment environment)
     private const string AppPaths = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\mpvnet.exe";
     internal static PlayerLocations SystemLocations { get; } = new(new PlayerEnvironment());
 
+    internal string? LocalAppData => Root("LOCALAPPDATA");
+
     internal IEnumerable<string> PathDirectories => (environment.Variable("PATH") ?? "")
         .Split(Path.PathSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
         .Select(dir => dir.Trim('"')).Where(dir => dir.Length > 0);

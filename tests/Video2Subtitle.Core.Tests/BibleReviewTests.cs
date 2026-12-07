@@ -4,6 +4,7 @@ using Video2Subtitle.Core.Editing;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Workspace;
@@ -269,6 +270,32 @@ public sealed partial class ProjectTranslationTests
         Assert.NotNull(generated.LastAnalysis);
         Assert.Equal(generated.LastAnalysis, actual.LastAnalysis);
         Assert.Equal(generated.Stages[StageName.Analyze].UpdatedUtc, actual.Stages[StageName.Analyze].UpdatedUtc);
+    }
+
+    [Fact]
+    public async Task RecoversAntigravityAnalysisStampFromItsLedgerWhenManifestStampIsMissing()
+    {
+        await WriteCues(1);
+        string executable = Path.Combine(directory.FullName, "agy.exe");
+        await File.WriteAllBytesAsync(executable, [], Ct);
+        var route = LlmRoute.Parse("antigravity:test-analysis:LOW");
+        var config = settings with { Antigravity = new() { AgyPath = executable, DeleteConversations = false } };
+        var fake = new AntigravityTests.FakeProcess(_ => AntigravityTests.Output("""
+            {"status":"SUCCESS","structured_output":{"synopsis":"简介","tone":"平静","characters":[],"terms":[]}}
+            """));
+        var llm = new LlmRouter(config, Paths, http: null, budget: null, fake);
+        await new ProjectAnalysis(store, config, llm).RunAsync(Video, routeOverride: route, ct: Ct);
+        var generated = await Manifest();
+        var stamp = Assert.IsType<AnalysisStamp>(generated.LastAnalysis);
+        generated.LastAnalysis = null;
+        await store.SaveAsync(generated, Ct);
+        var read = await new BibleStore(store, config).LoadAsync(generated, Ct);
+        var historical = Assert.IsType<AnalysisStamp>(read.LastLoggedAnalysis);
+        Assert.Equal(stamp.Model, historical.Model);
+        Assert.True(historical.Time <= stamp.Time);
+        using var log = JsonDocument.Parse(Assert.Single(File.ReadLines(Paths.Llm)));
+        Assert.Equal("完成", log.RootElement.GetProperty("result").GetString());
+        Assert.Equal(JsonValueKind.Null, log.RootElement.GetProperty("usage").ValueKind);
     }
 
     [Fact]

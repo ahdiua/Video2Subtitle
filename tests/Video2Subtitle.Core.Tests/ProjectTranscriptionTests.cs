@@ -329,6 +329,98 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Empty(llm.Requests);
     }
 
+    [Theory]
+    [InlineData(StageName.Segment)]
+    [InlineData(StageName.Analyze)]
+    [InlineData(StageName.Translate)]
+    public async Task PipelineRefusesMissingAgyBeforeAnyTranscriptionOrLlmRequest(StageName stage)
+    {
+        var route = LlmRoute.Parse("antigravity:test-model:LOW");
+        var config = settings with
+        {
+            Split = stage == StageName.Segment ? route : settings.Split,
+            Analyze = stage == StageName.Analyze ? route : settings.Analyze,
+            Translate = stage == StageName.Translate ? route : settings.Translate,
+            Antigravity = new() { AgyPath = Path.Combine(dir.FullName, "missing.exe") }
+        };
+        var llm = OfflineLlm();
+        using var http = new HttpClient(new BatchHandler());
+        var result = await OfflineRunner(config, llm, http).RunAsync(video, new() { UseSettingsModels = true }, ct: Ct);
+        Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+        Assert.Contains("找不到 agy", result.Error);
+        Assert.Equal(StageStatus.Failed, result.Stages[StageName.Extract]);
+        Assert.Equal(StageStatus.Pending, result.Stages[StageName.Transcribe]);
+        Assert.Equal(0, api.Calls);
+        Assert.Empty(llm.Requests);
+    }
+
+    [Fact]
+    public async Task PipelineAllowsExportWithoutAgyButRejectsPlannedAntigravityTranslationEvenWithBatches()
+    {
+        string exe = Path.Combine(dir.FullName, "agy.exe");
+        await File.WriteAllBytesAsync(exe, [], Ct);
+        var config = settings with { Translate = LlmRoute.Parse("antigravity:test-model:LOW"), Antigravity = new() { AgyPath = exe } };
+        var llm = OfflineLlm();
+        using var http = new HttpClient(new BatchHandler());
+        var offline = OfflineRunner(config, llm, http);
+        var options = new PipelineOptions();
+        var initial = await offline.RunAsync(video, options with { UseSettingsModels = true }, ct: Ct);
+        Assert.True(initial.Outcome == PipelineOutcome.Completed, initial.Error);
+        Assert.Contains(llm.Requests, request => request.Purpose == LlmPurpose.Translate);
+        File.Delete(exe);
+        string output = Assert.Single(initial.OutputFiles);
+        File.Delete(output);
+
+        var planner = new RunPlanner(store, config);
+        var used = (api.Calls, llm.Requests.Count);
+        Assert.Equal([StageName.Export], (await planner.PlanAsync(video, options, Ct)).Stages);
+        var exported = await offline.RunAsync(video, options, ct: Ct);
+        Assert.True(exported.Outcome == PipelineOutcome.Completed, exported.Error);
+        Assert.True(File.Exists(output));
+        Assert.Equal(used, (api.Calls, llm.Requests.Count));
+
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        string batches = Path.Combine(store.GetPaths(project).DirectoryPath, "translate");
+        Assert.NotEmpty(Directory.EnumerateFiles(batches, "*.json", SearchOption.AllDirectories));
+        project.Stages[StageName.Translate] = project.Stages[StageName.Translate] with { Status = StageStatus.Failed };
+        await store.SaveAsync(project, Ct);
+        Assert.Contains(StageName.Translate, (await planner.PlanAsync(video, options, Ct)).Stages);
+        var missing = await offline.RunAsync(video, options, ct: Ct);
+        Assert.Equal(PipelineOutcome.Failed, missing.Outcome);
+        Assert.Contains("找不到 agy", missing.Error);
+        Assert.Equal(used, (api.Calls, llm.Requests.Count));
+    }
+
+    [Fact]
+    public async Task PlannerDistinguishesSubscriptionRerunsIncludingGlossaryChanges()
+    {
+        string exe = Path.Combine(dir.FullName, "agy.exe");
+        await File.WriteAllBytesAsync(exe, [], Ct);
+        var config = settings with { Translate = LlmRoute.Parse("antigravity:test-model"), Antigravity = new() { AgyPath = exe } };
+        using var http = new HttpClient(new BatchHandler());
+        var initial = await OfflineRunner(config, OfflineLlm(), http).RunAsync(video, new() { UseSettingsModels = true }, ct: Ct);
+        Assert.True(initial.Outcome == PipelineOutcome.Completed, initial.Error);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        project.EditorChangedIds = [1];
+        await store.SaveAsync(project, Ct);
+        var planner = new RunPlanner(store, config);
+        var mixed = await planner.PlanAsync(video, new(FromStage: StageName.Segment), Ct);
+        Assert.Equal([StageName.Segment, StageName.Analyze], mixed.PaidReruns);
+        Assert.Equal([StageName.Translate], mixed.SubscriptionReruns);
+        Assert.Equal(1, mixed.ReplacedEditCount);
+
+        var bible = new BibleStore(store, config);
+        var document = await bible.LoadAsync(project, Ct);
+        await bible.SaveAsync(document, document.FileHash, document.Bible! with { Terms = [new("港", "港口")] }, Ct);
+        project = await store.OpenOrCreateAsync(video, Ct);
+        project.Stages[StageName.Translate] = project.Stages[StageName.Translate] with { Status = StageStatus.Pending };
+        await store.SaveAsync(project, Ct);
+        var glossary = await planner.PlanAsync(video, new(), Ct);
+        Assert.True(glossary.GlossaryChanged);
+        Assert.Empty(glossary.PaidReruns);
+        Assert.Equal([StageName.Translate], glossary.SubscriptionReruns);
+    }
+
     [Fact]
     public async Task ZeroLimitRefusesNewTranscriptionAndAllowsCompletedRun()
     {

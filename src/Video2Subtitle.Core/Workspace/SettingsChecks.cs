@@ -11,7 +11,7 @@ public sealed record AccountStatus(bool Valid, string Message, string? ProjectId
 public sealed record ConnectionStatus(string OpenRouter, string AiStudio, string Vertex);
 public sealed record ModelListStatus(bool Success, string Message, string[] Models);
 
-public static class SettingsChecks
+public static partial class SettingsChecks
 {
     public static SecretRef KeyReference(string input)
     {

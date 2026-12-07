@@ -1,3 +1,4 @@
+using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Settings;
@@ -30,21 +31,25 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
     {
         foreach (var stage in plan.Stages)
         {
-            var provider = stage switch
-            {
-                StageName.Transcribe => LlmProvider.OpenRouter, StageName.Segment => options.Split.Provider,
-                StageName.Analyze => options.Analyze.Provider, StageName.Translate => options.Translate.Provider,
-                _ => (LlmProvider?)null
-            };
+            var provider = StageProvider(options, stage);
             if (provider == LlmProvider.OpenRouter && !SettingsChecks.HasKey(settings.OpenRouterKeyRef))
                 return (UiCulture.Format(Messages.OpenRouterKeyUnavailable, SettingsChecks.Key(settings.OpenRouterKeyRef)), PipelineFailure.OpenRouterKey);
             if (provider == LlmProvider.AiStudio && !SettingsChecks.HasKey(settings.AiStudio.ApiKey))
                 return (UiCulture.Format(Messages.AiStudioKeyUnavailable, SettingsChecks.Key(settings.AiStudio.ApiKey)), PipelineFailure.AiStudioKey);
             if (provider == LlmProvider.OpenAiCompatible && settings.OpenAiCompatible.Identity == null)
                 return (settings.OpenAiCompatible.BaseUrlError ?? Messages.EnterTheBaseUrlForTheOpenAICompatibleEndpoint, PipelineFailure.None);
+            if (provider == LlmProvider.Antigravity && !File.Exists(new ToolLocator(settings).Find("agy")))
+                return (Messages.AntigravityNotFound, PipelineFailure.None);
         }
         return ("", PipelineFailure.None);
     }
+
+    internal static LlmProvider? StageProvider(ProjectOptions options, StageName stage) => stage switch
+    {
+        StageName.Transcribe => LlmProvider.OpenRouter, StageName.Segment => options.Split.Provider,
+        StageName.Analyze => options.Analyze.Provider, StageName.Translate => options.Translate.Provider,
+        _ => null
+    };
     private readonly SemaphoreSlim writer = new(1);
     private CancellationTokenSource? debounce;
     private AppSettings saved = initial;

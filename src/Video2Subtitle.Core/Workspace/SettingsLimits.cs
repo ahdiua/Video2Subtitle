@@ -1,3 +1,5 @@
+using Video2Subtitle.Core.Settings;
+
 namespace Video2Subtitle.Core.Workspace;
 
 public sealed record SettingsLimits(double SourceSoftLimit, double SourceHardLimit, double TranslationLimit,
@@ -18,4 +20,19 @@ public sealed record SettingsLimits(double SourceSoftLimit, double SourceHardLim
 
     public static string OpenAiTimeoutError(double seconds) => Range(seconds, 1, 86400, true);
     public static string OpenAiConcurrencyError(double count) => Range(count, 1, 64, true);
+    public static string AntigravityTimeoutError(double seconds) => Range(seconds, 1, 86400, true);
+    public static string AntigravityConcurrencyError(double count) => Range(count, 1, 64, true);
+
+    internal static void ValidateAntigravity(AntigravitySettings settings)
+    {
+        (string Name, string Error)[] errors =
+        [
+            ("timeoutSeconds", AntigravityTimeoutError(settings.TimeoutSeconds)),
+            ("maxConcurrency", AntigravityConcurrencyError(settings.MaxConcurrency)),
+            ("maxAttempts", Range(settings.MaxAttempts, 1, 64, true)),
+            ("retryWaitBudgetSeconds", Range(settings.RetryWaitBudgetSeconds, 0, 86400, true))
+        ];
+        foreach (var (name, error) in errors)
+            if (error.Length > 0) throw new ArgumentException(UiCulture.Format(Messages.AntigravitySettingInvalid, name, error));
+    }
 }

@@ -73,6 +73,10 @@ public sealed partial class SettingsViewModel
         OpenAiFormatIndex = (int)s.OpenAiCompatible.StructuredOutput;
         OpenAiTimeoutSeconds = s.OpenAiCompatible.TimeoutSeconds;
         OpenAiMaxConcurrency = s.OpenAiCompatible.MaxConcurrency;
+        AgyPath = s.Antigravity.AgyPath ?? "";
+        AgyTimeoutSeconds = s.Antigravity.TimeoutSeconds;
+        AgyMaxConcurrency = s.Antigravity.MaxConcurrency;
+        AgyDeleteConversations = s.Antigravity.DeleteConversations;
         SttModel = s.Stt.Model;
         VertexCredentialsPath = s.Vertex.CredentialsPath ?? "";
         VertexProjectId = s.Vertex.ProjectId ?? "";
@@ -102,9 +106,8 @@ public sealed partial class SettingsViewModel
         void AddRoute(string purpose, string description, LlmRoute route)
         {
             var row = new LlmRouteRow { Purpose = purpose, Description = description, ProviderIndex = ProviderIndexFor(route.Provider),
-                Model = route.Model, ThinkingIndex = route.ThinkingLevel == null ? ThinkingLevelNames.Length - 1 :
-                    Array.FindIndex(ThinkingCodes, l => l.Equals(route.ThinkingLevel, StringComparison.OrdinalIgnoreCase)),
-                ServiceTierIndex = (int)route.ServiceTier };
+                Model = route.Model, ServiceTierIndex = (int)route.ServiceTier };
+            row.ThinkingIndex = row.ThinkingIndexFor(route.ThinkingLevel);
             LoadPrices(row, s.OpenAiCompatible);
             Routes.Add(row);
             row.PropertyChanged += (_, e) => RouteChanged(row, e.PropertyName);
@@ -116,7 +119,8 @@ public sealed partial class SettingsViewModel
         if (service == null) return;
         ValidateMode(service.Current);
         UpdateEndpointStatus(service.Current.OpenAiCompatible);
-        await RefreshChecksAsync();
+        await Task.WhenAll(RefreshChecksAsync(), SettingsChecks.UsesAntigravity(service.Current)
+            ? CheckAntigravityAsync(CancellationToken.None) : Task.CompletedTask);
     }
 
     private async void FieldChanged(object? sender, PropertyChangedEventArgs args)
@@ -198,13 +202,18 @@ public sealed partial class SettingsViewModel
         LlmRoute Route(LlmRouteRow row, LlmRoute original)
         {
             if ((uint)row.ProviderIndex >= ProviderNames.Length || (uint)row.ServiceTierIndex >= row.ServiceTiers.Length ||
-                row.ThinkingIndex < -1 || row.ThinkingIndex >= ThinkingLevelNames.Length || string.IsNullOrWhiteSpace(row.Model))
+                row.ThinkingIndex < -1 || row.ThinkingIndex >= row.ThinkingLevels.Length || string.IsNullOrWhiteSpace(row.Model))
             {
                 RouteError = AppText.Format("CheckTheProviderModelAndServiceTierFor", row.Purpose);
                 return original;
             }
+            if (row.IsAntigravity && row.Model.Contains(':'))
+            {
+                RouteError = AppText.Format("SettingsAgyModelCannotContainColon", row.Purpose);
+                return original;
+            }
             return original with { Provider = ProviderOrder[row.ProviderIndex], Model = row.Model.Trim(),
-                ThinkingLevel = row.ThinkingIndex == -1 || row.ThinkingIndex == ThinkingLevelNames.Length - 1 ? null : ThinkingCodes[row.ThinkingIndex],
+                ThinkingLevel = row.ThinkingLevel,
                 ServiceTier = row.IsAiStudio ? (ServiceTier)row.ServiceTierIndex : ServiceTier.Standard };
         }
         var anime = s.Anime;
@@ -217,6 +226,7 @@ public sealed partial class SettingsViewModel
             Stt = SttModelError == "" ? s.Stt with { Model = SttModel.Trim() } : s.Stt,
             OpenRouterKeyRef = OpenRouterKeyRef == s.OpenRouterKeyRef.Reference ? s.OpenRouterKeyRef : SettingsChecks.KeyReference(OpenRouterKeyRef),
             AiStudio = s.AiStudio with { ApiKey = AiStudioKeyRef == s.AiStudio.ApiKey.Reference ? s.AiStudio.ApiKey : SettingsChecks.KeyReference(AiStudioKeyRef) },
+            Antigravity = ReadAntigravity(s.Antigravity),
             Vertex = s.Vertex with { CredentialsPath = Optional(VertexCredentialsPath), ProjectId = Optional(VertexProjectId),
                 Location = Optional(VertexLocation) ?? "global", BatchBucket = Optional(VertexBatchBucket) },
             Translate = Route(Routes[0], s.Translate), Analyze = Route(Routes[1], s.Analyze), Split = Route(Routes[2], s.Split),
@@ -250,7 +260,8 @@ public sealed partial class SettingsViewModel
             return;
         }
         string[] errors = [TranslationModeError, MaxCostPerRunError, SttModelError, RouteError, SourceSoftLimitError,
-            SourceHardLimitError, TranslationLimitError, MinDurationSecError, MaxDurationSecError, CpsWarningError];
+            SourceHardLimitError, TranslationLimitError, MinDurationSecError, MaxDurationSecError, CpsWarningError,
+            AntigravityUse.IsUsed ? AntigravityTimeoutError : "", AntigravityUse.IsUsed ? AntigravityConcurrencyError : ""];
         service.Update(proposed, errors.FirstOrDefault(e => e.Length > 0) ?? "");
     }
 
@@ -299,7 +310,9 @@ public sealed partial class SettingsViewModel
         try
         {
             var s = service.Current;
-            var result = await tester!.TestAsync(s, source.Token);
+            var test = tester!.TestAsync(s, source.Token);
+            await Task.WhenAll(test, CheckAntigravityAsync(source.Token));
+            var result = await test;
             if (version == connectionVersion)
                 (OpenRouterKeyStatus, AiStudioKeyStatus, VertexCredentialsStatus) = (result.OpenRouter, result.AiStudio, result.Vertex);
             if (version == connectionVersion && (Routes.Any(row => row.IsOpenAiCompatible) || OpenAiConnectionStatus.Length > 0))

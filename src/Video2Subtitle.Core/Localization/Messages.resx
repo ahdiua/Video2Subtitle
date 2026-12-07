@@ -1314,4 +1314,76 @@
   <data name="ProxyResolutionFailed" xml:space="preserve">
     <value>无法确定系统代理，请检查网络代理配置。</value>
   </data>
+  <data name="LlmRouteSyntaxWithAntigravity" xml:space="preserve">
+    <value>openai:&lt;模型&gt;[#强度]、openrouter:&lt;模型&gt;[#强度]、antigravity:&lt;模型&gt;[:强度] 或 provider:model[:level[:tier]]</value>
+  </data>
+  <data name="AntigravityRouteFormat" xml:space="preserve">
+    <value>Antigravity 路由格式为 antigravity:&lt;模型&gt;[:强度]。</value>
+  </data>
+  <data name="AntigravityInvalidEffort" xml:space="preserve">
+    <value>Antigravity 思考强度只接受 LOW、MEDIUM、HIGH、XHIGH、MAX，也可省略。</value>
+  </data>
+  <data name="AntigravityServiceTierUnsupported" xml:space="preserve">
+    <value>Antigravity 路由不支持服务档位。</value>
+  </data>
+  <data name="AntigravitySettingsMustBeObject" xml:space="preserve">
+    <value>Antigravity 设置必须是 JSON 对象。</value>
+  </data>
+  <data name="AntigravitySettingInvalid" xml:space="preserve">
+    <value>Antigravity 设置 {0}：{1}</value>
+  </data>
+  <data name="AntigravityNotFound" xml:space="preserve">
+    <value>找不到 agy。请安装 Antigravity CLI，或在设置中填写 agy.exe 的路径。</value>
+  </data>
+  <data name="AntigravityStartFailed" xml:space="preserve">
+    <value>无法启动 agy。{0}</value>
+  </data>
+  <data name="AntigravityMissingResult" xml:space="preserve">
+    <value>agy 已退出，但未返回 result 事件。</value>
+  </data>
+  <data name="AntigravityProcessFailed" xml:space="preserve">
+    <value>agy 退出，代码为 {0}。{1}</value>
+  </data>
+  <data name="AntigravityInterrupted" xml:space="preserve">
+    <value>agy 请求中断（{0}），可重新运行。</value>
+  </data>
+  <data name="AntigravityLoginRequired" xml:space="preserve">
+    <value>请先在终端运行一次 agy，完成 Antigravity 登录。</value>
+  </data>
+  <data name="AntigravityRequestFailed" xml:space="preserve">
+    <value>agy 请求失败（{0}）。{1}</value>
+  </data>
+  <data name="AntigravityQuotaRemaining" xml:space="preserve">
+    <value>{0} · {1}剩余 {2:P2}，重置于 {3:yyyy-MM-dd HH:mm:ss zzz}</value>
+  </data>
+  <data name="AntigravityWeeklyWindow" xml:space="preserve">
+    <value>每周额度</value>
+  </data>
+  <data name="AntigravityFiveHourWindow" xml:space="preserve">
+    <value>5 小时额度</value>
+  </data>
+  <data name="AntigravityLoggedIn" xml:space="preserve">
+    <value>找到 agy，已登录。{0}</value>
+  </data>
+  <data name="AntigravityFoundNotLoggedIn" xml:space="preserve">
+    <value>找到 agy，尚未登录。{0}。{1}</value>
+  </data>
+  <data name="AntigravityInvalidUsage" xml:space="preserve">
+    <value>agy usage 返回的 JSON 缺少预期的状态或额度分组。</value>
+  </data>
+  <data name="AntigravityNoQuotaData" xml:space="preserve">
+    <value>agy 未报告周额度或 5 小时额度。</value>
+  </data>
+  <data name="AntigravityUsageFailed" xml:space="preserve">
+    <value>找到 agy（{0}），但无法查询登录状态和额度。{1}</value>
+  </data>
+  <data name="AntigravityModelsFailed" xml:space="preserve">
+    <value>无法获取 agy 模型列表。{0}</value>
+  </data>
+  <data name="AntigravityMalformedResult" xml:space="preserve">
+    <value>agy 返回了无效的 result 事件。该事件必须包含带有 status 的结果对象。</value>
+  </data>
+  <data name="AntigravityModelCannotContainColon" xml:space="preserve">
+    <value>Antigravity 模型名不能包含冒号。请填写模型名，思考强度另行选择。</value>
+  </data>
 </root>

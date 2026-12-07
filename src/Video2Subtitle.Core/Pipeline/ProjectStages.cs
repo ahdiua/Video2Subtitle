@@ -111,11 +111,15 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         var updated = EffectiveOptions(project, options, settings);
         // 以锁内清单中的路由校验。已完成的翻译无需满足新执行方式的供应商条件。
         bool invalidKey = !SettingsChecks.ValidReference(settings.OpenRouterKeyRef) || !SettingsChecks.ValidReference(settings.AiStudio.ApiKey);
-        bool compatible = new[] { updated.Translate, updated.Analyze, updated.Split }.Any(r => r.Provider == LlmProvider.OpenAiCompatible);
-        if (Reviewed != null || invalidKey || compatible || run.Mode == TranslationMode.Batch && updated.Translate.Provider != LlmProvider.Vertex)
+        LlmRoute[] routes = [updated.Translate, updated.Analyze, updated.Split];
+        bool compatible = routes.Any(r => r.Provider == LlmProvider.OpenAiCompatible);
+        bool agyMissing = routes.Any(r => r.Provider == LlmProvider.Antigravity) && !File.Exists(new ToolLocator(settings).Find("agy"));
+        if (Reviewed != null || invalidKey || compatible || agyMissing || run.Mode == TranslationMode.Batch && updated.Translate.Provider != LlmProvider.Vertex)
         {
             var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
             if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
+            if (agyMissing && current.Stages.Any(stage => WorkspaceSettings.StageProvider(updated, stage) == LlmProvider.Antigravity))
+                throw new InvalidOperationException(Messages.AntigravityNotFound);
             if ((Reviewed != null || invalidKey) && WorkspaceSettings.KeyErrorFor(settings, updated, current) is { Message.Length: > 0 } error)
                 throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
         }

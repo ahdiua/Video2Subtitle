@@ -10,7 +10,7 @@ namespace Video2Subtitle.Core.Llm;
 internal sealed class LlmRetryPlan
 {
     private readonly bool vertex;
-    private readonly bool aiStudio;
+    private readonly bool bounded;
     private readonly string[] locations;
     private readonly int quotaAttempts;
     private readonly TimeSpan budget;
@@ -21,17 +21,18 @@ internal sealed class LlmRetryPlan
     internal TimeSpan TotalWait { get; private set; }
 
     internal LlmRetryPlan(LlmProvider provider, VertexSettings settings, string? preferredLocation = null,
-        AiStudioSettings? studio = null)
+        AiStudioSettings? studio = null, AntigravitySettings? antigravity = null)
     {
         vertex = provider == LlmProvider.Vertex;
-        aiStudio = provider == LlmProvider.AiStudio;
-        if (aiStudio)
+        bounded = provider is LlmProvider.AiStudio or LlmProvider.Antigravity;
+        if (bounded)
         {
             studio ??= new();
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(studio.MaxAttempts);
-            ArgumentOutOfRangeException.ThrowIfNegative(studio.RetryWaitBudgetSeconds);
-            quotaAttempts = studio.MaxAttempts;
-            budget = TimeSpan.FromSeconds(studio.RetryWaitBudgetSeconds);
+            quotaAttempts = antigravity?.MaxAttempts ?? studio.MaxAttempts;
+            int seconds = antigravity?.RetryWaitBudgetSeconds ?? studio.RetryWaitBudgetSeconds;
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quotaAttempts);
+            ArgumentOutOfRangeException.ThrowIfNegative(seconds);
+            budget = TimeSpan.FromSeconds(seconds);
             locations = [""];
             return;
         }
@@ -55,7 +56,7 @@ internal sealed class LlmRetryPlan
     internal TimeSpan? Next(int? status, string? body = null, RetryConditionHeaderValue? retryAfter = null)
     {
         regionFailures++;
-        if (aiStudio)
+        if (bounded)
         {
             if (regionFailures >= quotaAttempts || status is not (null or 408 or 429 or >= 500)) return null;
             var wait = RetryInfo(body) ?? retryAfter?.Delta ?? (retryAfter?.Date - DateTimeOffset.UtcNow)

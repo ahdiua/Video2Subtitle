@@ -199,7 +199,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             if (payload.Items.Any(s => kana.ContainsKey(s.Id)))
                 payload = payload with { Feedback = string.IsNullOrEmpty(payload.Feedback) ? ChineseTextReview.KanaRetry :
                     payload.Feedback + "\n" + ChineseTextReview.KanaRetry };
-            TranslationText.CheckBudget(budget);
+            TranslationText.CheckBudget(budget, route);
             var request = new LlmRequest(route, system, RenderUser(payload, prefix),
                 32768, LlmPurpose.Translate, correlation) { Budget = budget };
             TranslationItem[] rows;

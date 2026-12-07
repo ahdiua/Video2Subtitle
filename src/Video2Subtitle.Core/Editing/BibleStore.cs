@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Video2Subtitle.Core.Export;
+using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
@@ -238,7 +239,8 @@ public sealed class BibleStore(ProjectStore store, AppSettings settings)
                 if (!row.TryGetProperty("purpose", out var purpose) || !row.TryGetProperty("correlationId", out var id)) continue;
                 string key = id.GetString() ?? "";
                 if (purpose.GetString() == "analyze" && key.Contains("/analyze/", StringComparison.Ordinal) &&
-                    row.TryGetProperty("result", out var result) && result.GetString() == "完成" &&
+                    row.TryGetProperty("result", out var result) && (result.GetString() == LlmCallLog.Completed ||
+                        result.GetString() == "ok" && row.TryGetProperty("provider", out var provider) && provider.GetString() == "antigravity") &&
                     row.TryGetProperty("model", out var model) && model.GetString() is { Length: > 0 } name &&
                     row.TryGetProperty("time", out var time) && time.ValueKind == JsonValueKind.String && time.TryGetDateTimeOffset(out var started) &&
                     (analysis == null || started > analysis.Time))

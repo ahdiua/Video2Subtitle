@@ -78,7 +78,14 @@ public sealed partial class LlmRouteRow : ObservableObject
     // 行模板里的下拉选项（DataTemplate 内拿不到页面 ViewModel）
     public string[] Providers => SettingsViewModel.ProviderNames;
 
-    public string[] ThinkingLevels => SettingsViewModel.ThinkingLevelNames;
+    public string[] ThinkingLevels => IsAntigravity ? SettingsViewModel.AntigravityThinkingLevelNames : SettingsViewModel.ThinkingLevelNames;
+    private string[] ThinkingCodes => IsAntigravity ? SettingsViewModel.AntigravityThinkingCodes : SettingsViewModel.ThinkingCodes;
+    internal string? ThinkingLevel => ThinkingCodes.ElementAtOrDefault(ThinkingIndex);
+    internal int ThinkingIndexFor(string? level)
+    {
+        int index = Array.FindIndex(ThinkingCodes, code => code.Equals(level, StringComparison.OrdinalIgnoreCase));
+        return index < 0 ? ThinkingCodes.Length : index;
+    }
 
     public string[] ServiceTiers { get; } = [AppText.Get("Standard"), AppText.Get("FlexOff"), AppText.Get("Priority")];
 
@@ -89,6 +96,7 @@ public sealed partial class LlmRouteRow : ObservableObject
     public partial int ProviderIndex { get; set; }
 
     public bool IsAiStudio => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.AiStudio);
+    public bool IsAntigravity => Provider == LlmProvider.Antigravity;
     internal LlmProvider? Provider => (uint)ProviderIndex < (uint)SettingsViewModel.ProviderOrder.Length
         ? SettingsViewModel.ProviderOrder[ProviderIndex] : null;
     internal bool ChangingProvider { get; private set; }
@@ -100,10 +108,29 @@ public sealed partial class LlmRouteRow : ObservableObject
     [ObservableProperty] public partial string OutputPrice { get; set; } = "";
     [ObservableProperty] public partial string CachedInputPrice { get; set; } = "";
 
-    partial void OnProviderIndexChanging(int value) => ChangingProvider = true;
+    private bool wasAntigravity;
+    private string? previousEffort;
+    private readonly Dictionary<LlmProvider, string> modelDrafts = [];
+
+    partial void OnProviderIndexChanging(int value)
+    {
+        ChangingProvider = true;
+        wasAntigravity = IsAntigravity;
+        previousEffort = ThinkingLevel;
+        if (Provider is { } provider && Model.Length > 0) modelDrafts[provider] = Model;
+    }
     partial void OnProviderIndexChanged(int value)
     {
         if (!IsAiStudio) ServiceTierIndex = (int)ServiceTier.Standard;
+        if (Provider is { } provider && modelDrafts.TryGetValue(provider, out var model)) Model = model;
+        else if (IsAntigravity) Model = AntigravitySettings.DefaultModel;
+        if (wasAntigravity != IsAntigravity)
+        {
+            OnPropertyChanged(nameof(IsAntigravity));
+            OnPropertyChanged(nameof(ThinkingLevels));
+            ThinkingIndex = ThinkingIndexFor(previousEffort);
+            OnPropertyChanged(nameof(ThinkingIndex));
+        }
         ChangingProvider = false;
     }
 
@@ -167,12 +194,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ---- 大模型 ----
     internal static readonly LlmProvider[] ProviderOrder = [LlmProvider.OpenRouter, LlmProvider.OpenAiCompatible,
-        LlmProvider.AiStudio, LlmProvider.Vertex];
-    internal static readonly string[] ProviderNames = [AppText.Get("OpenRouter"), AppText.Get("OpenAICompatible"), AppText.Get("AiStudio"), AppText.Get("VertexAi")];
+        LlmProvider.AiStudio, LlmProvider.Vertex, LlmProvider.Antigravity];
+    internal static readonly string[] ProviderNames = [AppText.Get("OpenRouter"), AppText.Get("OpenAICompatible"),
+        AppText.Get("AiStudio"), AppText.Get("VertexAi"), AppText.Get("Antigravity")];
     internal static int ProviderIndexFor(LlmProvider provider) => Array.IndexOf(ProviderOrder, provider);
 
     internal static readonly string[] ThinkingCodes = ["MINIMAL", "LOW", "MEDIUM", "HIGH"];
     internal static readonly string[] ThinkingLevelNames = [AppText.Get("Minimal"), AppText.Get("Low"), AppText.Get("Medium"), AppText.Get("High"), AppText.Get("Omit")];
+    internal static readonly string[] AntigravityThinkingCodes = ["LOW", "MEDIUM", "HIGH", "XHIGH", "MAX"];
+    internal static readonly string[] AntigravityThinkingLevelNames = [.. AntigravityThinkingCodes, AppText.Get("Omit")];
 
     public string[] Providers => ProviderNames;
 
@@ -184,12 +214,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ProviderUse OpenAiCompatibleUse { get; } = new(LlmProvider.OpenAiCompatible);
     public ProviderUse AiStudioUse { get; } = new(LlmProvider.AiStudio);
     public ProviderUse VertexUse { get; } = new(LlmProvider.Vertex);
+    public ProviderUse AntigravityUse { get; } = new(LlmProvider.Antigravity);
 
     private void UpdateProviderUse()
     {
         OpenAiCompatibleUse.Update(Routes);
         AiStudioUse.Update(Routes);
         VertexUse.Update(Routes);
+        AntigravityUse.Update(Routes);
     }
 
     [ObservableProperty]

@@ -310,6 +310,19 @@ public sealed partial class ProjectViewModel
     private bool CanUseModels() => settings != null && CanOpen() && HasProject && ValidOptions && ModelsDifferText.Length > 0;
     private static string StageNames(StageName[] stages) => string.Join(AppText.Get("ListSeparator"), stages.Select(WorkspaceProgress.Name));
 
+    private static string RerunCostHint(RunPlan plan)
+    {
+        if (plan.MissingIds.Length > 0)
+            return AppText.Get(plan.SubscriptionReruns.Contains(StageName.Translate)
+                ? "OnlyMissingItemsWillUseSubscriptionQuota" : "OnlyMissingItemsWillBeProcessedChargesMay");
+        List<string> messages = [];
+        if (plan.PaidReruns.Length > 0)
+            messages.Add(AppText.Format("CompletedStagesWillRunAgainAdditionalChargesMay", StageNames(plan.PaidReruns)));
+        if (plan.SubscriptionReruns.Length > 0)
+            messages.Add(AppText.Format("CompletedStagesWillUseSubscriptionQuota", StageNames(plan.SubscriptionReruns)));
+        return string.Join(" ", messages);
+    }
+
     [RelayCommand(CanExecute = nameof(CanUseModels))]
     private async Task UseSettingsModelsAsync()
     {
@@ -324,8 +337,9 @@ public sealed partial class ProjectViewModel
             var options = Options() with { UseSettingsModels = true };
             var next = await Task.Run(() => planner.PlanAsync(FilePath, options, CancellationToken.None));
             string steps = next.Stages.Length == 0 ? AppText.Get("AllCurrentResultsCanBeReused") : AppText.Format("StagesToRun", StageNames(next.Stages));
-            if (next.PaidReruns.Length > 0) steps = AppText.Format("PaidRerunHint", steps, next.RerunReason);
-            else if (next.ReplacedEditCount > 0) steps = AppText.Format("ReplaceEdits", steps, next.RerunReason);
+            string costs = RerunCostHint(next);
+            if (costs.Length > 0 || next.ReplacedEditCount > 0) steps = AppText.Format("ReplaceEdits", steps, next.RerunReason);
+            if (costs.Length > 0) steps += " " + costs;
             if (await DesktopDialogs.ShowAsync(AppText.Get("ApplyModelsFromSettings"), AppText.Format("ApplyModelsConfirmation", ModelsDifferText, steps), AppText.Get("ApplyModels")) &&
                 !settings.IsClosing && settings.Current == s)
                 await Task.Run(() => planner.ApplySettingsModelsAsync(FilePath, options, next, CancellationToken.None));
@@ -343,10 +357,9 @@ public sealed partial class ProjectViewModel
         if (!CanStart()) return;
         var options = Options();
         var reviewed = plan!;
-        if (reviewed.PaidReruns.Length > 0 || reviewed.ReplacedEditCount > 0)
+        if (reviewed.PaidReruns.Length > 0 || reviewed.SubscriptionReruns.Length > 0 || reviewed.ReplacedEditCount > 0)
         {
-            string work = reviewed.MissingIds.Length > 0 ? AppText.Get("OnlyMissingItemsWillBeProcessedChargesMay") :
-                reviewed.PaidReruns.Length > 0 ? AppText.Format("CompletedStagesWillRunAgainAdditionalChargesMay", StageNames(reviewed.PaidReruns)) : "";
+            string work = RerunCostHint(reviewed);
             bool accepted = await DesktopDialogs.ShowAsync(AppText.Get("RunAgain"), AppText.Format("ConfirmRerunMessage", reviewed.RerunReason, work), AppText.Get("Continue"));
             if (!accepted || !CanStart() || reviewed != plan || options != Options()) return;
         }
@@ -507,7 +520,7 @@ public sealed partial class ProjectViewModel
 
     private string Describe(string message, decimal? limit, PipelineFailure failure)
     {
-        string detail = Safe(message);
+        string detail = SettingsChecks.Redact(message, settings!.Current, summarize: failure != PipelineFailure.AntigravityModelSelection);
         if (failure == PipelineFailure.ProjectBusy) detail = AppText.Get("AnotherProcessIsWorkingOnThisProjectWait");
         else if (failure == PipelineFailure.Budget)
         {
