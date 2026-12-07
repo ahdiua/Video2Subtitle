@@ -18,6 +18,16 @@ public sealed class TranslatorTests
 
     private static BatchInput Input(LlmRequest r) => JsonSerializer.Deserialize(r.User, TranslationText.Json.BatchInput)!;
 
+    // .gitattributes 让新检出（CI、发布构建）的提示词变成 CRLF；读入后必须与 LF 工作区一致，否则分析、翻译、断句指纹会漂移。
+    [Fact]
+    public void EmbeddedPromptsUseLfRegardlessOfCheckout()
+    {
+        foreach (string name in new[] { "analyze", "anime", "lecture" })
+            Assert.DoesNotContain("\r", TranslationText.Prompt(name));
+        foreach (var format in Enum.GetValues<Video2Subtitle.Core.Segmentation.SplitFormat>())
+            Assert.DoesNotContain("\r", Video2Subtitle.Core.Segmentation.LlmSplitter.LoadPrompt(format));
+    }
+
     [Fact]
     public async Task PartialErrorsRetryOnlyInvalidIdsTwiceThenRepairOneAtATime()
     {

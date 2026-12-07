@@ -54,7 +54,8 @@ internal static class TranslationText
         using var stream = typeof(TranslationText).Assembly.GetManifestResourceStream($"Video2Subtitle.Core.Translation.Prompts.{name}.txt")
             ?? throw new InvalidDataException(UiCulture.Format(Messages.PromptNotFound, name));
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        // 提示词进入分析、翻译指纹；检出时的换行（.gitattributes 为 CRLF）不能让同一版本算出不同指纹。
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
     internal static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

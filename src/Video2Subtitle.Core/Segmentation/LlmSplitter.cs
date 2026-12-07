@@ -35,7 +35,8 @@ internal sealed class LlmSplitter(ILlmClient client, LlmRoute route, SplitFormat
         using var stream = typeof(LlmSplitter).Assembly.GetManifestResourceStream($"Video2Subtitle.Core.Segmentation.Prompts.{name}.txt")
             ?? throw new InvalidDataException(UiCulture.Format(Messages.SegmentationPromptNotFound, name));
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        // 同 TranslationText.Prompt：断句指纹不随检出换行变化。
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
     internal static IEnumerable<SplitGroup[]> Batches(IEnumerable<SplitGroup> groups)
