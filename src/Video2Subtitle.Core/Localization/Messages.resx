@@ -277,7 +277,7 @@
     <value>DPAPI 需要 Windows。</value>
   </data>
   <data name="DurationSecMinimumSec" xml:space="preserve">
-    <value>显示 {0:0.0} 秒，短于 {1:0.0} 秒</value>
+    <value>显示 {0:0.0##} 秒，短于 {1:0.0##} 秒</value>
   </data>
   <data name="EmbeddedPlayerInitializationFailedSelectACompatibleLibmpv" xml:space="preserve">
     <value>内嵌播放器初始化失败：{0} 可在设置里指定兼容的 libmpv。</value>

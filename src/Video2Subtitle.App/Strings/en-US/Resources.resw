@@ -94,7 +94,7 @@
     <value>Batch translation requires Vertex. Switch to real-time translation and select Flex for AI Studio.</value>
   </data>
   <data name="Batches" xml:space="preserve">
-    <value>Batches: 10 / 16</value>
+    <value>Batches: 12 / 20</value>
   </data>
   <data name="BibleAddCharacter.Text" xml:space="preserve">
     <value>Add character</value>
@@ -256,7 +256,7 @@
     <value>Channels: {0}</value>
   </data>
   <data name="SampleAnalysisCounts" xml:space="preserve">
-    <value>14 characters  ·  23 terms</value>
+    <value>18 characters  ·  20 terms</value>
   </data>
   <data name="CheckTheProviderModelAndServiceTierFor" xml:space="preserve">
     <value>Check the provider, model and service tier for the {0} route.</value>
@@ -316,7 +316,7 @@
     <value>Cue {0}</value>
   </data>
   <data name="Cues" xml:space="preserve">
-    <value>412 cues</value>
+    <value>494 cues</value>
   </data>
   <data name="Dark" xml:space="preserve">
     <value>Dark</value>
@@ -599,9 +599,6 @@ Log location: {1}</value>
   <data name="Issues" xml:space="preserve">
     <value>Issues: {0:N0}</value>
   </data>
-  <data name="IssueCount" xml:space="preserve">
-    <value>7 issues</value>
-  </data>
   <data name="JSONObject" xml:space="preserve">
     <value>JSON object</value>
   </data>
@@ -742,9 +739,6 @@ Only the model selections will be saved.</value>
   </data>
   <data name="Playhead" xml:space="preserve">
     <value>Playhead</value>
-  </data>
-  <data name="PossibleTranscriptionError" xml:space="preserve">
-    <value>Possible transcription error</value>
   </data>
   <data name="Priority" xml:space="preserve">
     <value>Priority</value>
@@ -892,9 +886,6 @@ Only the model selections will be saved.</value>
   </data>
   <data name="ReadFromTheORAPIEnvironmentVariable" xml:space="preserve">
     <value>Read from the OR_API environment variable.</value>
-  </data>
-  <data name="ReadingSpeedCharsSecTranslationLengthCharsLimit" xml:space="preserve">
-    <value>Reading speed: 7.1 chars/sec. Translation length: 17 chars (limit 15).</value>
   </data>
   <data name="ReplaceEdits" xml:space="preserve">
     <value>{0} {1}.</value>

@@ -277,7 +277,7 @@
     <value>DPAPI requires Windows.</value>
   </data>
   <data name="DurationSecMinimumSec" xml:space="preserve">
-    <value>Duration: {0:0.0} sec (minimum {1:0.0} sec)</value>
+    <value>Duration: {0:0.0##} sec (minimum {1:0.0##} sec)</value>
   </data>
   <data name="EmbeddedPlayerInitializationFailedSelectACompatibleLibmpv" xml:space="preserve">
     <value>Embedded player initialization failed: {0} Select a compatible libmpv in Settings.</value>

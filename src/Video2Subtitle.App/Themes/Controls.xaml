@@ -7,6 +7,10 @@
     <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
 
+    <!-- 横排单选的列距：默认 7 在英文长选项下几乎贴住下一个圆点。
+         RadioButtons 模板里的布局对象只从应用级资源取值，放在页面资源里不生效。 -->
+    <x:Double x:Key="RadioButtonsColumnSpacing">24</x:Double>
+
     <!-- 每页唯一的主动作：琥珀填充、深色字 -->
     <Style x:Key="V2sPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="FontFamily" Value="{StaticResource V2sUiFont}" />

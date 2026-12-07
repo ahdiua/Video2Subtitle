@@ -94,7 +94,7 @@
     <value>批量翻译仅支持 Vertex。请改用实时翻译，并为 AI Studio 选择 Flex 档。</value>
   </data>
   <data name="Batches" xml:space="preserve">
-    <value>10 / 16 批</value>
+    <value>12 / 20 批</value>
   </data>
   <data name="BibleAddCharacter.Text" xml:space="preserve">
     <value>添加角色</value>
@@ -256,7 +256,7 @@
     <value>{0} 声道</value>
   </data>
   <data name="SampleAnalysisCounts" xml:space="preserve">
-    <value>角色 14  术语 23</value>
+    <value>角色 18  术语 20</value>
   </data>
   <data name="CheckTheProviderModelAndServiceTierFor" xml:space="preserve">
     <value>请检查{0}路由的提供方、模型和档位。</value>
@@ -316,7 +316,7 @@
     <value>第 {0} 条</value>
   </data>
   <data name="Cues" xml:space="preserve">
-    <value>412 条</value>
+    <value>494 条</value>
   </data>
   <data name="Dark" xml:space="preserve">
     <value>深色</value>
@@ -599,9 +599,6 @@
   <data name="Issues" xml:space="preserve">
     <value>{0:N0} 条待处理</value>
   </data>
-  <data name="IssueCount" xml:space="preserve">
-    <value>7 条待处理</value>
-  </data>
   <data name="JSONObject" xml:space="preserve">
     <value>JSON 对象</value>
   </data>
@@ -742,9 +739,6 @@
   </data>
   <data name="Playhead" xml:space="preserve">
     <value>播放头</value>
-  </data>
-  <data name="PossibleTranscriptionError" xml:space="preserve">
-    <value>原文疑似识别错误</value>
   </data>
   <data name="Priority" xml:space="preserve">
     <value>Priority</value>
@@ -892,9 +886,6 @@
   </data>
   <data name="ReadFromTheORAPIEnvironmentVariable" xml:space="preserve">
     <value>已从环境变量 OR_API 读取。</value>
-  </data>
-  <data name="ReadingSpeedCharsSecTranslationLengthCharsLimit" xml:space="preserve">
-    <value>读速 7.1 字/秒，译文 17 字超过 15 字</value>
   </data>
   <data name="ReplaceEdits" xml:space="preserve">
     <value>{0} {1}。</value>

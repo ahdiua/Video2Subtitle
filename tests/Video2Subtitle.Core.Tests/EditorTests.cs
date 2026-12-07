@@ -86,6 +86,8 @@ public sealed class EditorTests
         var issue = CueEditing.Issue(CueEditing.Assess(c, timing, true), Example, timing);
         Assert.Equal("译文 4 字，超出 2 字；读速 6.7 字/秒，超过 5；显示 0.6 秒，短于 1.0 秒；与上一条重叠；译文疑似混入韩文或拼音，请复核；" + CueEditing.SplitReview, issue);
         Assert.Contains("未翻译", CueEditing.Issue(CueEditing.Assess(c with { Translation = null }, timing, true), null, timing));
+        // 时长按毫秒精度显示，不能把 0.95 秒四舍五入成与下限相同的 1.0 秒
+        Assert.Equal("显示 0.95 秒，短于 1.0 秒", CueEditing.Issue(CueEditing.Assess(Example with { StartMs = 0, EndMs = 950, Translation = "好" }, timing, true), null, timing));
         var previous = """
             [
               {
