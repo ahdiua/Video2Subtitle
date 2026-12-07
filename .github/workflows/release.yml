@@ -1,0 +1,86 @@
+# 推送 v1.2.3 这样的标签时：跑测试、打 7z 便携版和安装器，并创建 Release 草稿（确认后手动发布）。
+# 也可以在 Actions 页面手动运行，只上传构建产物（保留 3 天），不建 Release。
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号（不带 v，例如 0.1.0-test）
+        required: true
+        default: 0.0.0-dev
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          # 11 用于构建，10 是测试项目的运行时
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: 确定版本号
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : $env:INPUT_VERSION
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "版本号格式不对：$version" }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: 安装 ffmpeg 和 Inno Setup
+        run: |
+          # 部分测试要用 ffmpeg 生成和读取媒体
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+          # Inno Setup 固定版本，从官方仓库的发布页下载，按当前用户静默安装
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $setup
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', '/NORESTART' -Wait
+          $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup 安装失败' }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: 测试
+        run: dotnet test Video2Subtitle.slnx -p:Platform=x64 -nologo
+
+      - name: 打包
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: ./scripts/Build-Release.ps1 -Version $env:VERSION -Iscc $env:ISCC
+
+      - name: 上传构建产物
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Video2Subtitle-${{ steps.version.outputs.value }}
+          path: |
+            artifacts/*.7z
+            artifacts/*-setup.exe
+            artifacts/SHA256SUMS.txt
+          retention-days: 3
+          compression-level: 0
+
+      - name: 创建 Release 草稿
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $files = @(Get-ChildItem artifacts -File | Where-Object { $_.Name -like '*.7z' -or $_.Name -like '*-setup.exe' -or $_.Name -eq 'SHA256SUMS.txt' }).FullName
+          $options = @('--draft', '--title', "Video2Subtitle $env:VERSION", '--generate-notes')
+          if ($env:VERSION.Contains('-')) { $options += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME @files @options
+          if ($LASTEXITCODE -ne 0) { throw '创建 Release 失败' }

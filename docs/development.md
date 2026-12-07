@@ -15,9 +15,27 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 ```
 
 - App 的调试版在 `src/Video2Subtitle.App/bin/unpackaged/Debug/net10.0-windows10.0.26100.0/win-x64/`。这是 unpackaged、自包含的程序，不需要安装 MSIX。
-- 发布用 `dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64`，发布配置在 `src/Video2Subtitle.App/Properties/PublishProfiles/`。
+- 单独发布 App 用 `dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64`，发布配置在 `src/Video2Subtitle.App/Properties/PublishProfiles/`。
 - 项目使用中央包管理（`Directory.Packages.props`），所有包的版本都固定写死。
 - App 引用了微软的 WinUI 分析器（`Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer`），构建时会报 `WUIxxxx` 警告，提交前保持 0 警告。绑定的是不会变的数据（只读属性、record、不会被替换的集合）时，显式写 `Mode=OneTime`。
+
+**打包发布**
+- `.\scripts\Build-Release.ps1 -Version 1.2.3` 在 `artifacts/` 里生成三个文件：
+  - 7z 便携版；
+  - Inno Setup 安装器；
+  - `SHA256SUMS.txt`。
+- 这个脚本会把 App 和 `v2s` 命令行以自包含方式发布到同一个目录，并删掉运行时用不到的 `.lib`。
+- 需要 [7-Zip](https://www.7-zip.org/) 和 [Inno Setup 6](https://jrsoftware.org/isinfo.php)，可以用 `winget install JRSoftware.InnoSetup --scope user` 安装。
+- 安装器脚本是 `installer/Video2Subtitle.iss`：
+  - 安装时可选「为所有用户」或「仅为我」。
+  - `AppId` 决定升级和卸载认的是哪个程序，发布后不要再改。
+  - 简体中文界面文字来自 Inno Setup 的非官方翻译，放在 `installer/Languages/`。
+- 推送 `v1.2.3` 格式的标签时，`.github/workflows/release.yml` 会依次：
+  - 跑全部测试；
+  - 打包；
+  - 创建 Release 草稿。版本号带 `-` 的会标成预发布。
+- 在 Actions 页面手动运行这个工作流，只打包并上传构建产物（保留 3 天），不创建 Release。
+- 目前没有代码签名。
 
 **付费的实测**
 - 需要调用真实 API 的测试标记为 `[Trait("Category", "Live")]`，默认跳过。

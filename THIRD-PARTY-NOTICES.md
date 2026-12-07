@@ -20,6 +20,9 @@ Video2Subtitle 以 [GPL-3.0](LICENSE) 发布。下面列出随程序分发或改
 | 内容 | 来源 | 许可证 |
 |---|---|---|
 | ASS 字幕样式预设（`src/Video2Subtitle.Core/Export/Presets/`） | [VideoCaptioner](https://github.com/WEIFENG2333/VideoCaptioner) | GPL-3.0 |
+| 安装器的简体中文界面文字（`installer/Languages/ChineseSimplified.isl`） | [Inno Setup](https://jrsoftware.org/isinfo.php) 非官方翻译，维护者 Zhenghan Yang（[项目](https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation)） | Inno Setup License |
+
+安装器由 [Inno Setup](https://jrsoftware.org/isinfo.php) 生成，安装和卸载程序本身含有 Inno Setup 的代码（Inno Setup License）。
 
 ## 运行时调用、不随程序分发
 

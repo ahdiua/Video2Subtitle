@@ -1,6 +1,7 @@
 # 构建产物
 bin/
 obj/
+artifacts/
 [Ll]og/
 TestResults/
 *.nupkg

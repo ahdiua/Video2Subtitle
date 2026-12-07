@@ -74,17 +74,17 @@
 
 ## 安装
 
-目前还没有发布安装包，需要自己构建。先装好 [.NET 10 SDK](https://dotnet.microsoft.com/download)，再运行：
+从 Releases 页面下载以下任意一种：
 
-```powershell
-git clone <仓库地址>
-cd Video2Subtitle
-dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64
-```
+- **安装器** `Video2Subtitle-<版本>-win-x64-setup.exe`：可以选「为所有用户安装」（需要管理员权限，装到 Program Files），或「仅为我安装」（不需要管理员权限）。
+- **便携版** `Video2Subtitle-<版本>-win-x64.7z`：解压后运行 `Video2Subtitle.App.exe`。Windows 11 可以直接解压，Windows 10 需要 [7-Zip](https://www.7-zip.org/)。
 
-生成的程序在 `src/Video2Subtitle.App/bin/Release/net10.0-windows10.0.26100.0/win-x64/publish/`，运行里面的 `Video2Subtitle.App.exe`。
+说明：
+- 两者都是自包含版本，不用另装 .NET。命令行 `v2s.exe` 在同一个目录里。
+- 程序没有代码签名，第一次运行时 Windows 可能提示「Windows 已保护你的电脑」。点「更多信息」→「仍要运行」即可。
+- 设置和项目数据存放在 `%LOCALAPPDATA%\Video2Subtitle`，卸载时不会删除。
 
-这是自包含版本，不依赖本机的 .NET 运行时。把整个文件夹复制到别的电脑上也能直接运行。
+想自己构建，见[开发指南](docs/development.md)。
 
 ## 快速上手
 
