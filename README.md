@@ -8,6 +8,8 @@
 
 云端语音识别 → 智能断句 → 大模型翻译 → 逐条校对 → 导出 ASS / SRT
 
+简体中文 | [English](README.en.md)
+
 <br>
 
 <img src="docs/images/editor.png" alt="校对页：上方是全片和局部波形时间轴，左边是字幕表格，右边是内嵌播放器和当前字幕的详情">
