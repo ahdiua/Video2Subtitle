@@ -83,13 +83,18 @@ public sealed partial class ProjectTranslationTests
         var llm = new ScriptedClient(async (r, ct) =>
         {
             if (Interlocked.Increment(ref entered) == 4) four.SetResult();
-            await four.Task.WaitAsync(ct);
             if (Input(r).Items[0].Id == 1)
             {
+                await four.Task.WaitAsync(ct);
                 if (status == 0) throw new LlmBudgetException("额度用尽");
                 throw new HttpRequestException("鉴权失败", null, (HttpStatusCode)status);
             }
-            try { await Task.Delay(Timeout.Infinite, ct); }
+            // 续延异步调度：取消可能先于 WaitAsync 返回，两处等待都要计入
+            try
+            {
+                await four.Task.WaitAsync(ct);
+                await Task.Delay(Timeout.Infinite, ct);
+            }
             finally { Interlocked.Increment(ref canceled); }
             return Answer(r);
         });

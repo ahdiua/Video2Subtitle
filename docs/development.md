@@ -33,7 +33,7 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 - 推送 `v1.2.3` 格式的标签时，`.github/workflows/release.yml` 会依次：
   - 跑全部测试；
   - 打包；
-  - 创建 Release 草稿。版本号带 `-` 的会标成预发布。
+  - 直接发布 Release。版本号带 `-` 的会标成预发布。
 - 在 Actions 页面手动运行这个工作流，只打包并上传构建产物（保留 3 天），不创建 Release。
 - 目前没有代码签名。
 

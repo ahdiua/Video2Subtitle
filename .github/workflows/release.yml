@@ -1,4 +1,4 @@
-# 推送 v1.2.3 这样的标签时：跑测试、打 7z 便携版和安装器，并创建 Release 草稿（确认后手动发布）。
+# 推送 v1.2.3 这样的标签时：跑测试、打 7z 便携版和安装器，并直接发布 Release。
 # 也可以在 Actions 页面手动运行，只上传构建产物（保留 3 天），不建 Release。
 name: Release
 
@@ -73,14 +73,14 @@ jobs:
           retention-days: 3
           compression-level: 0
 
-      - name: 创建 Release 草稿
+      - name: 发布 Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           $files = @(Get-ChildItem artifacts -File | Where-Object { $_.Name -like '*.7z' -or $_.Name -like '*-setup.exe' -or $_.Name -eq 'SHA256SUMS.txt' }).FullName
-          $options = @('--draft', '--title', "Video2Subtitle $env:VERSION", '--generate-notes')
+          $options = @('--title', "Video2Subtitle $env:VERSION", '--generate-notes')
           if ($env:VERSION.Contains('-')) { $options += '--prerelease' }
           gh release create $env:GITHUB_REF_NAME @files @options
           if ($LASTEXITCODE -ne 0) { throw '创建 Release 失败' }
