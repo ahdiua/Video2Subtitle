@@ -181,7 +181,7 @@
     <value>Retranslate cues that mention changed characters or terms. Manually edited translations are kept.</value>
   </data>
   <data name="BibleRetranslateEntireVideo.Content" xml:space="preserve">
-    <value>Retranslate entire video</value>
+    <value>Retranslate all</value>
   </data>
   <data name="BibleRetranslateEntireVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Retranslate all machine translations with the current glossary. You’ll see a cost estimate first.</value>
@@ -226,13 +226,16 @@
     <value>Translated character name</value>
   </data>
   <data name="BibleTranslatedNameLabel.PlaceholderText" xml:space="preserve">
-    <value>Translated name</value>
+    <value>Translation</value>
   </data>
   <data name="BibleTranslatedNameLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Translated term</value>
   </data>
   <data name="BibleTranslatedNameLabelLabel.Text" xml:space="preserve">
     <value>Translated name</value>
+  </data>
+  <data name="BibleTermTranslationLabel.Text" xml:space="preserve">
+    <value>Translation</value>
   </data>
   <data name="BibleTranslationsUseTheNamesAndTermsListedHere.Text" xml:space="preserve">
     <value>Translations use the names and terms listed here. Changes are saved automatically and take effect when you retranslate.</value>
@@ -720,7 +723,7 @@ Log location: {1}</value>
 Only the model selections will be saved.</value>
   </data>
   <data name="OpenAICompatible" xml:space="preserve">
-    <value>OpenAI-compatible</value>
+    <value>OpenAI API</value>
   </data>
   <data name="OpenAProjectFirst" xml:space="preserve">
     <value>Open a project first.</value>
@@ -792,7 +795,7 @@ Only the model selections will be saved.</value>
     <value>Choose video</value>
   </data>
   <data name="ProjectDragAndDropAVideo.Text" xml:space="preserve">
-    <value>Drag and drop a video</value>
+    <value>動画をここにドロップ</value>
   </data>
   <data name="ProjectDropAVideoHere.Text" xml:space="preserve">
     <value>Drop a video here</value>
@@ -843,7 +846,7 @@ Only the model selections will be saved.</value>
     <value>Source</value>
   </data>
   <data name="ProjectSpeechRecognition.Text" xml:space="preserve">
-    <value>Speech recognition</value>
+    <value>Transcribe</value>
   </data>
   <data name="ProjectStopProcessing.Content" xml:space="preserve">
     <value>Stop processing</value>
@@ -855,7 +858,7 @@ Only the model selections will be saved.</value>
     <value>Subtitle files</value>
   </data>
   <data name="ProjectSubtitleLayout.Text" xml:space="preserve">
-    <value>Subtitle layout</value>
+    <value>Layout</value>
   </data>
   <data name="ProjectTotalCost.Text" xml:space="preserve">
     <value>Total cost</value>

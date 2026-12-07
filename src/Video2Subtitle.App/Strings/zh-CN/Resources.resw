@@ -234,6 +234,9 @@
   <data name="BibleTranslatedNameLabelLabel.Text" xml:space="preserve">
     <value>译名</value>
   </data>
+  <data name="BibleTermTranslationLabel.Text" xml:space="preserve">
+    <value>译名</value>
+  </data>
   <data name="BibleTranslationsUseTheNamesAndTermsListedHere.Text" xml:space="preserve">
     <value>翻译时，角色名和术语会统一用这里的译名。改动会自动保存，重译后才用到字幕里。</value>
   </data>

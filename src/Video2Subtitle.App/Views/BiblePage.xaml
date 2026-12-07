@@ -185,7 +185,7 @@
                                 <ColumnDefinition Width="{StaticResource ColAction}" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Uid="BibleSourceLabel" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock x:Uid="BibleTranslatedNameLabelLabel" Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleTermTranslationLabel" Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                             <TextBlock x:Uid="BibleNotes" Grid.Column="2" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </Grid>
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Terms, Mode=OneTime}" ItemTemplate="{StaticResource TermTemplate}" />
