@@ -306,6 +306,9 @@
   <data name="CouldnTLoadTheWaveformForThisProject" xml:space="preserve">
     <value>无法载入当前项目的波形</value>
   </data>
+  <data name="CouldnTOpenTheVideo" xml:space="preserve">
+    <value>无法打开视频</value>
+  </data>
   <data name="CouldnTOpenFileExplorerCheckTheFile" xml:space="preserve">
     <value>无法打开资源管理器，请检查文件位置。</value>
   </data>
@@ -775,6 +778,21 @@
   </data>
   <data name="ProjectCancelCloudBatchJobLabel.Text" xml:space="preserve">
     <value>取消云端批量任务</value>
+  </data>
+  <data name="ProjectBackToProject.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>返回当前项目</value>
+  </data>
+  <data name="ProjectBackToProjectLabel.Text" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="ProjectHome.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>主页</value>
+  </data>
+  <data name="ProjectHome.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>回到主页，从最近项目或其他视频切换；当前项目保持打开</value>
+  </data>
+  <data name="ProjectHomeLabel.Text" xml:space="preserve">
+    <value>主页</value>
   </data>
   <data name="ProjectChangeVideo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>更换视频</value>

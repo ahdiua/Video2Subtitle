@@ -109,6 +109,7 @@ public sealed partial class ProjectViewModel
         StartCommand.NotifyCanExecuteChanged();
         UseSettingsModelsCommand.NotifyCanExecuteChanged();
         OpenVideoCommand.NotifyCanExecuteChanged();
+        GoHomeCommand.NotifyCanExecuteChanged();
         AbandonBatchCommand.NotifyCanExecuteChanged();
         OpenOutputFolderCommand.NotifyCanExecuteChanged();
         OpenProjectFolderCommand.NotifyCanExecuteChanged();
@@ -124,16 +125,25 @@ public sealed partial class ProjectViewModel
         {
             path ??= await DesktopDialogs.FileAsync(".mkv", ".mp4", ".mov", ".avi", ".webm", ".m4v", ".ts", ".m2ts", ".wmv");
             if (path == null) return;
+            // 选中的就是当前项目：直接回去，不重新载入，也不清空日志
+            if (HasProject && string.Equals(Path.GetFullPath(path), Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase))
+            {
+                ShowHome = false;
+                return;
+            }
             if (!File.Exists(path))
             {
-                ErrorText = AppText.Get("TheVideoWasMovedOrDeletedSelectIts");
-                await DesktopDialogs.ShowAsync(AppText.Get("VideoNotFound"), ErrorText);
+                string missing = AppText.Get("TheVideoWasMovedOrDeletedSelectIts");
+                // 主页上打开失败不影响当前项目的错误区
+                if (!IsHomeVisible) ErrorText = missing;
+                await DesktopDialogs.ShowAsync(AppText.Get("VideoNotFound"), missing);
                 return;
             }
             await session!.OpenAsync(path, settings!.Current, CancellationToken.None);
             var project = session.Project!;
             var media = project.Media;
             HasProject = true;
+            ShowHome = false;
             FilePath = project.VideoPath;
             Title = Path.GetFileNameWithoutExtension(FilePath);
             DurationMs = media.DurationMs;
@@ -156,9 +166,24 @@ public sealed partial class ProjectViewModel
             ErrorText = "";
             await RefreshPlanAsync();
         }
-        catch (Exception ex) { Fail(ex); }
+        // 在主页打开失败时，项目视图的错误区看不到，改用对话框；当前项目保持不变
+        catch (Exception ex) when (!IsHomeVisible) { Fail(ex); }
+        catch (Exception ex) { await DesktopDialogs.ShowAsync(AppText.Get("CouldnTOpenTheVideo"), Describe(ex.Message, null, PipelineErrors.Classify(ex))); }
         finally { opening = false; CommandsChanged(); }
     }
+
+    private bool CanGoHome() => HasProject && CanOpen();
+
+    // 回主页只换显示，项目仍打开，校对和术语页照常可用
+    [RelayCommand(CanExecute = nameof(CanGoHome))]
+    private async Task GoHomeAsync()
+    {
+        if (!CanGoHome()) return;
+        ShowHome = true;
+        await RefreshRecentAsync();
+    }
+
+    [RelayCommand] private void ReturnToProject() => ShowHome = false;
 
     private static int LanguageIndex(string code, List<string> codes, ObservableCollection<string> labels)
     {
@@ -475,6 +500,13 @@ public sealed partial class ProjectViewModel
 
     private void Fail(string message, decimal? limit = null, PipelineFailure failure = PipelineFailure.None)
     {
+        string detail = Describe(message, limit, failure);
+        ErrorText = detail;
+        Append(last == null ? AppText.Get("Project") : WorkspaceProgress.Name(last.Stage), detail, true);
+    }
+
+    private string Describe(string message, decimal? limit, PipelineFailure failure)
+    {
         string detail = Safe(message);
         if (failure == PipelineFailure.ProjectBusy) detail = AppText.Get("AnotherProcessIsWorkingOnThisProjectWait");
         else if (failure == PipelineFailure.Budget)
@@ -490,8 +522,7 @@ public sealed partial class ProjectViewModel
                 PipelineFailure.CompatibleKey => settings!.Current.OpenAiCompatible.CurrentKey,
                 _ => settings!.Current.OpenRouterKeyRef
             }));
-        ErrorText = detail;
-        Append(last == null ? AppText.Get("Project") : WorkspaceProgress.Name(last.Stage), detail, true);
+        return detail;
     }
     private void SetOutputs(string[] files)
     {

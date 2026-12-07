@@ -306,6 +306,9 @@
   <data name="CouldnTLoadTheWaveformForThisProject" xml:space="preserve">
     <value>Couldn’t load the waveform for this project</value>
   </data>
+  <data name="CouldnTOpenTheVideo" xml:space="preserve">
+    <value>Couldn't open the video</value>
+  </data>
   <data name="CouldnTOpenFileExplorerCheckTheFile" xml:space="preserve">
     <value>Couldn’t open File Explorer. Check the file location.</value>
   </data>
@@ -775,6 +778,21 @@ Only the model selections will be saved.</value>
   </data>
   <data name="ProjectCancelCloudBatchJobLabel.Text" xml:space="preserve">
     <value>Cancel cloud batch job</value>
+  </data>
+  <data name="ProjectBackToProject.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back to current project</value>
+  </data>
+  <data name="ProjectBackToProjectLabel.Text" xml:space="preserve">
+    <value>Back to</value>
+  </data>
+  <data name="ProjectHome.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="ProjectHome.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Go to the home page to switch to a recent project or another video. This project stays open.</value>
+  </data>
+  <data name="ProjectHomeLabel.Text" xml:space="preserve">
+    <value>Home</value>
   </data>
   <data name="ProjectChangeVideo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Change video</value>

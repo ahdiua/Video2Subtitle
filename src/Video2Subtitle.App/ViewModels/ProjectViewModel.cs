@@ -41,8 +41,14 @@ public sealed record ProjectLogLine(string Time, string Stage, string Message, b
 
 public sealed partial class ProjectViewModel : ObservableObject
 {
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHomeVisible))]
     public partial bool HasProject { get; set; }
+
+    /// <summary>已打开项目时临时回到主页（最近项目），项目本身保持打开。</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHomeVisible))]
+    public partial bool ShowHome { get; set; }
+
+    public bool IsHomeVisible => !HasProject || ShowHome;
 
     [ObservableProperty]
     public partial string Title { get; set; } = "";

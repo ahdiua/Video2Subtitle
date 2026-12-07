@@ -108,7 +108,7 @@
 
     <Grid>
         <!-- ============ 已打开项目 ============ -->
-        <Grid Visibility="{x:Bind app:Ui.Show(ViewModel.HasProject), Mode=OneWay}">
+        <Grid Visibility="{x:Bind app:Ui.Hide(ViewModel.IsHomeVisible), Mode=OneWay}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="340" />
@@ -116,6 +116,13 @@
 
             <ScrollViewer>
                 <StackPanel Padding="48,32,48,48" MaxWidth="1200" HorizontalAlignment="Stretch">
+                    <!-- 回主页换项目：只切换显示，项目保持打开。负边距让箭头与标题左缘对齐 -->
+                    <Button x:Uid="ProjectHome" Margin="-10,-10,0,6" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.GoHomeCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE72B;" FontSize="12" />
+                            <TextBlock x:Uid="ProjectHomeLabel" FontSize="13" />
+                        </StackPanel>
+                    </Button>
                     <TextBlock Style="{StaticResource V2sDisplayTextStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" MaxLines="2" TextTrimming="CharacterEllipsis" />
 
                     <Grid Margin="0,12,0,0" ColumnSpacing="24">
@@ -379,50 +386,66 @@
             </Grid>
         </Grid>
 
-        <!-- ============ 空状态 ============ -->
-        <ScrollViewer Visibility="{x:Bind app:Ui.Hide(ViewModel.HasProject), Mode=OneWay}">
-            <StackPanel Width="640" HorizontalAlignment="Center" Padding="0,88,0,48">
-                <!-- 一块暗着的银幕，下三分之一是一行双语字幕：译文在上（淡青）、原文在下（日文） -->
-                <Border
-                    x:Name="EmptyScreen"
-                    Height="360"
-                    CornerRadius="6"
-                    Background="{ThemeResource V2sLayer1Brush}"
-                    BorderBrush="{ThemeResource V2sStrokeBrush}"
-                    BorderThickness="1">
-                    <StackPanel VerticalAlignment="Bottom" Margin="24,0,24,44" Spacing="6">
-                        <TextBlock x:Uid="ProjectDropAVideoHere"
-                            HorizontalAlignment="Center"
-                            FontSize="26"
-                            FontWeight="Medium"
-                            Foreground="{ThemeResource V2sCyanBrush}" />
-                        <TextBlock x:Uid="ProjectDragAndDropAVideo"
-                            HorizontalAlignment="Center"
-                            FontFamily="{StaticResource V2sJaFont}"
-                            FontSize="16"
-                            Foreground="{ThemeResource V2sInkPrimaryBrush}" />
+        <!-- ============ 主页：没打开项目时的空状态，或从项目回到这里换项目 ============ -->
+        <ScrollViewer Visibility="{x:Bind app:Ui.Show(ViewModel.IsHomeVisible), Mode=OneWay}">
+            <Grid>
+                <!-- 项目仍打开着：左上角回到它，位置与项目页的「主页」按钮相同 -->
+                <Button x:Uid="ProjectBackToProject"
+                    Margin="38,22,0,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Style="{StaticResource V2sQuietButtonStyle}"
+                    Command="{x:Bind ViewModel.ReturnToProjectCommand}"
+                    Visibility="{x:Bind app:Ui.Show(ViewModel.HasProject), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Uid="ProjectBackToProjectLabel" FontSize="13" />
+                        <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" MaxWidth="320" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource V2sInkPrimaryBrush}" />
+                        <FontIcon Glyph="&#xE72A;" FontSize="12" />
                     </StackPanel>
-                </Border>
-                <TextBlock x:Uid="ProjectAfterOpeningAVideoCheckTheAudioTrack"
-                    Margin="0,20,0,0"
-                    HorizontalAlignment="Center"
-                    Style="{StaticResource V2sSecondaryTextStyle}" />
-                <Button x:Uid="ProjectChooseVideo"
-                    Margin="0,20,0,0"
-                    HorizontalAlignment="Center"
-                    Style="{StaticResource V2sPrimaryButtonStyle}"
-                    Command="{x:Bind ViewModel.OpenVideoCommand}" />
+                </Button>
+                <StackPanel Width="640" HorizontalAlignment="Center" Padding="0,88,0,48">
+                    <!-- 一块暗着的银幕，下三分之一是一行双语字幕：译文在上（淡青）、原文在下（日文） -->
+                    <Border
+                        x:Name="EmptyScreen"
+                        Height="360"
+                        CornerRadius="6"
+                        Background="{ThemeResource V2sLayer1Brush}"
+                        BorderBrush="{ThemeResource V2sStrokeBrush}"
+                        BorderThickness="1">
+                        <StackPanel VerticalAlignment="Bottom" Margin="24,0,24,44" Spacing="6">
+                            <TextBlock x:Uid="ProjectDropAVideoHere"
+                                HorizontalAlignment="Center"
+                                FontSize="26"
+                                FontWeight="Medium"
+                                Foreground="{ThemeResource V2sCyanBrush}" />
+                            <TextBlock x:Uid="ProjectDragAndDropAVideo"
+                                HorizontalAlignment="Center"
+                                FontFamily="{StaticResource V2sJaFont}"
+                                FontSize="16"
+                                Foreground="{ThemeResource V2sInkPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Uid="ProjectAfterOpeningAVideoCheckTheAudioTrack"
+                        Margin="0,20,0,0"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource V2sSecondaryTextStyle}" />
+                    <Button x:Uid="ProjectChooseVideo"
+                        Margin="0,20,0,0"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource V2sPrimaryButtonStyle}"
+                        Command="{x:Bind ViewModel.OpenVideoCommand}" />
 
-                <TextBlock x:Uid="ProjectRecentProjects" Margin="0,64,0,6" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
-                <Rectangle Style="{StaticResource V2sHairlineStyle}" />
-                <ListView
-                    ItemsSource="{x:Bind ViewModel.Recent, Mode=OneTime}"
-                    ItemTemplate="{StaticResource RecentTemplate}"
-                    SelectionMode="None"
-                    IsItemClickEnabled="True"
-                    ItemClick="Recent_ItemClick"
-                    Margin="-16,0" />
-            </StackPanel>
+                    <TextBlock x:Uid="ProjectRecentProjects" Margin="0,64,0,6" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                    <Rectangle Style="{StaticResource V2sHairlineStyle}" />
+                    <ListView
+                        ItemsSource="{x:Bind ViewModel.Recent, Mode=OneTime}"
+                        ItemTemplate="{StaticResource RecentTemplate}"
+                        SelectionMode="None"
+                        IsItemClickEnabled="True"
+                        ItemClick="Recent_ItemClick"
+                        Margin="-16,0" />
+                </StackPanel>
+            </Grid>
         </ScrollViewer>
 
         <!-- 拖放提示 -->
