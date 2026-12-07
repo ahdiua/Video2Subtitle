@@ -16,6 +16,8 @@ public sealed record LlmRequest(LlmRoute Route, string System, string User, int 
     string? CorrelationId = null)
 {
     public LlmCostBudget? Budget { get; init; }
+    // 发送前通知诊断调用方，换区重试时使用新的实际目标。
+    public Action<Uri>? ReportEndpoint { get; init; }
 }
 
 /// <summary>Input 包含 Cached，Output 与 Thoughts 分开计数。</summary>

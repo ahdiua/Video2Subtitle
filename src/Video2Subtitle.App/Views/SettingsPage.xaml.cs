@@ -12,7 +12,7 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
-        sections = [SectionAppearance, SectionStt, SectionLlm, SectionTiming, SectionTools];
+        sections = [SectionAppearance, SectionStt, SectionLlm, SectionTiming, SectionTools, SectionNetwork];
 
         Loaded += (_, _) =>
         {

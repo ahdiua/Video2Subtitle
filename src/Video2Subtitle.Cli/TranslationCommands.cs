@@ -28,7 +28,7 @@ internal static class TranslationCommands
         {
             try
             {
-                var settings = await new SettingsStore().LoadAsync(ct);
+                var settings = await CliSettings.LoadAsync(ct);
                 if (r.GetValue(root) is string folder) settings = settings with { ProjectsRoot = Path.GetFullPath(folder) };
                 var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                 string path = r.GetValue(video)!;
@@ -85,7 +85,7 @@ internal static class TranslationCommands
         command.SetAction(async (r, ct) =>
         {
             var timer = Stopwatch.StartNew();
-            var settings = await (settingsStore ?? new SettingsStore()).LoadAsync(ct);
+            var settings = await (settingsStore?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
             var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
             string source = r.GetValue(video)!;
             string prefix = Guid.NewGuid().ToString("N");
@@ -191,7 +191,7 @@ internal static class TranslationCommands
         {
             try
             {
-                var settings = await new SettingsStore().LoadAsync(ct);
+                var settings = await CliSettings.LoadAsync(ct);
                 var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                 await new ProjectTranslation(store, settings).AbandonBatchAsync(r.GetValue(source)!, r.GetValue(display)!,
                     r.GetValue(absent), Console.WriteLine, ct);
@@ -209,7 +209,7 @@ internal static class TranslationCommands
             {
                 try
                 {
-                    var settings = await new SettingsStore().LoadAsync(ct);
+                    var settings = await CliSettings.LoadAsync(ct);
                     var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                     var found = await new ProjectTranslation(store, settings).ManageBatchAsync(r.GetValue(video)!, cancel,
                         r.GetValue(job), Console.WriteLine, ct);

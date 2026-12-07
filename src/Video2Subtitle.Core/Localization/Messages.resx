@@ -1284,4 +1284,34 @@
   <data name="WholeFilmImpact" xml:space="preserve">
     <value>影响全片，涉及 {0} 条字幕，其中 {1} 条是人工译文</value>
   </data>
+  <data name="ProxyInvalidMode" xml:space="preserve">
+    <value>代理配置无效，请重新选择代理模式。</value>
+  </data>
+  <data name="ProxyInvalidHost" xml:space="preserve">
+    <value>代理主机为空或无效，请输入 host:port。</value>
+  </data>
+  <data name="ProxyInvalidPort" xml:space="preserve">
+    <value>代理端口必须是 1–65535 之间的整数。</value>
+  </data>
+  <data name="ProxyIpv6Brackets" xml:space="preserve">
+    <value>IPv6 代理地址需要方括号，例如 [::1]:1080。</value>
+  </data>
+  <data name="ProxySchemeMismatch" xml:space="preserve">
+    <value>代理协议与模式不符。HTTP 接受 http://，SOCKS5 接受 socks5:// 或 socks5h://。</value>
+  </data>
+  <data name="ProxyAuthenticationUnsupported" xml:space="preserve">
+    <value>暂不支持代理认证，请移除代理地址中的用户名和密码。</value>
+  </data>
+  <data name="ProxyUnexpectedPath" xml:space="preserve">
+    <value>代理地址不能包含路径、查询串或片段。</value>
+  </data>
+  <data name="ProxyDirect" xml:space="preserve">
+    <value>直连</value>
+  </data>
+  <data name="ProxySystemStatus" xml:space="preserve">
+    <value>跟随系统（{0}）</value>
+  </data>
+  <data name="ProxyResolutionFailed" xml:space="preserve">
+    <value>无法确定系统代理，请检查网络代理配置。</value>
+  </data>
 </root>

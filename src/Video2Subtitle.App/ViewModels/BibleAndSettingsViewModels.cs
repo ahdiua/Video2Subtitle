@@ -128,7 +128,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string[] InterfaceLanguages { get; } = [AppText.Get("FollowSystem"), AppText.Get("NativeChinese"), AppText.Get("NativeEnglish")];
     public string[] Sections { get; } = [AppText.Get("Appearance"), AppText.Get("SpeechRecognition"),
-        AppText.Get("LanguageModels"), AppText.Get("SegmentationTiming"), AppText.Get("ExternalTools")];
+        AppText.Get("LanguageModels"), AppText.Get("SegmentationTiming"), AppText.Get("ExternalTools"), AppText.Get("Network")];
     [ObservableProperty]
     public partial int LanguageIndex { get; set; }
 

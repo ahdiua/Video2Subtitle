@@ -30,7 +30,7 @@ internal sealed class TranscribeCommand : IProgress<TranscriptionProgress>
         {
             if (args.GetValue(minutes) is < 2 or > 10 || args.GetValue(concurrency) < 1)
                 throw new ArgumentException("块长需在 2–10 分钟之间，并发数至少为 1");
-            var settings = await new SettingsStore().LoadAsync(ct);
+            var settings = await CliSettings.LoadAsync(ct);
             var tools = new ToolLocator(settings);
             var runner = new ProcessRunner();
             var store = new ProjectStore(settings, new MediaProbe(tools, runner));

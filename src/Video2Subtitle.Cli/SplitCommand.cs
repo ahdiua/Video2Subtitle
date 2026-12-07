@@ -44,7 +44,7 @@ internal static class SplitCommand
         var command = new Command("split", "按预切、模型建议和硬约束断句") { video, preset, format, noLlm, force, dump, maxCost };
         command.SetAction(async (r, ct) =>
         {
-            var settings = await new SettingsStore().LoadAsync(ct);
+            var settings = await CliSettings.LoadAsync(ct);
             var service = Service(settings);
             Preset? selected = r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null;
             var result = await service.RunAsync(r.GetValue(video)!, selected, r.GetValue(noLlm),

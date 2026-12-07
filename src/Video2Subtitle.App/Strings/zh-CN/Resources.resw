@@ -1463,4 +1463,37 @@
   <data name="YourProgressIsSavedYouCanResumeNext" xml:space="preserve">
     <value>进度已保存，下次打开可从中断处继续。批量任务会继续在云端运行。</value>
   </data>
+  <data name="Network" xml:space="preserve">
+    <value>网络</value>
+  </data>
+  <data name="ProxyNone" xml:space="preserve">
+    <value>不使用代理</value>
+  </data>
+  <data name="ProxyHttp" xml:space="preserve">
+    <value>HTTP</value>
+  </data>
+  <data name="ProxySocks5" xml:space="preserve">
+    <value>SOCKS5</value>
+  </data>
+  <data name="SettingsProxyMode.Text" xml:space="preserve">
+    <value>代理模式</value>
+  </data>
+  <data name="SettingsProxyAddress.Text" xml:space="preserve">
+    <value>代理地址</value>
+  </data>
+  <data name="SettingsProxyAddressInput.PlaceholderText" xml:space="preserve">
+    <value>例如 127.0.0.1:7890</value>
+  </data>
+  <data name="SettingsProxyDnsHint.Text" xml:space="preserve">
+    <value>SOCKS5 由代理服务器解析目标域名，本机不查询目标域名的 DNS。</value>
+  </data>
+  <data name="SettingsProxyLoopbackHint.Text" xml:space="preserve">
+    <value>使用 HTTP 或 SOCKS5 代理时，本机环回地址（localhost、127.0.0.0/8、::1）直连。</value>
+  </data>
+  <data name="SettingsNetwork.Text" xml:space="preserve">
+    <value>网络</value>
+  </data>
+  <data name="ProxyDraftNotApplied" xml:space="preserve">
+    <value>{0}当前仍在使用：{1}</value>
+  </data>
 </root>

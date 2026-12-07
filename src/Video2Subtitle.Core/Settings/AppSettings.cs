@@ -116,6 +116,7 @@ public sealed record AppSettings
 {
     public int ThemeIndex { get; init; }
     public InterfaceLanguage InterfaceLanguage { get; init; } = InterfaceLanguage.System;
+    public ProxySettings Proxy { get; init; } = new();
     public decimal MaxCostPerRun { get; init; }
     public bool MpvDisableUpscale { get; init; } = true;
     public TranslationMode TranslationMode { get; init; } = TranslationMode.Realtime;

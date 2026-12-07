@@ -33,6 +33,17 @@ public sealed class SettingsStore(string? filePath = null)
                 Split = LlmRoute.SplitDefault };
             var defaults = JsonSerializer.SerializeToNode(existingDefaults, V2sJsonContext.Default.AppSettings)!.AsObject();
             FillMissing(root, defaults);
+            // 单独读取代理。手改成未知模式或错误的 JSON 类型时，仍能打开设置页修复。
+            ProxySettings proxy;
+            // 显式写了代理却缺少模式时不能退回跟随系统：系统可能直连。
+            try
+            {
+                proxy = root["proxy"] is JsonObject configured && configured.Any(p => p.Key.Equals("mode", StringComparison.OrdinalIgnoreCase))
+                    ? configured.Deserialize(V2sJsonContext.Default.ProxySettings) ?? ProxySettings.Invalid
+                    : ProxySettings.Invalid;
+            }
+            catch (JsonException) { proxy = ProxySettings.Invalid; }
+            root.Remove("proxy");
             foreach (string preset in new[] { "anime", "lecture" })
                 if (root[preset] is JsonObject options) FillMissing(options, defaults[preset]!.AsObject());
             if (root["vertex"] is not JsonObject configuredVertex) throw new JsonException(Messages.VertexSettingsMustBeAJSONObject);
@@ -53,7 +64,7 @@ public sealed class SettingsStore(string? filePath = null)
             settings.Translate.ValidateServiceTier();
             settings.Analyze.ValidateServiceTier();
             settings.Split.ValidateServiceTier();
-            return settings;
+            return settings with { Proxy = proxy };
         }
         catch (FileNotFoundException) { return new(); }
         catch (DirectoryNotFoundException) { return new(); }
@@ -61,6 +72,7 @@ public sealed class SettingsStore(string? filePath = null)
 
     public Task SaveAsync(AppSettings settings, CancellationToken ct)
     {
+        settings = settings with { Proxy = settings.Proxy.Normalize() };
         settings.OpenAiCompatible.Validate(settings.Translate.Provider == LlmProvider.OpenAiCompatible ||
             settings.Analyze.Provider == LlmProvider.OpenAiCompatible || settings.Split.Provider == LlmProvider.OpenAiCompatible);
         return AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);

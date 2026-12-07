@@ -696,6 +696,35 @@
                         </StackPanel>
                     </Grid>
                 </StackPanel>
+
+                <!-- 网络 -->
+                <StackPanel x:Name="SectionNetwork" Spacing="22">
+                    <TextBlock x:Uid="SettingsNetwork" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="SettingsProxyMode" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,13,0,0" />
+                        <RadioButtons Grid.Column="1" MaxColumns="4" ItemsSource="{x:Bind ViewModel.ProxyModes, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.ProxyModeIndex, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Uid="SettingsProxyAddress" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsProxyDnsHint" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBox x:Uid="SettingsProxyAddressInput" FontFamily="{StaticResource V2sMonoFont}" FontSize="13"
+                                Text="{x:Bind ViewModel.ProxyAddress, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.ProxyAddressEnabled, Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind ViewModel.ProxyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="SettingsProxyLoopbackHint" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

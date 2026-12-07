@@ -81,6 +81,9 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
 - **外部进程**：ffmpeg、mpv 等外部进程统一走 `ProcessRunner`。参数用 `ArgumentList` 传，stdout 和 stderr 异步读完，取消时结束整个进程树。
 - **JSON**：用 System.Text.Json 源生成（`V2sJsonContext`）。项目文件用 `AtomicJson` 原子写入。
 - **HTTP**：`HttpClient` 复用。Vertex、AI Studio、OpenRouter 和 OpenAI 兼容端点都直接用 HTTP 调用，不依赖各家的 SDK；服务账号认证用 Google.Apis.Auth。OpenRouter 和兼容端点共用 `Llm/ChatCompletionsClient` 的请求体和用量解析。
+  - **代理**：App 和联网的 CLI 命令启动时调用 `NetworkProxy.Install`，把它设为 `HttpClient.DefaultProxy`。它每次请求时读取当前设置，所以新建的 handler 要保持 `UseProxy = true`、`Proxy = null`，不要自带代理。
+  - SocketsHttpHandler 会吞掉 `IWebProxy` 抛出的异常并改为直连，所以 `NetworkProxy` 从不抛异常；配置无效时返回一个不支持的代理协议，让请求失败。
+  - 测试里不要修改全局的 `DefaultProxy`，直接把 `NetworkProxy` 传给 handler，用环回 `TcpListener` 检查 SOCKS5 握手和 HTTP CONNECT。
 - **密钥**：
   - 只从环境变量、设置里的 `env:` 引用或 DPAPI 密文读取。
   - 不要写进代码、日志、测试夹具或提交内容。

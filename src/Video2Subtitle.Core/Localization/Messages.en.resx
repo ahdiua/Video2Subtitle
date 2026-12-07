@@ -1284,4 +1284,34 @@
   <data name="WholeFilmImpact" xml:space="preserve">
     <value>Affects the entire video. Affected cues: {0}. Manually edited: {1}</value>
   </data>
+  <data name="ProxyInvalidMode" xml:space="preserve">
+    <value>Invalid proxy configuration. Select a proxy mode.</value>
+  </data>
+  <data name="ProxyInvalidHost" xml:space="preserve">
+    <value>The proxy host is missing or invalid. Enter host:port.</value>
+  </data>
+  <data name="ProxyInvalidPort" xml:space="preserve">
+    <value>The proxy port must be an integer from 1 to 65535.</value>
+  </data>
+  <data name="ProxyIpv6Brackets" xml:space="preserve">
+    <value>Enclose the IPv6 proxy host in brackets, for example [::1]:1080.</value>
+  </data>
+  <data name="ProxySchemeMismatch" xml:space="preserve">
+    <value>The proxy scheme does not match the mode. Use http:// for HTTP, or socks5:// or socks5h:// for SOCKS5.</value>
+  </data>
+  <data name="ProxyAuthenticationUnsupported" xml:space="preserve">
+    <value>Proxy authentication is unsupported. Remove the username and password from the proxy address.</value>
+  </data>
+  <data name="ProxyUnexpectedPath" xml:space="preserve">
+    <value>The proxy address cannot contain a path, query string or fragment.</value>
+  </data>
+  <data name="ProxyDirect" xml:space="preserve">
+    <value>Direct connection</value>
+  </data>
+  <data name="ProxySystemStatus" xml:space="preserve">
+    <value>System ({0})</value>
+  </data>
+  <data name="ProxyResolutionFailed" xml:space="preserve">
+    <value>Could not determine the system proxy. Check your proxy configuration.</value>
+  </data>
 </root>

@@ -33,13 +33,15 @@ public partial class App : Application
         if (store != null)
         {
             try { initial = await store.LoadAsync(CancellationToken.None); }
-            catch (Exception ex) { loadError = ex; store = null; }
+            catch (Exception ex) { loadError = ex; store = null; initial = initial with { Proxy = ProxySettings.Invalid }; }
         }
         string language = Core.Localization.UiCulture.Resolve(initial.InterfaceLanguage, CultureInfo.CurrentUICulture.Name,
             Environment.GetEnvironmentVariable("V2S_LANG"));
         Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
         Core.Localization.UiCulture.Set(language);
+        var proxy = NetworkProxy.Install(initial.Proxy);
         settings = new(store, initial);
+        settings.Changed += () => proxy.Update(settings.Current.Proxy);
         settings.SaveFailed += Report;
         services = new ServiceCollection()
             .AddSingleton(settings)
@@ -66,7 +68,7 @@ public partial class App : Application
                 new ProjectViewModel(settings, sp.GetRequiredService<ProjectSession>(), sp.GetRequiredService<PipelineHost>()))
             .AddSingleton(sp =>
             {
-                if (!demo) return new SettingsViewModel(settings, sp.GetRequiredService<ConnectionTester>());
+                if (!demo) return new SettingsViewModel(settings, sp.GetRequiredService<ConnectionTester>(), proxy);
                 var sample = SampleData.Settings();
                 sample.ThemeIndex = Environment.GetEnvironmentVariable("V2S_THEME") == "Light" ? 1 : 0;
                 return sample;

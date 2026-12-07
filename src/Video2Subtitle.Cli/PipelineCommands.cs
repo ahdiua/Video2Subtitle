@@ -38,7 +38,7 @@ internal static class PipelineCommands
         {
             try
             {
-                var settings = await new SettingsStore().LoadAsync(ct);
+                var settings = await CliSettings.LoadAsync(ct);
                 if (r.GetValue(root) is string folder) settings = settings with { ProjectsRoot = Path.GetFullPath(folder) };
                 var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                 string path = r.GetValue(video)!;

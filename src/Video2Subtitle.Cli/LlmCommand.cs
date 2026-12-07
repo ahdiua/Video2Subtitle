@@ -25,7 +25,8 @@ internal static class LlmCommand
             AppSettings? settings = null;
             try
             {
-                settings = await (store ?? new SettingsStore()).LoadAsync(ct);
+                settings = await (store?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
+                settings.Proxy.Normalize();
                 var selected = args.GetValue(route) switch
                 {
                     "translate" => settings.Translate, "analyze" => settings.Analyze, "split" => settings.Split,
@@ -47,14 +48,22 @@ internal static class LlmCommand
                     settings = settings with { Vertex = settings.Vertex with { Location = region, FallbackLocations = [] } };
                 }
                 selected = settings.OpenAiCompatible.Bind(selected);
+                var proxy = HttpClient.DefaultProxy as NetworkProxy ?? new NetworkProxy(settings.Proxy, HttpClient.DefaultProxy);
+                string? previousProxy = null;
+                void Print(string line) => args.InvocationConfiguration.Output.WriteLine(SettingsChecks.Redact(line, settings, summarize: false));
+                void ReportProxy(Uri destination)
+                {
+                    string status = proxy.Describe(destination);
+                    if (status != previousProxy) Print($"代理：{status}");
+                    previousProxy = status;
+                }
                 var request = new LlmRequest(selected, "请把三句日语台词译成简洁自然的简体中文字幕。保留编号。没有识别错误时 src_fix 为 null。",
                     "1. おはよう。\n2. ちょっと待って。\n3. また明日。", 8192, LlmPurpose.Ping)
-                    { Budget = LlmCostBudget.FromLimits(null, settings.MaxCostPerRun) };
+                    { Budget = LlmCostBudget.FromLimits(null, settings.MaxCostPerRun), ReportEndpoint = ReportProxy };
                 var result = await (client ?? new LlmRouter(settings)).GenerateJsonAsync(request, LlmSchema.TranslationItems, PingJson.Default.PingOutput, ct);
                 var items = result.Value.Items.OrderBy(item => item.Id).ToArray();
                 if (!items.Select(item => item.Id).SequenceEqual([1, 2, 3]) || items.Any(item => string.IsNullOrWhiteSpace(item.Zh)))
                     throw new InvalidDataException("ping 响应缺少三句有效译文或编号不符");
-                void Print(string line) => args.InvocationConfiguration.Output.WriteLine(SettingsChecks.Redact(line, settings, summarize: false));
                 foreach (var item in items)
                     Print($"{item.Id}. {item.Zh}" + (item.SourceFix == null ? "" : $"（原文修正 {item.SourceFix}）"));
                 var usage = result.Usage;
@@ -77,7 +86,7 @@ internal static class LlmCommand
         var models = new Command("models", "获取 OpenAI 兼容端点的模型列表");
         models.SetAction(async (args, ct) =>
         {
-            var settings = await (store ?? new SettingsStore()).LoadAsync(ct);
+            var settings = await (store?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
             var result = await (tester ?? new ConnectionTester(ModelListHttp)).OpenAiModelsAsync(settings.OpenAiCompatible, ct);
             if (!result.Success || result.Models.Length == 0)
                 (result.Success ? args.InvocationConfiguration.Output : args.InvocationConfiguration.Error).WriteLine(result.Message);

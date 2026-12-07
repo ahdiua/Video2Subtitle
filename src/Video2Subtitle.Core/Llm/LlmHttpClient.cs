@@ -109,6 +109,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         try
         {
             endpoint = await EndpointAsync(request.Route, location, timeout.Token);
+            request.ReportEndpoint?.Invoke(endpoint.Uri);
             message.Method = HttpMethod.Post;
             message.RequestUri = endpoint.Uri;
             message.Content = new StringContent(payload, Encoding.UTF8, "application/json");

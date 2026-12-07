@@ -28,7 +28,7 @@ public sealed partial class LlmClientTests
     [Fact]
     public async Task PingPrintsObservedTierAndLatencyForExplicitAiStudioRoute()
     {
-        var settings = StudioSettings();
+        var settings = StudioSettings() with { Proxy = new(ProxyMode.Socks5, "127.0.0.1:7890") };
         var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
         await store.SaveAsync(settings, Ct);
         using var http = new HttpClient(new Handler(async (msg, ct) =>
@@ -48,6 +48,7 @@ public sealed partial class LlmClientTests
         var args = cli.Parse("llm ping --route aistudio:gemini-4-argon:MEDIUM:priority");
         Assert.Equal(0, await args.InvokeAsync(new() { Output = output, Error = output }, Ct));
         Assert.Contains("请求档位 Priority，实际档位 standard", output.ToString());
+        Assert.Contains("代理：SOCKS5 127.0.0.1:7890", output.ToString());
         Assert.Contains("耗时", output.ToString());
         Assert.DoesNotContain(key, output.ToString());
     }

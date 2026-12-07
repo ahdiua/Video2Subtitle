@@ -1463,4 +1463,37 @@ Only the model selections will be saved.</value>
   <data name="YourProgressIsSavedYouCanResumeNext" xml:space="preserve">
     <value>Your progress is saved. You can resume next time. Batch jobs will continue in the cloud.</value>
   </data>
+  <data name="Network" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="ProxyNone" xml:space="preserve">
+    <value>No proxy</value>
+  </data>
+  <data name="ProxyHttp" xml:space="preserve">
+    <value>HTTP</value>
+  </data>
+  <data name="ProxySocks5" xml:space="preserve">
+    <value>SOCKS5</value>
+  </data>
+  <data name="SettingsProxyMode.Text" xml:space="preserve">
+    <value>Proxy mode</value>
+  </data>
+  <data name="SettingsProxyAddress.Text" xml:space="preserve">
+    <value>Proxy address</value>
+  </data>
+  <data name="SettingsProxyAddressInput.PlaceholderText" xml:space="preserve">
+    <value>e.g. 127.0.0.1:7890</value>
+  </data>
+  <data name="SettingsProxyDnsHint.Text" xml:space="preserve">
+    <value>With SOCKS5, the proxy server resolves destination names. Your device does not look them up.</value>
+  </data>
+  <data name="SettingsProxyLoopbackHint.Text" xml:space="preserve">
+    <value>With HTTP or SOCKS5, loopback addresses (localhost, 127.0.0.0/8 and ::1) connect directly.</value>
+  </data>
+  <data name="SettingsNetwork.Text" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="ProxyDraftNotApplied" xml:space="preserve">
+    <value>{0} Still using: {1}</value>
+  </data>
 </root>

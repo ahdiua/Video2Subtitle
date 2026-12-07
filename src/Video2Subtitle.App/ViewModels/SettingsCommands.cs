@@ -12,8 +12,17 @@ public sealed partial class SettingsViewModel
 {
     private readonly WorkspaceSettings? service;
     private readonly ConnectionTester? tester;
+    private readonly NetworkProxy? proxy;
     private CancellationTokenSource? checks;
+    private CancellationTokenSource? connectionCheck;
     private int connectionVersion;
+    public string[] ProxyModes { get; } = [AppText.Get("FollowSystem"), AppText.Get("ProxyNone"),
+        AppText.Get("ProxyHttp"), AppText.Get("ProxySocks5")];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ProxyAddressEnabled))]
+    public partial int ProxyModeIndex { get; set; }
+    [ObservableProperty] public partial string ProxyAddress { get; set; } = "";
+    public bool ProxyAddressEnabled => (ProxyMode)ProxyModeIndex is ProxyMode.Http or ProxyMode.Socks5;
+    [ObservableProperty] public partial string ProxyStatus { get; private set; } = "";
     public string[] PlayerModes { get; } = [AppText.Get("EmbeddedReviewMode"), AppText.Get("ExternalMpvWindow")];
     public string PlayerModeDescription => AppText.Get("EmbeddedModeLoadsTheVideoInReviewIf");
     [ObservableProperty] public partial int PlayerModeIndex { get; set; }
@@ -37,10 +46,13 @@ public sealed partial class SettingsViewModel
 
     public SettingsViewModel() { }
 
-    internal SettingsViewModel(WorkspaceSettings service, ConnectionTester tester)
+    internal SettingsViewModel(WorkspaceSettings service, ConnectionTester tester, NetworkProxy proxy)
     {
-        (this.service, this.tester) = (service, tester);
+        (this.service, this.tester, this.proxy) = (service, tester, proxy);
         var s = service.Current;
+        ProxyModeIndex = (int)s.Proxy.Mode;
+        ProxyAddress = s.Proxy.Address ?? "";
+        ProxyStatus = proxy.Describe(NetworkProxy.AiStudioAddress);
         ThemeIndex = s.ThemeIndex;
         LanguageIndex = (int)s.InterfaceLanguage;
         OpenRouterKeyRef = s.OpenRouterKeyRef.Reference ?? "";
@@ -101,7 +113,13 @@ public sealed partial class SettingsViewModel
     private async void FieldChanged(object? sender, PropertyChangedEventArgs args)
     {
         string? name = args.PropertyName;
-        if (syncingEndpointFields || name == null || name.EndsWith("Error") || name.EndsWith("Status") || name is nameof(IsTesting) or nameof(IsBatchTranslation)) return;
+        if (syncingEndpointFields || name == null || name.EndsWith("Error") || name.EndsWith("Status") ||
+            name is nameof(IsTesting) or nameof(IsBatchTranslation) or nameof(ProxyAddressEnabled)) return;
+        if (name is nameof(ProxyModeIndex) or nameof(ProxyAddress))
+        {
+            if (ApplyProxy()) await TestConnectionsAsync(CancellationToken.None);
+            return;
+        }
         if (name is nameof(OpenAiBaseUrl) or nameof(OpenAiKeyRef))
         {
             ++modelListVersion;
@@ -112,6 +130,33 @@ public sealed partial class SettingsViewModel
         if (name is nameof(OpenRouterKeyRef) or nameof(AiStudioKeyRef) or nameof(VertexCredentialsPath) or nameof(VertexProjectId)
             or nameof(FfmpegPath) or nameof(FfprobePath) or nameof(MpvPath) or nameof(LibMpvPath) or nameof(ProjectsRoot))
             await RefreshChecksAsync();
+    }
+
+    private bool ApplyProxy()
+    {
+        if (service == null || service.IsClosing || ProxyModeIndex < 0) return false;
+        var previous = service.Current.Proxy;
+        // 禁用地址框时沿用上次提交的地址，不保存尚未通过校验的草稿。
+        var draft = new ProxySettings((ProxyMode)ProxyModeIndex, ProxyAddressEnabled ? ProxyAddress : previous.Address);
+        ProxySettings next;
+        try { next = draft.Normalize(); }
+        catch (ArgumentException ex)
+        {
+            // 草稿无效时仍按上次的有效配置联网，状态里写明，避免误以为新代理已生效。
+            ProxyStatus = AppText.Format("ProxyDraftNotApplied", ex.Message, proxy!.Describe(NetworkProxy.AiStudioAddress));
+            return false;
+        }
+        bool changed = previous != next;
+        if (changed)
+        {
+            service.Update(service.Current with { Proxy = next }, service.RunError);
+            ++modelListVersion;
+            DisplayModels([]);
+        }
+        ProxyStatus = proxy!.Describe(NetworkProxy.AiStudioAddress);
+        // 规范化回显触发的第二次通知会看到相同快照，不会重复检查。
+        ProxyAddress = next.Address;
+        return changed;
     }
 
     private void ValidateMode(AppSettings proposed)
@@ -229,22 +274,29 @@ public sealed partial class SettingsViewModel
     }
 
     [RelayCommand]
-    private async Task TestConnectionsAsync()
+    private async Task TestConnectionsAsync(CancellationToken ct)
     {
-        if (service == null || IsTesting) return;
+        if (service == null) return;
+        connectionCheck?.Cancel();
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        connectionCheck = source;
         IsTesting = true;
         checks?.Cancel();
         int version = ++connectionVersion;
         try
         {
             var s = service.Current;
-            var result = await tester!.TestAsync(s, CancellationToken.None);
+            var result = await tester!.TestAsync(s, source.Token);
             if (version == connectionVersion)
                 (OpenRouterKeyStatus, AiStudioKeyStatus, VertexCredentialsStatus) = (result.OpenRouter, result.AiStudio, result.Vertex);
-            if (version == connectionVersion && Routes.Any(row => row.IsOpenAiCompatible))
-                await FetchOpenAiModelsAsync(CancellationToken.None);
+            if (version == connectionVersion && (Routes.Any(row => row.IsOpenAiCompatible) || OpenAiConnectionStatus.Length > 0))
+                await FetchOpenAiModelsAsync(source.Token);
         }
-        finally { IsTesting = false; }
+        catch (OperationCanceledException) when (source.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(connectionCheck, source)) { connectionCheck = null; IsTesting = false; }
+        }
     }
 
     [RelayCommand] private void SaveOpenRouterKey(string? key) => StoreKey(key, false);

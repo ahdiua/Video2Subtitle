@@ -20,7 +20,7 @@ internal static class EvalSplitCommand
         var split = new Command("split", "比较断句模型与 DP 基线") { video, reference, routes, formats, rounds, maxCost };
         split.SetAction(async (r, ct) =>
         {
-            var settings = await new SettingsStore().LoadAsync(ct);
+            var settings = await CliSettings.LoadAsync(ct);
             var service = SplitCommand.Service(settings);
             string path = r.GetValue(video)!;
             var file = new FileInfo(path);
