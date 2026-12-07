@@ -37,7 +37,13 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             options.CpsWarningThreshold, normalize, 3);
     }
 
-    public async Task<TranslationResult> RunAsync(string video, bool force = false, bool evaluation = false,
+    public Task<TranslationResult> RunAsync(string video, bool force = false, bool evaluation = false,
+        LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
+        Action<string>? progress = null, CancellationToken ct = default) =>
+        RunOnlineAsync(video, settings.TranslationMode == TranslationMode.FullContext, force, evaluation,
+            routeOverride, budget, correlationPrefix, progress, ct);
+
+    public async Task<TranslationResult> RunOnlineAsync(string video, bool fullContext, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         Action<string>? progress = null, CancellationToken ct = default)
     {
@@ -94,7 +100,11 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         TranslationBatchCache? cache = null;
         if (!evaluation)
         {
-            string DirectoryFor(string key) => Path.Combine(paths.DirectoryPath, "translate", key, project.TranslationCacheGeneration.ToString("N"));
+            string DirectoryFor(string key)
+            {
+                string path = Path.Combine(paths.DirectoryPath, "translate", key, project.TranslationCacheGeneration.ToString("N"));
+                return fullContext ? Path.Combine(path, "full-context") : path;
+            }
             // 仅兼容 1e.1 的空值提示；仍须逐一匹配输入、路由、参考、版本及每批的实际上下文。
             string old = template.Replace("没有识别错误时 src_fix 为 null。", "其余只返回 id 和 zh，或将 src_fix 设为 null。");
             var previous = new[] { "\n", "\r\n" }.Select(eol => inputs with
@@ -106,12 +116,16 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         }
         async Task<TranslationResult> Generate(CancellationToken token)
         {
-            int segments = Math.Min(Translator.SegmentCount, cues.Length);
+            int segments = Math.Min(fullContext ? 1 : Translator.SegmentCount, cues.Length);
+            int batchSize = fullContext ? FullContextPrompt.BatchSizeFor(cues.Length) : Translator.BatchSize;
             int Boundary(int i) => (int)((long)i * cues.Length / segments);
-            int total = Enumerable.Range(0, segments).Sum(i => (Boundary(i + 1) - Boundary(i) + Translator.BatchSize - 1) / Translator.BatchSize);
+            int total = Enumerable.Range(0, segments).Sum(i => (Boundary(i + 1) - Boundary(i) - 1) / batchSize + 1);
             int finished = 0;
-            var translator = new Translator(llm, route, system, options, normalize, budget, chinese)
-                { BatchCompleted = () => BatchProgress?.Invoke(Interlocked.Increment(ref finished), total) };
+            var translator = new Translator(llm, route, fullContext ? system + FullContextPrompt.Instructions : system, options, normalize, budget, chinese)
+            {
+                FullContext = fullContext ? new(cues) : null,
+                BatchCompleted = () => BatchProgress?.Invoke(Interlocked.Increment(ref finished), total)
+            };
             var results = new TranslationSegmentResult[segments];
             await Parallel.ForEachAsync(Enumerable.Range(0, segments), new ParallelOptions
             {

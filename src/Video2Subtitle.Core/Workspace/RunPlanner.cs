@@ -73,7 +73,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
     {
         ct.ThrowIfCancellationRequested();
         var budget = LlmCostBudget.FromLimits(options.MaxCost, settings.MaxCostPerRun);
-        var mode = settings.SelectTranslationMode(options.Batch, options.Realtime);
+        var mode = settings.SelectTranslationMode(options.Batch, options.Realtime, options.FullContext);
         var route = settings.Translate;
         Project? p = null;
         ProjectOptions? saved = null, updated = null;
@@ -146,7 +146,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
 
         RunPlan From(StageName first, bool fill = false)
         {
-            if (first <= StageName.Translate && !fill) settings.ResolveTranslationMode(options.Batch, options.Realtime, route);
+            if (first <= StageName.Translate && !fill) settings.ResolveTranslationMode(options.Batch, options.Realtime, route, options.FullContext);
             var stages = Enum.GetValues<StageName>().Where(s => s >= first).ToArray();
             foreach (var stage in stages)
             {

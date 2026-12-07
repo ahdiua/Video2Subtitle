@@ -114,7 +114,7 @@ public sealed partial class SettingsViewModel
     {
         string? name = args.PropertyName;
         if (syncingEndpointFields || name == null || name.EndsWith("Error") || name.EndsWith("Status") ||
-            name is nameof(IsTesting) or nameof(IsBatchTranslation) or nameof(ProxyAddressEnabled)) return;
+            name is nameof(IsTesting) or nameof(IsBatchTranslation) or nameof(IsFullContextTranslation) or nameof(ProxyAddressEnabled)) return;
         if (name is nameof(ProxyModeIndex) or nameof(ProxyAddress))
         {
             if (ApplyProxy()) await TestConnectionsAsync(CancellationToken.None);
@@ -162,8 +162,12 @@ public sealed partial class SettingsViewModel
     private void ValidateMode(AppSettings proposed)
     {
         try { proposed.ResolveTranslationMode(false, false); TranslationModeError = ""; }
-        catch (ArgumentException) { TranslationModeError = proposed.Translate.Provider == LlmProvider.AiStudio ?
-            AppText.Get("BatchTranslationRequiresVertexSwitchToRealTime") : AppText.Get("BatchTranslationRequiresAVertexTranslationRoute"); }
+        catch (ArgumentException ex)
+        {
+            TranslationModeError = proposed.TranslationMode != TranslationMode.Batch ? ex.Message :
+                proposed.Translate.Provider == LlmProvider.AiStudio ? AppText.Get("BatchTranslationRequiresVertexSwitchToRealTime") :
+                AppText.Get("BatchTranslationRequiresAVertexTranslationRoute");
+        }
     }
 
     private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -207,7 +211,7 @@ public sealed partial class SettingsViewModel
             Vertex = s.Vertex with { CredentialsPath = Optional(VertexCredentialsPath), ProjectId = Optional(VertexProjectId),
                 Location = Optional(VertexLocation) ?? "global", BatchBucket = Optional(VertexBatchBucket) },
             Translate = Route(Routes[0], s.Translate), Analyze = Route(Routes[1], s.Analyze), Split = Route(Routes[2], s.Split),
-            TranslationMode = TranslationModeIndex is 0 or 1 ? (TranslationMode)TranslationModeIndex : s.TranslationMode,
+            TranslationMode = Enum.IsDefined((TranslationMode)TranslationModeIndex) ? (TranslationMode)TranslationModeIndex : s.TranslationMode,
             Anime = anime with { SourceSoftLimit = lengths ? (int)SourceSoftLimit : anime.SourceSoftLimit,
                 SourceHardLimit = lengths ? (int)SourceHardLimit : anime.SourceHardLimit,
                 MinDurationMs = durations ? (long)Math.Round(MinDurationSec * 1000) : anime.MinDurationMs,

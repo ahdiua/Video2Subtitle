@@ -88,7 +88,7 @@
     <value>Audio track {0} not found</value>
   </data>
   <data name="BatchAndRealtimeAreMutuallyExclusive" xml:space="preserve">
-    <value>--batch and --realtime are mutually exclusive.</value>
+    <value>--batch, --realtime and --full-context are mutually exclusive. Select one translation mode.</value>
   </data>
   <data name="BatchCreatePermissions" xml:space="preserve">
     <value>the service account’s aiplatform.batchPredictionJobs.create permission and {0}</value>
@@ -1156,7 +1156,7 @@
     <value>Translation length (characters): {0} (limit {1})</value>
   </data>
   <data name="TranslationModeMustBeRealtimeOrBatch" xml:space="preserve">
-    <value>translationMode must be Realtime or Batch.</value>
+    <value>translationMode must be Realtime, Batch or FullContext.</value>
   </data>
   <data name="TranslationSplitProportionallyCheckBothParts" xml:space="preserve">
     <value>Translation split proportionally. Check both parts.</value>

@@ -88,7 +88,7 @@
     <value>找不到音轨 {0}</value>
   </data>
   <data name="BatchAndRealtimeAreMutuallyExclusive" xml:space="preserve">
-    <value>--batch 与 --realtime 互斥。</value>
+    <value>--batch、--realtime 和 --full-context 互斥，只能指定一种翻译方式。</value>
   </data>
   <data name="BatchCreatePermissions" xml:space="preserve">
     <value>服务账号的 aiplatform.batchPredictionJobs.create 权限，以及{0}</value>
@@ -1156,7 +1156,7 @@
     <value>译文 {0} 字，超出 {1} 字</value>
   </data>
   <data name="TranslationModeMustBeRealtimeOrBatch" xml:space="preserve">
-    <value>translationMode 应为 Realtime 或 Batch。</value>
+    <value>translationMode 应为 Realtime、Batch 或 FullContext。</value>
   </data>
   <data name="TranslationSplitProportionallyCheckBothParts" xml:space="preserve">
     <value>拆分后译文按比例切开，请核对</value>

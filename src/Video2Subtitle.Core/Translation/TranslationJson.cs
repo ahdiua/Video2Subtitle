@@ -23,6 +23,7 @@ internal sealed record SourceLine(int Id, string Src, decimal Dur)
     public string? Current { get; init; }
 }
 internal sealed record TranslatedLine(int Id, string Src, string? Zh);
+internal sealed record ConfirmedTranslation(int Id, string Zh);
 internal sealed record BatchInput(TranslatedLine[] Previous, SourceLine[] Items, SourceLine[] Following,
     TranslatedLine[] Edited, string? Feedback = null);
 internal sealed record TranslationItem(int? Id, string? Zh, [property: JsonPropertyName("src_fix")] string? SourceFix = null);
@@ -39,6 +40,7 @@ internal sealed record CachedTranslation(string InputHash, SavedLine[] Lines, bo
 [JsonSerializable(typeof(BibleRevisionInputs))]
 [JsonSerializable(typeof(TranslationAnswer))]
 [JsonSerializable(typeof(BatchInput))]
+[JsonSerializable(typeof(ConfirmedTranslation))]
 [JsonSerializable(typeof(CachedTranslation))]
 internal partial class TranslationJson : JsonSerializerContext;
 

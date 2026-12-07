@@ -28,7 +28,7 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 | `--preset anime\|lecture` | 场景预设，默认沿用项目设置 |
 | `--src`、`--tgt` | 源语言和目标语言，例如 `ja`、`en`、`zh-Hans` |
 | `--from-stage <阶段>` | 从这一阶段起强制重跑：`extract`、`vad`、`transcribe`、`segment`、`analyze`、`translate`、`export` |
-| `--batch` / `--realtime` | 翻译方式，不写时按设置 |
+| `--realtime` / `--batch` / `--full-context` | 翻译方式，三选一，不写时按设置 |
 | `--no-wait` | 批量翻译提交后立即返回，下次运行时再收取结果 |
 | `--max-cost <美元>` | 本次运行的大模型费用上限，见下文「费用上限」 |
 | `--use-settings-models` | 把设置里的模型应用到这个项目并保存（项目默认沿用第一次处理时的模型） |
@@ -59,7 +59,7 @@ v2s export movie.mkv --format srt --layout translation-only
 | `v2s transcribe <视频>` | 人声检测加语音识别，生成 `tokens.json`。可用 `--keyterm` 传入术语，`--dump` 打印带时间的转写文本 |
 | `v2s split <视频>` | 断句。`--no-llm` 只用规则，`--dump` 打印结果 |
 | `v2s analyze <视频>` | 全片分析，生成概要、角色和术语。`--force` 会覆盖人工编辑 |
-| `v2s translate <视频>` | 翻译。`--force` 重译机器译文，人工译文保留；`--route` 临时指定模型 |
+| `v2s translate <视频>` | 翻译。`--force` 重译机器译文，人工译文保留；`--route` 临时指定模型；`--realtime`、`--batch`、`--full-context` 指定翻译方式。结束时汇总本次翻译的请求数、输入、缓存命中、输出和费用 |
 | `v2s retranslate <视频> --ids 12,15-18 [--hint 说明]` | 只重译指定的字幕，id 来自 `cues.json` |
 
 ### 费用上限

@@ -218,7 +218,7 @@
                         <TextBlock Margin="0,10,0,0" Text="{x:Bind ViewModel.RouteError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.RouteError), Mode=OneWay}" />
                     </StackPanel>
 
-                    <!-- 翻译方式：实时 / 批量，各写明取舍 -->
+                    <!-- 翻译方式：实时 / 批量 / 全片上下文，各写明取舍 -->
                     <Grid Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
@@ -230,12 +230,14 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                         <RadioButtons MaxColumns="1" SelectedIndex="{x:Bind ViewModel.TranslationModeIndex, Mode=TwoWay}">
-                            <StackPanel Margin="0,0,0,4" Spacing="3">
+                            <!-- RadioButtons 各项等高（按最高项），三项都保持「标题 + 说明 + 注意事项」三行，间距才均匀 -->
+                            <StackPanel Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <TextBlock x:Uid="SettingsRealTime" Style="{StaticResource RowLabelStyle}" />
                                     <TextBlock x:Uid="SettingsDefault" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <TextBlock x:Uid="SettingsBatchesRunInOrderAndIncludeEarlierTranslations" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
+                                <TextBlock x:Uid="SettingsRealtimeMayBeRateLimited" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                             </StackPanel>
                             <StackPanel Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
@@ -244,6 +246,11 @@
                                 </StackPanel>
                                 <TextBlock x:Uid="SettingsSubmitTheEntireVideoToVertexAsOne" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
                                 <TextBlock x:Uid="SettingsBatchesRunInParallelWithSourceOnlyContext" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock x:Uid="SettingsFullContext" Style="{StaticResource RowLabelStyle}" />
+                                <TextBlock x:Uid="SettingsFullContextIncludesTheWholeTranscript" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
+                                <TextBlock x:Uid="SettingsFullContextRunsOneBatchAtATime" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                             </StackPanel>
                         </RadioButtons>
                         <TextBlock Margin="32,0,24,0" Text="{x:Bind ViewModel.TranslationModeError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.TranslationModeError), Mode=OneWay}" />

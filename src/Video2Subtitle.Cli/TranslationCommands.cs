@@ -75,13 +75,12 @@ internal static class TranslationCommands
         var dump = new Option<bool>("--dump") { Description = analyze ? "打印全片参考" : "按时间打印原文、译文、修正和标记" };
         var maxCost = SplitCommand.MaxCostOption();
         var route = new Option<string?>("--route") { Description = "本次翻译路由 " + LlmRoute.Syntax };
-        var batch = new Option<bool>("--batch") { Description = "通过 Vertex batch prediction 翻译，按 batch 价格估算" };
-        var realtime = new Option<bool>("--realtime") { Description = "强制实时翻译，与 --batch 互斥" };
+        var modes = new TranslationModeOptions("通过 Vertex batch prediction 翻译，按 batch 价格估算", "强制实时翻译，与 --batch、--full-context 互斥");
         var resume = new Option<bool>("--resume-missing") { Description = "批量模式下继承失败任务结果与费用，只续译缺项，与 --force 互斥" };
         var noWait = new Option<bool>("--no-wait") { Description = "提交 batch 后退出，下次运行 --batch 接回任务" };
         var command = new Command(analyze ? "analyze" : "translate", analyze ? "分析整片字幕，生成人物与术语参考" : "结合全片参考翻译字幕")
             { video, force, dump, maxCost };
-        if (!analyze) { command.Add(route); command.Add(batch); command.Add(realtime); command.Add(resume); command.Add(noWait); }
+        if (!analyze) { command.Add(route); modes.AddTo(command); command.Add(resume); command.Add(noWait); }
         command.SetAction(async (r, ct) =>
         {
             var timer = Stopwatch.StartNew();
@@ -95,7 +94,8 @@ internal static class TranslationCommands
             try
             {
                 var selected = !analyze && r.GetValue(route) is { } value ? settings.OpenAiCompatible.Bind(LlmRoute.Parse(value)) : null;
-                useBatch = !analyze && settings.SelectTranslationMode(r.GetValue(batch), r.GetValue(realtime)) == TranslationMode.Batch;
+                var mode = analyze ? TranslationMode.Realtime : settings.SelectTranslationMode(r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(modes.FullContext));
+                useBatch = mode == TranslationMode.Batch;
                 if (!analyze && r.GetValue(resume) && (!useBatch || r.GetValue(force)))
                     throw new ArgumentException("--resume-missing 仅用于批量续译，与全量重译 --force 互斥。");
                 if (useBatch) Console.WriteLine("批量翻译的各批并行，只参考前文原文，批次交界处的人名和称呼可能不一致。");
@@ -141,7 +141,7 @@ internal static class TranslationCommands
                     else
                     {
                         if (r.GetValue(noWait)) throw new ArgumentException("--no-wait 仅用于批量翻译。");
-                        var result = await service.RunAsync(source, r.GetValue(force), routeOverride: selected,
+                        var result = await service.RunOnlineAsync(source, mode == TranslationMode.FullContext, r.GetValue(force), routeOverride: selected,
                             budget: budget, correlationPrefix: prefix, progress: Console.WriteLine, ct: ct);
                         cues = result.Cues;
                         Console.WriteLine(result.Skipped ? "命中翻译缓存。" : "翻译完成。");
@@ -171,6 +171,7 @@ internal static class TranslationCommands
             }
             finally
             {
+                if (!analyze && paths != null) await PrintUsageAsync(paths.Llm, prefix, CancellationToken.None);
                 var (known, unknown) = paths == null ? (0m, 0) : await LlmCostBudget.ReadCostsAsync(paths.Llm, prefix, CancellationToken.None);
                 string label = useBatch ? "本次已入账费用" : "本次费用";
                 string pending = unknown == 0 ? "" : $"，另有 {unknown} 行费用未知";
@@ -178,6 +179,16 @@ internal static class TranslationCommands
             }
         });
         return command;
+    }
+
+    internal static async Task PrintUsageAsync(string log, string correlation, CancellationToken ct)
+    {
+        var usage = await LlmCostBudget.ReadTranslationUsageAsync(log, correlation, ct);
+        decimal ratio = usage.Input == 0 ? 0 : (decimal)usage.Cached / usage.Input;
+        string unknown = usage.UnknownCostRows == 0 ? "" : $"，另有 {usage.UnknownCostRows} 笔费用未知";
+        string missing = usage.MissingUsage == 0 ? "" : $"，{usage.MissingUsage} 笔未报告 token 用量";
+        Console.WriteLine($"本次已入账翻译请求 {usage.Requests} 次，输入 {usage.Input} token，缓存命中 {usage.Cached}（{ratio:P1}），" +
+            $"输出 {usage.Output + usage.Thoughts} token（含思考 {usage.Thoughts}），已知费用 ${usage.KnownCost:0.##########}{unknown}{missing}。");
     }
 
     internal static Command Batch()

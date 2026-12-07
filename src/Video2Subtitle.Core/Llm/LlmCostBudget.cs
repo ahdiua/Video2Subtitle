@@ -4,6 +4,9 @@ namespace Video2Subtitle.Core.Llm;
 
 public sealed class LlmBudgetException(string reason) : Exception(reason);
 
+public sealed record TranslationUsageSummary(int Requests, long Input, long Cached, long Output, long Thoughts,
+    int MissingUsage, decimal KnownCost, int UnknownCostRows);
+
 public sealed class LlmCostBudget
 {
     public decimal Limit { get; }
@@ -87,9 +90,52 @@ public sealed class LlmCostBudget
 
     internal static async Task<(decimal Known, int UnknownRows)> ReadCostsAsync(string path, string? correlationPrefix, bool batchOnly, CancellationToken ct)
     {
-        if (!File.Exists(path)) return (0, 0);
         decimal sum = 0;
         int unknown = 0;
+        await foreach (var row in ReadRowsAsync(path, correlationPrefix, ct))
+        {
+            if (batchOnly && (!row.TryGetProperty("mode", out var mode) || mode.GetString() != "batch")) continue;
+            AddCost(row, ref sum, ref unknown);
+        }
+        return (sum, unknown);
+    }
+
+    // 批量按本次收集时新增的账目统计；同一次命令触发的分析、断句不计入翻译。
+    public static async Task<TranslationUsageSummary> ReadTranslationUsageAsync(string path, string correlationPrefix, CancellationToken ct)
+    {
+        int requests = 0, missingUsage = 0, unknown = 0;
+        long input = 0, cached = 0, output = 0, thoughts = 0;
+        decimal cost = 0;
+        await foreach (var row in ReadRowsAsync(path, correlationPrefix, ct))
+        {
+            if (!row.TryGetProperty("purpose", out var purpose) || purpose.GetString() != "translate") continue;
+            requests++;
+            AddCost(row, ref cost, ref unknown);
+            if (row.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+            {
+                input += Tokens(usage, "input");
+                cached += Tokens(usage, "cached");
+                output += Tokens(usage, "output");
+                thoughts += Tokens(usage, "thoughts");
+            }
+            else missingUsage++;
+        }
+        return new(requests, input, cached, output, thoughts, missingUsage, cost, unknown);
+
+        static long Tokens(JsonElement usage, string name) => usage.TryGetProperty(name, out var n) ? n.GetInt64() : 0;
+    }
+
+    private static void AddCost(JsonElement row, ref decimal sum, ref int unknown)
+    {
+        if (row.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number) sum += cost.GetDecimal();
+        else if (!row.TryGetProperty("httpStatus", out var status) || status.ValueKind != JsonValueKind.Number ||
+            status.GetInt32() is >= 200 and < 300) unknown++;
+    }
+
+    private static async IAsyncEnumerable<JsonElement> ReadRowsAsync(string path, string? correlationPrefix,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        if (!File.Exists(path)) yield break;
         // 工作台可能在阶段进行中读取账本。允许记账线程继续追加或替换文件。
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
@@ -104,13 +150,9 @@ public sealed class LlmCostBudget
             }
             using var doc = parsed;
             var row = doc.RootElement;
-            if (batchOnly && (!row.TryGetProperty("mode", out var mode) || mode.GetString() != "batch")) continue;
             if (correlationPrefix != null && (!row.TryGetProperty("correlationId", out var id) ||
                 id.GetString()?.StartsWith(correlationPrefix + "/", StringComparison.Ordinal) != true)) continue;
-            if (row.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number) sum += cost.GetDecimal();
-            else if (!row.TryGetProperty("httpStatus", out var status) || status.ValueKind != JsonValueKind.Number ||
-                status.GetInt32() is >= 200 and < 300) unknown++;
+            yield return row;
         }
-        return (sum, unknown);
     }
 }

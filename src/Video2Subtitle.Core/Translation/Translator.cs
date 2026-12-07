@@ -19,10 +19,15 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
 {
     internal const int SegmentCount = 4, BatchSize = 25;
     internal Action? BatchCompleted { get; init; }
+    internal FullContextPrompt? FullContext { get; init; }
 
-    private string BatchHash(BatchInput input)
+    private static string RenderUser(BatchInput input, string? prefix) =>
+        prefix + JsonSerializer.Serialize(input, TranslationText.Json.BatchInput);
+
+    private string BatchHash(BatchInput input, string? prefix = null)
     {
-        string hash = TranslationText.Hash(input, TranslationText.Json.BatchInput);
+        string hash = prefix == null ? TranslationText.Hash(input, TranslationText.Json.BatchInput) :
+            TranslationText.Hash(system + "\0" + RenderUser(input, prefix));
         return route.Provider == LlmProvider.OpenAiCompatible ? TranslationText.Hash($"{route.Endpoint}\n{hash}") : hash;
     }
 
@@ -30,28 +35,30 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         bool force, string correlationPrefix, CancellationToken ct)
     {
         List<TranslationBatchResult> batches = [];
-        for (int offset = start; offset < end; offset += BatchSize)
+        int batchSize = FullContext == null ? BatchSize : FullContextPrompt.BatchSizeFor(cues.Length);
+        for (int offset = start; offset < end; offset += batchSize)
         {
             ct.ThrowIfCancellationRequested();
-            int next = Math.Min(offset + BatchSize, end);
+            int next = Math.Min(offset + batchSize, end);
             var batch = cues[offset..next];
             var pending = batch.Where(c => !HasEditedTranslation(c)).ToArray();
-            var input = new BatchInput(cues[Math.Max(start, offset - 6)..offset].Select(Context).ToArray(),
-                pending.Select(Source).ToArray(), cues[next..Math.Min(end, next + 4)].Select(Source).ToArray(),
+            string? prefix = FullContext?.Snapshot();
+            var input = new BatchInput(prefix == null ? cues[Math.Max(start, offset - 6)..offset].Select(Context).ToArray() : [],
+                pending.Select(Source).ToArray(), prefix == null ? cues[next..Math.Min(end, next + 4)].Select(Source).ToArray() : [],
                 batch.Where(HasEditedTranslation).Select(Context).ToArray());
             var timer = Stopwatch.StartNew();
             // 上一批可能由缓存恢复或重新生成；只有实际提供的上下文一致才复用。
-            string inputHash = BatchHash(input);
+            string inputHash = BatchHash(input, prefix);
             (CachedTranslation? saved, string? cachedPath) = !force && cache != null
                 ? await cache.ReadAsync(offset, inputHash, pending, ct) : (null, null);
             var lines = saved?.Lines;
             bool firstPass = saved?.FirstPassValid ?? true;
             int discarded = saved?.DiscardedSourceFixes ?? 0;
-            string correlation = $"{correlationPrefix}/translate/{offset}";
+            string correlation = prefix == null ? $"{correlationPrefix}/translate/{offset}" : $"{correlationPrefix}/translate/full-context/{offset}";
             try
             {
                 if (lines == null)
-                    (lines, firstPass) = await TranslateBatchAsync(input, cues, start, end, offset, correlation, null, ct);
+                    (lines, firstPass) = await TranslateBatchAsync(input, cues, start, end, offset, correlation, prefix, null, ct);
                 else if (chineseTarget)
                 {
                     var unreviewed = lines.Where(l => !l.KanaReview && !l.IsPlaceholder && ChineseTextReview.HasKana(l.Translation)).ToDictionary(l => l.Id);
@@ -60,7 +67,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                         var retained = input.Items.Zip(lines).Where(pair => !unreviewed.ContainsKey(pair.First.Id))
                             .Select(pair => new TranslatedLine(pair.First.Id, pair.First.Src, pair.Second.Translation));
                         var repair = input with { Items = input.Items.Where(s => unreviewed.ContainsKey(s.Id)).ToArray(), Edited = [.. input.Edited, .. retained] };
-                        var patched = await TranslateBatchAsync(repair, cues, start, end, offset, correlation, unreviewed, ct);
+                        var patched = await TranslateBatchAsync(repair, cues, start, end, offset, correlation, prefix, unreviewed, ct);
                         var fixes = patched.Lines.ToDictionary(l => l.Id);
                         lines = lines.Select(l => fixes.GetValueOrDefault(l.Id, l)).ToArray();
                         saved = null;
@@ -71,7 +78,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             catch (Exception ex) when (!ct.IsCancellationRequested && IsTransient(ex))
             {
                 // 后续批依赖本批译文，留给下次续跑；其他段没有此依赖。
-                return new(batches.ToArray(), (end - offset + BatchSize - 1) / BatchSize, ex);
+                return new(batches.ToArray(), (end - offset - 1) / batchSize + 1, ex);
             }
             bool changed = saved == null;
             for (int i = 0; i < pending.Length; i++)
@@ -91,6 +98,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 if (changed || cachedPath != path)
                     await AtomicJson.WriteAsync(path, cleaned, TranslationText.Json.CachedTranslation, CancellationToken.None);
             }
+            FullContext?.Append(batch, lines);
             batches.Add(new(batch[0].Id, pending.Length, saved != null, firstPass, timer.ElapsedMilliseconds)
                 { DiscardedSourceFixes = discarded });
             BatchCompleted?.Invoke();
@@ -118,7 +126,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         var saved = staging == null ? null : (await staging.ReadAsync(offset, hash, items, ct)).Batch;
         if (saved?.Lines.Any(line => line.IsPlaceholder) == true) saved = null;
         var (lines, firstPass) = saved != null ? (saved.Lines, saved.FirstPassValid) :
-            await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, null, ct);
+            await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, null, null, ct);
         if (staging != null && lines.Any(line => line.IsPlaceholder)) throw new InvalidOperationException(Messages.SomeEntriesHaveNoValidTranslationGlossaryChanges);
         int discarded = saved?.DiscardedSourceFixes ?? 0;
         for (int i = 0; i < items.Length; i++)
@@ -132,7 +140,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     }
 
     private async Task<(SavedLine[] Lines, bool FirstPass)> TranslateBatchAsync(BatchInput input, Cue[] cues, int start,
-        int end, int offset, string correlation, Dictionary<int, SavedLine>? previousKana, CancellationToken ct)
+        int end, int offset, string correlation, string? prefix, Dictionary<int, SavedLine>? previousKana, CancellationToken ct)
     {
         Dictionary<int, SavedLine> accepted = [];
         var kana = previousKana ?? new Dictionary<int, SavedLine>();
@@ -148,21 +156,29 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 bool valid = await Request(input with { Items = Pending(), Feedback = Feedback(feedback), Edited = [.. input.Edited, .. translated] });
                 if (attempt == 0) firstPass = valid;
             }
-            var wanted = input.Items.Select(row => row.Id).ToHashSet();
-            for (int i = offset; i < Math.Min(end, offset + BatchSize); i++)
+            if (prefix != null)
             {
-                var cue = cues[i];
-                if (!wanted.Contains(cue.Id) || accepted.ContainsKey(cue.Id)) continue;
-                // 本批还没有提交到 cues，优先从本轮已接受的答案取前文。
-                var previous = new List<TranslatedLine>();
-                for (int j = Math.Max(start, i - 6); j < i; j++)
+                foreach (var item in Pending())
+                    await Request(input with { Items = [item], Feedback = SingleFeedback(item.Id) });
+            }
+            else
+            {
+                var wanted = input.Items.Select(row => row.Id).ToHashSet();
+                for (int i = offset; i < Math.Min(end, offset + BatchSize); i++)
                 {
-                    var before = cues[j];
-                    string? zh = j < offset || !wanted.Contains(before.Id) ? before.Translation : accepted.GetValueOrDefault(before.Id)?.Translation;
-                    if (!string.IsNullOrWhiteSpace(zh)) previous.Add(new(before.Id, before.Source, zh));
+                    var cue = cues[i];
+                    if (!wanted.Contains(cue.Id) || accepted.ContainsKey(cue.Id)) continue;
+                    // 本批还没有提交到 cues，优先从本轮已接受的答案取前文。
+                    var previous = new List<TranslatedLine>();
+                    for (int j = Math.Max(start, i - 6); j < i; j++)
+                    {
+                        var before = cues[j];
+                        string? zh = j < offset || !wanted.Contains(before.Id) ? before.Translation : accepted.GetValueOrDefault(before.Id)?.Translation;
+                        if (!string.IsNullOrWhiteSpace(zh)) previous.Add(new(before.Id, before.Source, zh));
+                    }
+                    var following = cues[(i + 1)..Math.Min(end, i + 5)].Select(Source).ToArray();
+                    await Request(new(previous.ToArray(), [input.Items.Single(item => item.Id == cue.Id)], following, [], SingleFeedback(cue.Id)));
                 }
-                var following = cues[(i + 1)..Math.Min(end, i + 5)].Select(Source).ToArray();
-                await Request(new(previous.ToArray(), [input.Items.Single(item => item.Id == cue.Id)], following, [], Feedback($"请单独补译 id {cue.Id}，返回一条有效译文。")));
             }
         }
         catch (LlmBlockedException)
@@ -173,6 +189,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         return (input.Items.Select(i => accepted.GetValueOrDefault(i.Id) ?? kana.GetValueOrDefault(i.Id) ??
             new(i.Id, i.Src, null, true, IsPlaceholder: true)).ToArray(), firstPass);
 
+        string? SingleFeedback(int id) => Feedback($"请单独补译 id {id}，返回一条有效译文。");
         string? Feedback(string? retry) => input.Feedback == null ? retry :
             retry == null ? input.Feedback : input.Feedback + "\n" + retry;
 
@@ -183,7 +200,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 payload = payload with { Feedback = string.IsNullOrEmpty(payload.Feedback) ? ChineseTextReview.KanaRetry :
                     payload.Feedback + "\n" + ChineseTextReview.KanaRetry };
             TranslationText.CheckBudget(budget);
-            var request = new LlmRequest(route, system, JsonSerializer.Serialize(payload, TranslationText.Json.BatchInput),
+            var request = new LlmRequest(route, system, RenderUser(payload, prefix),
                 32768, LlmPurpose.Translate, correlation) { Budget = budget };
             TranslationItem[] rows;
             bool validFormat = true;

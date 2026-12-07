@@ -26,13 +26,15 @@ internal static class PipelineCommands
         var tgt = new Option<string?>("--tgt") { Description = "目标语言，默认沿用项目设置" };
         var from = new Option<string?>("--from-stage") { Description = "从该阶段起强制重跑" };
         from.AcceptOnlyFromAmong(Enum.GetNames<StageName>().Select(s => s.ToLowerInvariant()).ToArray());
-        var batch = new Option<bool>("--batch") { Description = "使用批量翻译" };
-        var realtime = new Option<bool>("--realtime") { Description = "使用实时翻译" };
+        var modes = new TranslationModeOptions("使用批量翻译", "使用实时翻译");
         var noWait = new Option<bool>("--no-wait") { Description = "批量翻译提交后返回，下次运行时收集" };
         var models = new Option<bool>("--use-settings-models") { Description = "将当前设置中的四条模型路由应用并保存到此项目" };
         var maxCost = SplitCommand.MaxCostOption();
         if (run)
-            foreach (Option option in new Option[] { preset, src, tgt, from, batch, realtime, noWait, maxCost, models }) command.Add(option);
+        {
+            modes.AddTo(command);
+            foreach (Option option in new Option[] { preset, src, tgt, from, noWait, maxCost, models }) command.Add(option);
+        }
 
         command.SetAction(async (r, ct) =>
         {
@@ -53,8 +55,14 @@ internal static class PipelineCommands
                 }
                 var pipeline = new PipelineOptions(r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null,
                     r.GetValue(src), r.GetValue(tgt), r.GetValue(from) is string f ? Enum.Parse<StageName>(f, true) : null,
-                    r.GetValue(batch), r.GetValue(realtime), r.GetValue(noWait), r.GetValue(maxCost), options) { UseSettingsModels = r.GetValue(models) };
+                    r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(noWait), r.GetValue(maxCost), options)
+                    { FullContext = r.GetValue(modes.FullContext), UseSettingsModels = r.GetValue(models) };
                 var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(), ct);
+                if (summary.Stages[StageName.Translate] != StageStatus.Pending && summary.CorrelationId is { } correlation)
+                {
+                    var file = new FileInfo(path);
+                    await TranslationCommands.PrintUsageAsync(store.GetPaths(file.FullName, file.Length).Llm, correlation, ct);
+                }
                 string unknown = summary.UnknownCostRows == 0 ? "" : $"，另有 {summary.UnknownCostRows} 笔费用未知";
                 Console.WriteLine($"本次已知费用 ${summary.TotalCost:F8}{unknown}，耗时 {summary.Elapsed.TotalSeconds:F2} 秒。");
                 foreach (string file in summary.OutputFiles) Console.WriteLine(file);

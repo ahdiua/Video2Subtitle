@@ -984,10 +984,10 @@ Only the model selections will be saved.</value>
     <value>Batch storage bucket</value>
   </data>
   <data name="SettingsBatchesRunInOrderAndIncludeEarlierTranslations.Text" xml:space="preserve">
-    <value>Batches run in order and include earlier translations to keep names, forms of address and tone consistent. Rate-limited requests retry automatically.</value>
+    <value>Segments run in parallel; each batch sees the last few translated lines for consistent names and tone.</value>
   </data>
   <data name="SettingsBatchesRunInParallelWithSourceOnlyContext.Text" xml:space="preserve">
-    <value>Batches run in parallel with source-only context. Check names and forms of address near batch boundaries (about every 25 cues) before exporting.</value>
+    <value>Batches see only source text, so names may drift at batch boundaries (about every 25 cues).</value>
   </data>
   <data name="SettingsBrowse.Content" xml:space="preserve">
     <value>Browse</value>
@@ -1075,6 +1075,15 @@ Only the model selections will be saved.</value>
   </data>
   <data name="SettingsForUnlimited.Text" xml:space="preserve">
     <value>0 for unlimited</value>
+  </data>
+  <data name="SettingsFullContext.Text" xml:space="preserve">
+    <value>Full context</value>
+  </data>
+  <data name="SettingsFullContextIncludesTheWholeTranscript.Text" xml:space="preserve">
+    <value>Each batch includes the whole transcript and the translations so far, for consistent names across the video.</value>
+  </data>
+  <data name="SettingsFullContextRunsOneBatchAtATime.Text" xml:space="preserve">
+    <value>Batches run one at a time with much longer requests; without cache hits, cost can approach twice real-time.</value>
   </data>
   <data name="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable.Text" xml:space="preserve">
     <value>Gemini Developer API. Flex and Priority are available only with this provider.</value>
@@ -1199,6 +1208,9 @@ Only the model selections will be saved.</value>
   <data name="SettingsReadsTheEndpointSModelListWithoutGenerating.Text" xml:space="preserve">
     <value>Reads the endpoint’s model list without generating content or incurring charges</value>
   </data>
+  <data name="SettingsRealtimeMayBeRateLimited.Text" xml:space="preserve">
+    <value>Rate-limited requests retry automatically during peak hours.</value>
+  </data>
   <data name="SettingsRealTime.Text" xml:space="preserve">
     <value>Real-time</value>
   </data>
@@ -1245,7 +1257,7 @@ Only the model selections will be saved.</value>
     <value>Stores batch input and results temporarily. Files are deleted after collection.</value>
   </data>
   <data name="SettingsSubmitTheEntireVideoToVertexAsOne.Text" xml:space="preserve">
-    <value>Submit the entire video to Vertex as one background job at half price, without real-time rate limits. Results may take several hours.</value>
+    <value>Submit the whole video to Vertex as one background job at half price, with no rate limits. May take hours.</value>
   </data>
   <data name="SettingsSubtitlePunctuation.Text" xml:space="preserve">
     <value>Subtitle punctuation</value>

@@ -76,7 +76,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                         run.Budget.RecordBatchCosts(known, unknown);
                     }
                 }
-                var translation = await service.RunAsync(video, force, budget: run.Budget, correlationPrefix: run.Correlation,
+                var translation = await service.RunOnlineAsync(video, run.Mode == TranslationMode.FullContext, force, budget: run.Budget, correlationPrefix: run.Correlation,
                     progress: Log, ct: ct);
                 Translated(translation.Cues, translation.Skipped);
                 return new(translation.Skipped);
@@ -153,6 +153,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             {
                 Preset = updated.Preset, SourceLanguage = updated.SourceLanguage, TargetLanguage = updated.TargetLanguage,
                 Batch = run.Mode == TranslationMode.Batch, Realtime = run.Mode == TranslationMode.Realtime,
+                FullContext = run.Mode == TranslationMode.FullContext,
                 Export = output with { Layout = output.Layout ?? settings.Layout, Style = output.Style ?? settings.StylePreset,
                     Out = ProjectExport.OutputFiles(source.FullName, output)[0] }
             };
@@ -172,8 +173,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             run.TranslatedCuesHash = checkpoint.TranslatedCuesHash;
             var state = project.Stages.GetValueOrDefault(checkpoint.NextStage);
             // 阶段已提交，但调用者可能还没来得及推进检查点。用执行前状态区分上一轮的 Done。
+            // 全片上下文一旦进入本次强制翻译，已另开缓存目录；让 Translate 正常续跑，仍强制 Export。
+            bool resumeChain = first == StageName.Translate && run.Mode == TranslationMode.FullContext &&
+                state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
             if (checkpoint.Started && state != checkpoint.Before &&
-                (state?.Status == StageStatus.Done || first == StageName.Translate &&
+                (state?.Status == StageStatus.Done || resumeChain || first == StageName.Translate &&
                     run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
                 first = first == StageName.Export ? null : first + 1;
         }

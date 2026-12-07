@@ -6,6 +6,28 @@ namespace Video2Subtitle.Core.Tests;
 
 public sealed class LlmCostBudgetTests
 {
+    [Fact]
+    public async Task TranslationUsageCountsOnlyThisRunsTranslationAttemptsAndCollectedBatchRows()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        string path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllLinesAsync(path, [
+                """{"purpose":"analyze","correlationId":"run/analyze/1","cost":9}""",
+                """{"purpose":"translate","correlationId":"run2/translate/0","cost":9}""",
+                """{"purpose":"translate","correlationId":"run/translate/full-context/0","usage":{"input":100,"cached":80,"output":12,"thoughts":3},"cost":0.04}""",
+                """{"purpose":"translate","correlationId":"run/translate/0","httpStatus":429,"usage":null}""",
+                """{"purpose":"translate","correlationId":"run/retranslate/2","usage":{"input":50,"cached":0,"output":4,"thoughts":1},"cost":0.02}""",
+                """{"purpose":"translate","mode":"batch","correlationId":"run/batch/job/a","httpStatus":200,"usage":{"input":30,"cached":10,"output":3,"thoughts":0},"cost":null}"""
+            ], ct);
+            Assert.Equal(new TranslationUsageSummary(4, 180, 90, 19, 4, 1, .06m, 1),
+                await LlmCostBudget.ReadTranslationUsageAsync(path, "run", ct));
+            Assert.Equal(0, (await LlmCostBudget.ReadTranslationUsageAsync(path, "empty", ct)).Requests);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Theory]
     [InlineData(LlmPurpose.Split, "MINIMAL", 8192, 1024)]
     [InlineData(LlmPurpose.Analyze, "MEDIUM", 32768, 12288)]

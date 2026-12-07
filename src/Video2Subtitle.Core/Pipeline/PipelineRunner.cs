@@ -19,6 +19,8 @@ public sealed record PipelineOptions(Preset? Preset = null, string? SourceLangua
     public LlmRoute? Split { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseSettingsModels { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FullContext { get; init; }
 }
 public enum PipelineEvent { Started, Progress, Ended }
 public enum PipelineSignal { None, Transcribing, CloudProcessing, WaitingForCloud, Canceled, Failed }
@@ -28,7 +30,10 @@ public sealed record PipelineProgress(StageName Stage, PipelineEvent Event, int 
     PipelineSignal Signal = PipelineSignal.None);
 public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary<StageName, StageStatus> Stages,
     decimal TotalCost, int UnknownCostRows, TimeSpan Elapsed, string[] OutputFiles, string? Error = null,
-    PipelineFailure Failure = PipelineFailure.None);
+    PipelineFailure Failure = PipelineFailure.None)
+{
+    public string? CorrelationId { get; init; }
+}
 
 internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
 {
@@ -57,7 +62,7 @@ public sealed class PipelineRunner
         IProgress<PipelineProgress>? progress = null, CancellationToken ct = default)
     {
         var timer = Stopwatch.StartNew();
-        var mode = settings.SelectTranslationMode(options.Batch, options.Realtime);
+        var mode = settings.SelectTranslationMode(options.Batch, options.Realtime, options.FullContext);
         if (options.NoWait && mode != TranslationMode.Batch) throw new ArgumentException(Messages.NoWaitRequiresBatchTranslation);
         if (options.FromStage is { } from && !Enum.IsDefined(from)) throw new ArgumentException(Messages.UnknownPipelineStage);
         var export = options.Export ?? new();
@@ -132,6 +137,7 @@ public sealed class PipelineRunner
         return Result(PipelineOutcome.Completed);
 
         PipelineResult Result(PipelineOutcome outcome, string? error = null, PipelineFailure failure = PipelineFailure.None) =>
-            new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows, timer.Elapsed, files, error, failure);
+            new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows, timer.Elapsed, files, error, failure)
+                { CorrelationId = run.Correlation };
     }
 }

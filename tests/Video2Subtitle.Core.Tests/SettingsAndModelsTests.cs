@@ -317,6 +317,10 @@ public sealed class SettingsAndModelsTests : IDisposable
         await store.SaveAsync(await store.LoadAsync(Ct), Ct);
         using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(store.FilePath, Ct));
         Assert.Equal("Batch", doc.RootElement.GetProperty("translationMode").GetString());
+        await store.SaveAsync(old with { TranslationMode = TranslationMode.FullContext }, Ct);
+        Assert.Equal(TranslationMode.FullContext, (await store.LoadAsync(Ct)).TranslationMode);
+        using var full = JsonDocument.Parse(await File.ReadAllTextAsync(store.FilePath, Ct));
+        Assert.Equal("FullContext", full.RootElement.GetProperty("translationMode").GetString());
     }
 
     [Fact]
@@ -333,6 +337,23 @@ public sealed class SettingsAndModelsTests : IDisposable
         Assert.Contains("Vertex", Assert.Throws<ArgumentException>(() => s.ResolveTranslationMode(false, false)).Message);
         Assert.Equal(TranslationMode.Batch, s.ResolveTranslationMode(false, false, LlmRoute.AnalysisDefault));
         Assert.Equal(TranslationMode.Realtime, s.ResolveTranslationMode(false, true));
+        foreach (var provider in Enum.GetValues<LlmProvider>())
+        {
+            var route = new LlmRoute(provider, "test", ServiceTier: provider == LlmProvider.AiStudio ? ServiceTier.Flex : ServiceTier.Standard);
+            Assert.Equal(TranslationMode.FullContext, s.ResolveTranslationMode(false, false, route, fullContext: true));
+        }
+    }
+
+    [Theory]
+    [InlineData("translate")]
+    [InlineData("run")]
+    public void CliTranslationModesAreMutuallyExclusive(string name)
+    {
+        var root = new System.CommandLine.RootCommand { TranslationCommands.Translate(), PipelineCommands.Create(true) };
+        foreach (string flag in new[] { "--batch", "--realtime", "--full-context" })
+            Assert.Empty(root.Parse($"{name} sample.mkv {flag}").Errors);
+        foreach (string flags in new[] { "--batch --realtime", "--batch --full-context", "--full-context --realtime", "--batch --full-context --realtime" })
+            Assert.Contains("互斥", Assert.Single(root.Parse($"{name} sample.mkv {flags}").Errors).Message);
     }
 
     [Fact]

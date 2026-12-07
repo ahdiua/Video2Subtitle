@@ -984,10 +984,10 @@
     <value>批量存储桶</value>
   </data>
   <data name="SettingsBatchesRunInOrderAndIncludeEarlierTranslations.Text" xml:space="preserve">
-    <value>按顺序分批翻译，每批都参考前文已经译好的中文，人名、称呼和语气前后更连贯。高峰期可能被限流，会自动重试。</value>
+    <value>分段同时翻译，每批参考前几句已译的中文，人名、称呼和语气前后连贯。</value>
   </data>
   <data name="SettingsBatchesRunInParallelWithSourceOnlyContext.Text" xml:space="preserve">
-    <value>各批同时翻译，只能参考前文原文、看不到已译中文。批次交界处（约每 25 句）的人名和称呼可能前后不一致，导出前建议检查。</value>
+    <value>各批只参考原文、看不到已译中文，批次交界处（约每 25 句）的人名和称呼可能不一致。</value>
   </data>
   <data name="SettingsBrowse.Content" xml:space="preserve">
     <value>浏览</value>
@@ -1075,6 +1075,15 @@
   </data>
   <data name="SettingsForUnlimited.Text" xml:space="preserve">
     <value>0 表示不限</value>
+  </data>
+  <data name="SettingsFullContext.Text" xml:space="preserve">
+    <value>全片上下文</value>
+  </data>
+  <data name="SettingsFullContextIncludesTheWholeTranscript.Text" xml:space="preserve">
+    <value>每批都附上整集原文和此前已定的译文，全片的专名和称呼更统一。</value>
+  </data>
+  <data name="SettingsFullContextRunsOneBatchAtATime.Text" xml:space="preserve">
+    <value>只能按顺序逐批请求，比实时慢。请求长得多，服务商的前缀缓存没命中时，费用可能接近实时的两倍。</value>
   </data>
   <data name="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable.Text" xml:space="preserve">
     <value>Gemini Developer API。Flex 和 Priority 档位只在这里提供</value>
@@ -1198,6 +1207,9 @@
   </data>
   <data name="SettingsReadsTheEndpointSModelListWithoutGenerating.Text" xml:space="preserve">
     <value>只读取端点的模型列表，不发生成请求，不产生费用</value>
+  </data>
+  <data name="SettingsRealtimeMayBeRateLimited.Text" xml:space="preserve">
+    <value>高峰期可能被限流，会自动重试。</value>
   </data>
   <data name="SettingsRealTime.Text" xml:space="preserve">
     <value>实时</value>

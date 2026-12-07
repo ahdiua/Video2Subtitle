@@ -4,7 +4,7 @@ namespace Video2Subtitle.Core.Settings;
 
 public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible }
 public enum ServiceTier { Standard, Flex, Priority }
-public enum TranslationMode { Realtime, Batch }
+public enum TranslationMode { Realtime, Batch, FullContext }
 public enum PlayerMode { Embedded, External }
 public enum InterfaceLanguage { System, SimplifiedChinese, English }
 public enum SttProvider { OpenRouter }
@@ -120,17 +120,24 @@ public sealed record AppSettings
     public decimal MaxCostPerRun { get; init; }
     public bool MpvDisableUpscale { get; init; } = true;
     public TranslationMode TranslationMode { get; init; } = TranslationMode.Realtime;
-    public TranslationMode SelectTranslationMode(bool batch, bool realtime)
+    public TranslationMode SelectTranslationMode(bool batch, bool realtime, bool fullContext = false)
     {
-        if (batch && realtime) throw new ArgumentException(Messages.BatchAndRealtimeAreMutuallyExclusive);
-        var mode = batch ? TranslationMode.Batch : realtime ? TranslationMode.Realtime : TranslationMode;
+        var mode = TranslationModeOverride(batch, realtime, fullContext) ?? TranslationMode;
         if (!Enum.IsDefined(mode)) throw new ArgumentException(Messages.TranslationModeMustBeRealtimeOrBatch);
         return mode;
     }
 
-    public TranslationMode ResolveTranslationMode(bool batch, bool realtime, LlmRoute? routeOverride = null)
+    public static TranslationMode? TranslationModeOverride(bool batch, bool realtime, bool fullContext)
     {
-        var mode = SelectTranslationMode(batch, realtime);
+        if (batch && realtime || fullContext && (batch || realtime)) throw new ArgumentException(Messages.BatchAndRealtimeAreMutuallyExclusive);
+        if (batch) return TranslationMode.Batch;
+        if (realtime) return TranslationMode.Realtime;
+        return fullContext ? TranslationMode.FullContext : null;
+    }
+
+    public TranslationMode ResolveTranslationMode(bool batch, bool realtime, LlmRoute? routeOverride = null, bool fullContext = false)
+    {
+        var mode = SelectTranslationMode(batch, realtime, fullContext);
         var route = routeOverride ?? Translate;
         route.ValidateServiceTier();
         if (mode == TranslationMode.Batch && route.Provider == LlmProvider.AiStudio)
