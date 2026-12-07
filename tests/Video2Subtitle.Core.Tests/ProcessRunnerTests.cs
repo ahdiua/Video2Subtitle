@@ -65,13 +65,14 @@ public sealed class ProcessRunnerTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var child = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         const string script = """
-            $process = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile -Command Start-Sleep -Seconds 20'
+            $process = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile -Command Start-Sleep -Seconds 60'
             $process.Id
-            Start-Sleep -Seconds 20
+            Start-Sleep -Seconds 60
             """;
         var running = new ProcessRunner().RunAsync(new ProcessRequest(shell, ["-NoProfile", "-NonInteractive", "-Command", script])
         {
-            Timeout = TimeSpan.FromSeconds(timeout ? 4 : 15),
+            // CI 上 Windows PowerShell 冷启动可能超过 4 秒，超时太短会在打印子进程 ID 前就杀掉进程树
+            Timeout = TimeSpan.FromSeconds(timeout ? 15 : 50),
             OnOutput = line => child.TrySetResult(int.Parse(line)),
             StdoutHandler = binary ? async (stream, token) =>
             {
@@ -80,7 +81,9 @@ public sealed class ProcessRunnerTests
                 await reader.ReadToEndAsync(token);
             } : null
         }, cancellation.Token);
-        var childId = await child.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        if (await Task.WhenAny(child.Task, running).WaitAsync(TimeSpan.FromSeconds(45), ct) != child.Task)
+            Assert.Fail($"打印子进程 ID 前进程已结束：{running.Exception?.GetBaseException().Message}");
+        int childId = await child.Task;
         using var descendant = Process.GetProcessById(childId);
         if (timeout)
             await Assert.ThrowsAsync<TimeoutException>(() => running);
