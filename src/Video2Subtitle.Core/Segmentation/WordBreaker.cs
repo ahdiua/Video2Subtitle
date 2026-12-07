@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using Video2Subtitle.Core.Models;
@@ -6,7 +7,7 @@ namespace Video2Subtitle.Core.Segmentation;
 
 internal enum BoundaryQuality { Sentence, Comma, Pause, Word, Character }
 
-internal sealed class WordBreaker(Action<string>? log = null, bool useIcu = true)
+internal sealed partial class WordBreaker(Action<string>? log = null, bool useIcu = true)
 {
     private bool enabled = useIcu;
     private bool warned;
@@ -77,9 +78,13 @@ internal sealed class WordBreaker(Action<string>? log = null, bool useIcu = true
         }
     }
 
-    [DllImport("icu.dll", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    private static extern IntPtr ubrk_open(int type, [MarshalAs(UnmanagedType.LPStr)] string locale, IntPtr text, int length, ref int status);
-    [DllImport("icu.dll", CallingConvention = CallingConvention.Cdecl)] private static extern int ubrk_first(IntPtr iterator);
-    [DllImport("icu.dll", CallingConvention = CallingConvention.Cdecl)] private static extern int ubrk_next(IntPtr iterator);
-    [DllImport("icu.dll", CallingConvention = CallingConvention.Cdecl)] private static extern void ubrk_close(IntPtr iterator);
+    [LibraryImport("icu.dll", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial IntPtr ubrk_open(int type, string locale, IntPtr text, int length, ref int status);
+    [LibraryImport("icu.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int ubrk_first(IntPtr iterator);
+    [LibraryImport("icu.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int ubrk_next(IntPtr iterator);
+    [LibraryImport("icu.dll")] [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial void ubrk_close(IntPtr iterator);
 }

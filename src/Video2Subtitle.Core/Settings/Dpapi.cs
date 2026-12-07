@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Video2Subtitle.Core.Settings;
 
-internal static class Dpapi
+internal static partial class Dpapi
 {
     internal static string Protect(string key) => Convert.ToBase64String(Transform(Encoding.UTF8.GetBytes(key), protect: true));
 
@@ -55,14 +55,16 @@ internal static class Dpapi
         internal nint Data;
     }
 
-    [DllImport("crypt32.dll", ExactSpelling = true)]
-    private static extern bool CryptProtectData(ref Blob input, nint description, nint entropy, nint reserved,
+    [LibraryImport("crypt32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CryptProtectData(ref Blob input, nint description, nint entropy, nint reserved,
         nint prompt, uint flags, out Blob output);
 
-    [DllImport("crypt32.dll", ExactSpelling = true)]
-    private static extern bool CryptUnprotectData(ref Blob input, nint description, nint entropy, nint reserved,
+    [LibraryImport("crypt32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CryptUnprotectData(ref Blob input, nint description, nint entropy, nint reserved,
         nint prompt, uint flags, out Blob output);
 
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern nint LocalFree(nint memory);
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint memory);
 }

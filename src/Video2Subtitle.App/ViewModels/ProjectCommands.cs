@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.UI.Xaml;
+using Microsoft.UI.Dispatching;
 using Video2Subtitle.App.Controls;
 using Video2Subtitle.App.Services;
 using Video2Subtitle.Core.Audio;
@@ -23,7 +23,7 @@ public sealed partial class ProjectViewModel
     private readonly WorkspaceSettings? settings;
     private readonly ProjectSession? session;
     private readonly PipelineHost? host;
-    private readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherQueueTimer clock = DispatcherQueue.GetForCurrentThread().CreateTimer();
     private readonly Stopwatch elapsed = new();
     private TimeSpan? waitingSince;
     private PipelineProgress? last;
@@ -45,6 +45,7 @@ public sealed partial class ProjectViewModel
         settings.Changed += SettingsChanged;
         host.RunningChanged += _ => CommandsChanged();
         settings.ClosingChanged += _ => CommandsChanged();
+        clock.Interval = TimeSpan.FromSeconds(1);
         clock.Tick += (_, _) => Tick();
         PropertyChanged += OptionChanged;
     }

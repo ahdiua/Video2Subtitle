@@ -6,12 +6,11 @@ using Video2Subtitle.Core.Players;
 namespace Video2Subtitle.App.Services;
 
 // MainWindow 持有这个 HWND。播放器完全退出后才允许销毁。
-internal sealed class VideoSurface : IDisposable
+internal sealed partial class VideoSurface : IDisposable
 {
     private const string ClassName = "Video2Subtitle.VideoSurface";
     private const uint WsChild = 0x40000000, WsClipSiblings = 0x04000000, WsClipChildren = 0x02000000;
     private const uint NoActivate = 0x0010, Show = 0x0040;
-    private static readonly WindowProc procedure = WndProc;
     private readonly VideoSurfaceLifetime windows;
     private bool disposed;
     private VideoBounds? placed;
@@ -22,9 +21,16 @@ internal sealed class VideoSurface : IDisposable
     internal VideoSurface(nint parent)
     {
         nint module = GetModuleHandleW(null);
-        var cls = new WindowClass { Procedure = procedure, Instance = module, ClassName = ClassName };
-        if (RegisterClassW(ref cls) == 0 && Marshal.GetLastPInvokeError() != 1410)
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        unsafe
+        {
+            // RegisterClassW 会复制类名，固定到调用结束即可
+            fixed (char* name = ClassName)
+            {
+                var cls = new WindowClass { Procedure = &WndProc, Instance = module, ClassName = name };
+                if (RegisterClassW(ref cls) == 0 && Marshal.GetLastPInvokeError() != 1410)
+                    throw new Win32Exception(Marshal.GetLastPInvokeError());
+            }
+        }
         windows = new(() =>
         {
             var hwnd = CreateWindowExW(0, ClassName, "", WsChild | WsClipSiblings | WsClipChildren,
@@ -99,6 +105,7 @@ internal sealed class VideoSurface : IDisposable
         windows.DisposeCurrent();
     }
 
+    [UnmanagedCallersOnly]
     private static nint WndProc(nint window, uint message, nuint wParam, nint lParam)
     {
         if (message == 0x0021) return 3; // WM_MOUSEACTIVATE → MA_NOACTIVATE
@@ -111,34 +118,38 @@ internal sealed class VideoSurface : IDisposable
         return DefWindowProcW(window, message, wParam, lParam);
     }
 
-    private delegate nint WindowProc(nint window, uint message, nuint wParam, nint lParam);
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct WindowClass
+    // WNDCLASSW，全部字段可直接复制，供 LibraryImport 原样传递
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct WindowClass
     {
         internal uint Style;
-        internal WindowProc Procedure;
+        internal delegate* unmanaged<nint, uint, nuint, nint, nint> Procedure;
         internal int ClassExtra, WindowExtra;
         internal nint Instance, Icon, Cursor, Background;
-        internal string? MenuName;
-        internal string ClassName;
+        internal char* MenuName;
+        internal char* ClassName;
     }
 
-    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint GetModuleHandleW(string? name);
-    [DllImport("user32", ExactSpelling = true, SetLastError = true)]
-    private static extern ushort RegisterClassW(ref WindowClass cls);
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    private static extern nint CreateWindowExW(uint exStyle, string cls, string title, uint style, int x, int y,
+    [LibraryImport("kernel32", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint GetModuleHandleW(string? name);
+    [LibraryImport("user32", SetLastError = true)]
+    private static partial ushort RegisterClassW(ref WindowClass cls);
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial nint CreateWindowExW(uint exStyle, string cls, string title, uint style, int x, int y,
         int width, int height, nint parent, nint menu, nint instance, nint param);
-    [DllImport("user32")] private static extern nint DefWindowProcW(nint window, uint message, nuint wParam, nint lParam);
-    [DllImport("user32")] private static extern int GetWindowLongW(nint window, int index);
+    [LibraryImport("user32")] private static partial nint DefWindowProcW(nint window, uint message, nuint wParam, nint lParam);
+    [LibraryImport("user32")] private static partial int GetWindowLongW(nint window, int index);
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { internal int Left, Top, Right, Bottom; }
-    [DllImport("user32", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint FindWindowExW(nint parent, nint after, string cls, string? title);
-    [DllImport("user32")] private static extern bool GetClientRect(nint window, out NativeRect rect);
-    [DllImport("user32")] private static extern bool InvalidateRect(nint window, nint rect, bool erase);
-    [DllImport("user32", SetLastError = true)] private static extern bool SetWindowPos(nint window, nint after,
-        int x, int y, int width, int height, uint flags);
-    [DllImport("user32")] private static extern bool ShowWindow(nint window, int command);
-    [DllImport("user32", SetLastError = true)] private static extern bool DestroyWindow(nint window);
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowExW(nint parent, nint after, string cls, string? title);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetClientRect(nint window, out NativeRect rect);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool InvalidateRect(nint window, nint rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
+    [LibraryImport("user32", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ShowWindow(nint window, int command);
+    [LibraryImport("user32", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DestroyWindow(nint window);
 }
