@@ -57,7 +57,7 @@ internal static class PipelineCommands
                     r.GetValue(src), r.GetValue(tgt), r.GetValue(from) is string f ? Enum.Parse<StageName>(f, true) : null,
                     r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(noWait), r.GetValue(maxCost), options)
                     { FullContext = r.GetValue(modes.FullContext), UseSettingsModels = r.GetValue(models) };
-                var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(), ct);
+                var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
                 if (summary.Stages[StageName.Translate] != StageStatus.Pending && summary.CorrelationId is { } correlation)
                 {
                     var file = new FileInfo(path);
@@ -86,12 +86,13 @@ internal static class PipelineCommands
         throw new ArgumentException("未知布局，可选 translation-above、source-above、translation-only 或 source-only。");
     }
 
-    private sealed class ConsoleStages : IProgress<PipelineProgress>
+    internal sealed class ConsoleStages(TextWriter output) : IProgress<PipelineProgress>
     {
         public void Report(PipelineProgress value)
         {
-            if (value.Event != PipelineEvent.Progress)
-                Console.WriteLine($"{value.Stage} {value.Message}（{value.Completed}/{value.Total}，累计 ${value.TotalCost:F8}）");
+            if (value.Event == PipelineEvent.Log) output.WriteLine(value.Message);
+            else if (value.Event != PipelineEvent.Progress)
+                output.WriteLine($"{value.Stage} {value.Message}（{value.Completed}/{value.Total}，累计 ${value.TotalCost:F8}）");
         }
     }
 }

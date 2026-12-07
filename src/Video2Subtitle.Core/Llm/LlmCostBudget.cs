@@ -5,7 +5,12 @@ namespace Video2Subtitle.Core.Llm;
 public sealed class LlmBudgetException(string reason) : Exception(reason);
 
 public sealed record TranslationUsageSummary(int Requests, long Input, long Cached, long Output, long Thoughts,
-    int MissingUsage, decimal KnownCost, int UnknownCostRows);
+    int MissingUsage, decimal KnownCost, int UnknownCostRows)
+{
+    internal int SubscriptionRequests { get; init; }
+    internal int RetryRequests { get; init; }
+    internal int FailedRequests { get; init; }
+}
 
 public sealed class LlmCostBudget
 {
@@ -100,16 +105,32 @@ public sealed class LlmCostBudget
         return (sum, unknown);
     }
 
-    // 批量按本次收集时新增的账目统计；同一次命令触发的分析、断句不计入翻译。
-    public static async Task<TranslationUsageSummary> ReadTranslationUsageAsync(string path, string correlationPrefix, CancellationToken ct)
+    // 同一次命令触发的分析和断句不计入翻译。
+    public static Task<TranslationUsageSummary> ReadTranslationUsageAsync(string path, string correlationPrefix, CancellationToken ct) =>
+        ReadUsageAsync(path, LlmPurpose.Translate, correlationPrefix, null, null, ct);
+
+    internal static async Task<TranslationUsageSummary> ReadUsageAsync(string path, LlmPurpose purpose, string? correlationPrefix,
+        DateTimeOffset? since, string? batchJob, CancellationToken ct)
     {
-        int requests = 0, missingUsage = 0, unknown = 0;
+        string purposeName = purpose.ToString().ToLowerInvariant();
+        int requests = 0, missingUsage = 0, unknown = 0, subscription = 0;
+        int retries = 0, failed = 0;
         long input = 0, cached = 0, output = 0, thoughts = 0;
         decimal cost = 0;
         await foreach (var row in ReadRowsAsync(path, correlationPrefix, ct))
         {
-            if (!row.TryGetProperty("purpose", out var purpose) || purpose.GetString() != "translate") continue;
+            if (!row.TryGetProperty("purpose", out var kind) || kind.GetString() != purposeName) continue;
+            if (since.HasValue && (!row.TryGetProperty("time", out var time) || time.GetDateTimeOffset() < since)) continue;
+            if (batchJob != null && (!row.TryGetProperty("jobName", out var job) || job.GetString() != batchJob)) continue;
             requests++;
+            if (row.TryGetProperty("billing", out var billing) && billing.GetString() == LlmCallLog.Subscription) subscription++;
+            if (row.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.String)
+            {
+                if (result.ValueEquals(LlmCallLog.Retry)) retries++;
+                else if (result.ValueEquals(LlmCallLog.Failed) ||
+                    row.TryGetProperty("mode", out var mode) && mode.GetString() == "batch" && !result.ValueEquals(LlmCallLog.Completed))
+                    failed++;
+            }
             AddCost(row, ref cost, ref unknown);
             if (row.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
             {
@@ -120,7 +141,8 @@ public sealed class LlmCostBudget
             }
             else missingUsage++;
         }
-        return new(requests, input, cached, output, thoughts, missingUsage, cost, unknown);
+        return new(requests, input, cached, output, thoughts, missingUsage, cost, unknown)
+            { SubscriptionRequests = subscription, RetryRequests = retries, FailedRequests = failed };
 
         static long Tokens(JsonElement usage, string name) => usage.TryGetProperty(name, out var n) ? n.GetInt64() : 0;
     }

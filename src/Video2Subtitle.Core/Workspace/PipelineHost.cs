@@ -65,7 +65,7 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
                     progress.Report(new(StageName.Analyze, PipelineEvent.Started, 0, 1, 0, Messages.AnalyzingVideoAgain));
                     if (p.UsedBible == null && reviewed.Used != null) p.UsedBible = reviewed.Used;
                     await CreateAnalysis(store, settings).RunLockedAsync(p, paths, cues, true, false, null, budget,
-                        Guid.NewGuid().ToString("N"), null, reviewed.FileHash, token);
+                        Guid.NewGuid().ToString("N"), null, reviewed.FileHash, token, progress);
                     progress.Report(new(StageName.Analyze, PipelineEvent.Ended, 1, 1, budget.KnownCost, Messages.AnalysisComplete));
                     ran = true;
                 }, token);

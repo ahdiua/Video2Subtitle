@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
 using Video2Subtitle.Core.Media;
@@ -8,6 +9,42 @@ namespace Video2Subtitle.Core.Tests;
 
 public sealed class ProcessRunnerTests
 {
+    [Fact, Trait("Category", "Local")]
+    public async Task KillingFailureDoesNotEscapeCancellationOrBlockExit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var childId = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var killCalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new ProcessRunner
+        {
+            KillProcessTree = _ =>
+            {
+                killCalled.TrySetResult();
+                throw new Win32Exception(5);
+            }
+        };
+        var task = runner.RunAsync(new("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+            "[Console]::WriteLine($PID); Start-Sleep -Seconds 12"])
+        {
+            OnOutput = line => childId.TrySetResult(int.Parse(line))
+        }, stop.Token);
+        using var child = Process.GetProcessById(await childId.Task.WaitAsync(TimeSpan.FromSeconds(20), ct));
+        try
+        {
+            stop.Cancel();
+            await killCalled.Task.WaitAsync(TimeSpan.FromSeconds(8), ct);
+            var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(TimeSpan.FromSeconds(8), ct));
+            Assert.Equal(stop.Token, canceled.CancellationToken);
+            Assert.False(child.HasExited);
+        }
+        finally
+        {
+            if (!child.HasExited) child.Kill();
+            await child.WaitForExitAsync(ct);
+        }
+    }
+
     [Fact]
     public async Task DrainsBothPipesWithoutCollectingAndExcludesApiKey()
     {

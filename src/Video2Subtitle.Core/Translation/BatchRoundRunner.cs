@@ -1,8 +1,10 @@
 using System.Net;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Translation;
 
@@ -18,7 +20,7 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
 
     // 每次最多推进一个云端轮次。已收集的首轮单独交还给项目层，重新加锁、读 cues 后才准备补充轮。
     internal async Task<BatchAdvance> AdvanceAsync(Cue[] cues, Func<CancellationToken, Task<Cue[]>> readCues, string system,
-        string correlation, bool noWait, Action<string>? progress, CancellationToken ct)
+        string correlation, bool noWait, Action<string>? progress, AppSettings settings, IProgress<PipelineProgress>? logProgress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var round = run.Rounds.LastOrDefault();
@@ -41,7 +43,7 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
         progress?.Invoke(Describe(round));
         if (round.Job.StatsRegressed) throw new BatchOutputGapException(Messages.PollingCountsDecreasedPreviousCountsWereKeptCleanup);
         if (!round.Job.Terminal) return BatchAdvance.Waiting;
-        await new BatchOutputCollector(gcs, paths).CollectAsync(stateFile, run, round, correlation, ct);
+        await new BatchOutputCollector(gcs, paths).CollectAndReportAsync(stateFile, run, round, correlation, settings, logProgress, ct);
         if (!round.Job.Successful) throw new BatchJobException(round.Job);
         return round.Number == 2 || cues.All(c => Translator.HasEditedTranslation(c) || run.Accepted.ContainsKey(c.Id))
             ? BatchAdvance.Ready : BatchAdvance.Recheck;

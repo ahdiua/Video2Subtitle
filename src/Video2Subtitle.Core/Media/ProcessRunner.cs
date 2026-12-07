@@ -14,6 +14,7 @@ public sealed record ProcessRequest(string FileName, IReadOnlyList<string> Argum
     public bool CollectOutput { get; init; } = true;
     public bool CollectError { get; init; } = true;
     public TimeSpan? Timeout { get; init; }
+    internal TimeSpan? CancelDrain { get; init; }
 }
 
 public sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);
@@ -25,6 +26,10 @@ public interface IProcessRunner
 
 public sealed class ProcessRunner : IProcessRunner
 {
+    // 终止后给系统回收进程和管道的时间，正常运行仍等到 EOF。
+    private static readonly TimeSpan StopWait = TimeSpan.FromSeconds(5);
+    internal Action<Process> KillProcessTree { get; init; } = static process => process.Kill(entireProcessTree: true);
+
     public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -49,27 +54,37 @@ public sealed class ProcessRunner : IProcessRunner
         info.Environment.Remove("OR_API");
         timeout.Token.ThrowIfCancellationRequested();
         using var process = Process.Start(info)!;
+        using var output = process.StandardOutput;
+        using var error = process.StandardError;
+        using var drain = request.CancelDrain.HasValue && request.StdoutHandler == null ? new CancellationTokenSource() : null;
 
         void KillTree()
         {
-            try { process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { /* 进程已退出。 */ }
+            try { KillProcessTree(process); }
+            catch (Exception) { /* 取消回调不能覆盖原来的取消、超时或读取异常。 */ }
         }
 
-        async Task<string> DrainAsync(StreamReader reader, bool collect, Action<string>? callback)
+        void Stop()
+        {
+            KillTree();
+            if (drain != null) drain.CancelAfter(request.CancelDrain!.Value);
+        }
+
+        async Task<string> DrainAsync(StreamReader reader, bool collect, Action<string>? callback, CancellationToken token)
         {
             var buffer = collect ? new StringBuilder() : null;
             try
             {
-                while (await reader.ReadLineAsync(timeout.Token) is { } line)
+                while (await reader.ReadLineAsync(token) is { } line)
                 {
+                    token.ThrowIfCancellationRequested();
                     buffer?.AppendLine(line);
                     callback?.Invoke(line);
                 }
             }
             catch
             {
-                KillTree();
+                if (!timeout.IsCancellationRequested) KillTree();
                 throw;
             }
             return buffer?.ToString() ?? "";
@@ -78,17 +93,17 @@ public sealed class ProcessRunner : IProcessRunner
         async Task<string> ReadOutputAsync()
         {
             if (request.StdoutHandler is null)
-                return await DrainAsync(process.StandardOutput, request.CollectOutput, request.OnOutput);
+                return await DrainAsync(output, request.CollectOutput, request.OnOutput, drain?.Token ?? timeout.Token);
             try
             {
-                var stream = process.StandardOutput.BaseStream;
+                var stream = output.BaseStream;
                 await request.StdoutHandler(stream, timeout.Token);
                 await stream.CopyToAsync(Stream.Null, timeout.Token);
                 return "";
             }
             catch
             {
-                KillTree();
+                if (!timeout.IsCancellationRequested) KillTree();
                 throw;
             }
         }
@@ -102,17 +117,27 @@ public sealed class ProcessRunner : IProcessRunner
             catch (IOException) { /* 子进程提前关闭 stdin 时，仍通过退出码和输出报告原因。 */ }
         }
 
-        using var registration = timeout.Token.Register(KillTree);
-        var stderr = DrainAsync(process.StandardError, request.CollectError, request.OnError);
+        using var registration = timeout.Token.Register(Stop);
+        var stderr = DrainAsync(error, request.CollectError, request.OnError, timeout.Token);
         var stdout = ReadOutputAsync();
+        var completion = Task.WhenAll(process.WaitForExitAsync(), stdout, stderr, WriteInputAsync());
         try
         {
-            // 等待被取消的进程真正退出，再让调用方清理临时文件。
-            await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr, WriteInputAsync());
+            await completion.WaitAsync(timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeout.IsCancellationRequested)
+        catch (Exception) when (timeout.IsCancellationRequested)
         {
+            // stdin 使用已取消的 token。按需让文本 stdout 保持可读，以处理终止前已写出的行。
+            try { await completion.WaitAsync(StopWait); }
+            catch (TimeoutException) when (!completion.IsCompleted)
+            {
+                // 作用域结束时关闭输出管道。若底层读取稍后才退出，也观察其异常。
+                _ = completion.ContinueWith(t => _ = t.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
+            catch (Exception) { /* 保留调用方的取消或超时。 */ }
+            ct.ThrowIfCancellationRequested();
             throw new TimeoutException(Messages.ExternalToolTimedOut);
         }
         return new(process.ExitCode, await stdout, await stderr);

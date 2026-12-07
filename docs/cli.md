@@ -62,6 +62,19 @@ v2s export movie.mkv --format srt --layout translation-only
 | `v2s translate <视频>` | 翻译。`--force` 重译机器译文，人工译文保留；`--route` 临时指定模型；`--realtime`、`--batch`、`--full-context` 指定翻译方式。结束时汇总本次翻译的请求数、输入、缓存命中、输出和费用 |
 | `v2s retranslate <视频> --ids 12,15-18 [--hint 说明]` | 只重译指定的字幕，id 来自 `cues.json` |
 
+`run`、`split`、`analyze`、`translate`、`retranslate` 每发一次大模型请求，就打印一行：模型和思考强度、输入（其中缓存命中多少）、输出（含思考）、费用、耗时。例如：
+
+```text
+gemini-4-hydrogen LOW：输入 33,778（缓存 14,385），输出 1,686（含思考 713），订阅额度，11.0 秒
+google/gemini-3.5-flash-lite：输入 754（缓存 0），输出 221（含思考 0），$0.0008，1.5 秒
+```
+
+- 遇到限流会打印退避过程，例如 `HTTP 429，12 秒后重试（第 2 次）`。Vertex 换区时注明新区域。
+- 请求最终失败时，打印简短原因。完整的错误信息仍在阶段结束的失败提示和 `llm.jsonl` 里。
+- 每个阶段结束前，打印一行汇总：请求次数（注明其中的重试和失败）、输入和缓存命中比例、输出、已知费用。没发请求（全部命中缓存）的阶段不打印。
+- 批量翻译不逐条打印，每轮收集完打印一行汇总。
+- 后端没给出金额、也算不出来时，写「费用未知」；没拿到用量时写「用量未知」；Antigravity 写「订阅额度」。
+
 ### 费用上限
 
 `split`、`analyze`、`translate`、`retranslate`、`run` 和 `eval split` 都支持 `--max-cost`，只限制大模型的费用，不含语音识别。

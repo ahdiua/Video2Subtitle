@@ -54,12 +54,12 @@ public sealed partial class ProjectTranslation
     }
 
     private async Task<RetranslationResult> FillMissingAsync(Project project, Cue[] cues, FilmBible bible, LlmRoute route,
-        LlmCostBudget? budget, string correlation, Action<string>? log, CancellationToken ct)
+        LlmCostBudget? budget, string correlation, Action<string>? log, LlmProgress? callLog, CancellationToken ct)
     {
         int[] ids = cues.Where(IsMissing).Select(c => c.Id).ToArray();
         log?.Invoke(UiCulture.Format(Messages.MissingCuesToTranslate, ids.Length) + FlexNote(route));
         var result = await TranslateIdsAsync(project, cues, bible, route, ids, null, budget ?? SelectionBudget(null), correlation,
-            true, null, null, ct);
+            true, null, null, ct, callLog);
         if (result.Cues.Any(IsMissing)) throw new InvalidOperationException(Messages.TheSubtitlesChangedDuringTranslationAndSomeEntries);
         return result;
     }
@@ -71,7 +71,7 @@ public sealed partial class ProjectTranslation
 
     private async Task<RetranslationResult> TranslateIdsAsync(Project project, Cue[] original, FilmBible bible, LlmRoute route,
         IReadOnlyCollection<int> ids, string? hint, LlmCostBudget budget, string correlation, bool projectLocked,
-        IProgress<PipelineProgress>? progress, TranslationBatchCache? staging, CancellationToken ct)
+        IProgress<PipelineProgress>? progress, TranslationBatchCache? staging, CancellationToken ct, LlmProgress? parentLog = null)
     {
         route.ValidateServiceTier();
         settings.OpenAiCompatible.CheckRoute(route, budget.IsLimited);
@@ -87,25 +87,29 @@ public sealed partial class ProjectTranslation
         bool normalize = chinese && timing.NormalizeChinesePunctuation;
         string prompt = TranslationText.Prompt(options.Preset == Preset.Anime ? "anime" : "lecture");
         string system = RenderPrompt(prompt, options.TargetLanguage, bible, timing.TranslationLimit, normalize);
-        var translator = new Translator(client ?? new LlmRouter(settings, paths), route,
-            system + LocalInstructions, timing, normalize, budget, chinese);
+        var llm = client ?? new LlmRouter(settings, paths);
         var editor = new EditorStore(store, settings);
         var latest = original;
         List<TranslationBatchResult> batches = [];
         int processed = 0, applied = 0;
         void Report(PipelineEvent kind, string message) => progress?.Report(new(StageName.Translate, kind, processed, selected.Count, budget.KnownCost, message));
         Report(PipelineEvent.Started, UiCulture.Format(Messages.CuesToRetranslate, selected.Count) + FlexNote(route));
-        for (int i = 0; i < working.Length;)
+        await using (var selectionLog = LlmProgress.Start(settings, progress, paths.Llm, LlmPurpose.Translate, correlation))
         {
-            if (!selected.Contains(working[i].Id)) { i++; continue; }
-            int start = i++;
-            while (i < working.Length && i - start < Translator.BatchSize && selected.Contains(working[i].Id)) i++;
-            batches.Add(await translator.TranslateSelectionAsync(working, start, i, hint, $"{correlation}/retranslate/{start}", staging, ct));
-            ct.ThrowIfCancellationRequested();
-            applied += staging == null ? await CommitBatchAsync(start, i) : i - start;
-            processed += i - start;
-            BatchProgress?.Invoke(processed, selected.Count);
-            Report(PipelineEvent.Progress, UiCulture.Format(Messages.CuesProcessed, processed, selected.Count));
+            var translator = new Translator((selectionLog ?? parentLog)?.Observe(llm) ?? llm, route,
+                system + LocalInstructions, timing, normalize, budget, chinese);
+            for (int i = 0; i < working.Length;)
+            {
+                if (!selected.Contains(working[i].Id)) { i++; continue; }
+                int start = i++;
+                while (i < working.Length && i - start < Translator.BatchSize && selected.Contains(working[i].Id)) i++;
+                batches.Add(await translator.TranslateSelectionAsync(working, start, i, hint, $"{correlation}/retranslate/{start}", staging, ct));
+                ct.ThrowIfCancellationRequested();
+                applied += staging == null ? await CommitBatchAsync(start, i) : i - start;
+                processed += i - start;
+                BatchProgress?.Invoke(processed, selected.Count);
+                Report(PipelineEvent.Progress, UiCulture.Format(Messages.CuesProcessed, processed, selected.Count));
+            }
         }
         if (staging == null) Report(PipelineEvent.Ended, UiCulture.Format(Messages.RetranslatedKeptEditsMadeDuringProcessing, applied, selected.Count - applied));
         return new(staging == null ? latest : working, applied, budget.KnownCost, batches.ToArray());

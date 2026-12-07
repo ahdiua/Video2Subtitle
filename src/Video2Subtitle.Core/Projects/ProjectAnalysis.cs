@@ -15,6 +15,7 @@ public sealed record AnalysisResult(FilmBible Bible, Cue[] Cues, bool Skipped, b
 public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
     internal Action<int, int>? PartProgress { get; init; }
+    public IProgress<Pipeline.PipelineProgress>? LogProgress { get; init; }
     public async Task<AnalysisResult> RunAsync(string video, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         CancellationToken ct = default)
@@ -45,7 +46,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
 
     internal async Task<AnalysisResult> RunLockedAsync(Project project, ProjectPaths paths, Cue[] cues, bool force,
         bool evaluation, LlmRoute? routeOverride, LlmCostBudget? budget, string correlationPrefix,
-        Action<string>? progress, string? reviewedBibleHash, CancellationToken ct)
+        Action<string>? progress, string? reviewedBibleHash, CancellationToken ct, IProgress<Pipeline.PipelineProgress>? logProgress = null)
     {
         var route = routeOverride ?? project.Options.Analyze;
         settings.OpenAiCompatible.CheckIdentity(route);
@@ -70,7 +71,10 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         {
             if (edited) return new(existing!, cues, true, true);
             progress?.Invoke(File.Exists(paths.Bible) ? Messages.AnalysisInputsChangedAnalyzingTheVideoAgain : Messages.BibleJsonIsMissingAnalyzingTheVideo);
-            var analyzer = new FilmAnalyzer(client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths), route, prompt, budget)
+            var logPaths = evaluation ? paths.Evaluation : paths;
+            await using var callLog = LlmProgress.Start(settings, logProgress ?? LogProgress, logPaths.Llm, LlmPurpose.Analyze, correlationPrefix);
+            var llm = client ?? new LlmRouter(settings, logPaths);
+            var analyzer = new FilmAnalyzer(callLog?.Observe(llm) ?? llm, route, prompt, budget)
                 { PartProgress = PartProgress };
             if (force && !evaluation && reviewedBibleHash == null)
                 reviewedBibleHash = File.Exists(paths.Bible) ? await EditorStore.FileHashAsync(paths.Bible, token) : "";

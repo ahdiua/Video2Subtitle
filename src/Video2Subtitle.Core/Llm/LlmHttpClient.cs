@@ -85,7 +85,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         var sent = Payload(request, schema);
         string payload = sent.Body.ToJsonString(LogJson.Options);
         int? status = null;
-        string? raw = null, error = null;
+        string? raw = null, error = null, shortReason = null;
         string? actualTier = null;
         string outcome = LlmCallLog.Failed;
         LlmCompletion? completion = null;
@@ -170,12 +170,14 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         catch (Exception ex) when (ex is OperationCanceledException or IOException or HttpRequestException { StatusCode: null })
         {
             error = ex is OperationCanceledException ? Messages.ModelRequestTimedOut : Messages.ModelNetworkError;
+            shortReason = error;
             wait = retry.Next(null);
             if (wait == null) throw new IOException(error);
         }
         catch (Exception ex)
         {
             error = endpoint.Redactor.Summary(ex.Message);
+            if (request.CallObserver != null) shortReason = LlmCallLog.FailureReason(ex);
             string diagnostic = ex.ToString();
             if (endpoint.Redactor.Redact(diagnostic) != diagnostic)
             {
@@ -187,6 +189,8 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         finally
         {
             budget?.Settle(reservation, cost ?? (status is >= 400 ? 0m : null));
+            if (request.CallObserver != null && status is int httpStatus && httpStatus is < 200 or >= 300)
+                shortReason = LlmCallLog.HttpStatusReason(httpStatus);
             await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(),
                 request.Route.Provider.ToString().ToLowerInvariant(), request.Route.Model, completion?.Version,
                 sent.Adjustments?.Contains("reasoning_effort") == true ? null : request.Route.ThinkingLevel?.ToUpperInvariant(),
@@ -198,7 +202,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 ActualServiceTier: actualTier, StructuredOutput: sent.Format?.ToString(), AdjustedParameters: sent.Adjustments,
                 Endpoint: compatible ? request.Route.Endpoint : null,
                 Warning: sent.Adjustments?.Contains("reasoning_effort") == true ? Messages.TheEndpointRejectedReasoningEffortReasoningEffortWas : null),
-                payload, raw, endpoint.Redactor);
+                payload, raw, endpoint.Redactor, request.CallObserver, shortReason, bestEffort: true);
         }
         return (null, wait!.Value);
     }

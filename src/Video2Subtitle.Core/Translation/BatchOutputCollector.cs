@@ -19,6 +19,14 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
     [GeneratedRegex(@"\A(?:(?:predictions?|errors?)(?:[-_.][0-9]+(?:-of-[0-9]+)?)?\.jsonl(?:-[0-9]+-of-[0-9]+)?|prediction\.(?:results|errors)-[0-9]+-of-[0-9]+(?:\.jsonl)?)\z", RegexOptions.CultureInvariant)]
     private static partial Regex ProductName();
 
+    internal async Task CollectAndReportAsync(string stateFile, TranslationBatchRun run, TranslationBatchRound round,
+        string correlation, Settings.AppSettings settings, IProgress<Pipeline.PipelineProgress>? progress, CancellationToken ct)
+    {
+        bool alreadyCleaned = round.Cleaned;
+        await CollectAsync(stateFile, run, round, correlation, ct);
+        if (!alreadyCleaned) await LlmProgress.ReportBatchAsync(settings, progress, paths.Llm, round.Job!.Name, round.Number);
+    }
+
     internal async Task CollectAsync(string stateFile, TranslationBatchRun run, TranslationBatchRound round, string correlation, CancellationToken ct)
     {
         var job = round.Job!;

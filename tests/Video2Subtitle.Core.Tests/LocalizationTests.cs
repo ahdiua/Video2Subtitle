@@ -83,10 +83,10 @@ public sealed class LocalizationTests
     public void ProgressAndFailuresUseCodesAcrossLanguages()
     {
         var p = new PipelineProgress(StageName.Translate, PipelineEvent.Ended, 0, 1, 0, "失败");
-        Assert.Equal(WorkspaceStageState.Done, WorkspaceProgress.Map(p).State);
-        Assert.Equal(WorkspaceStageState.Running, WorkspaceProgress.Map(p with { Signal = PipelineSignal.WaitingForCloud }).State);
+        Assert.Equal(WorkspaceStageState.Done, WorkspaceProgress.Map(p)!.State);
+        Assert.Equal(WorkspaceStageState.Running, WorkspaceProgress.Map(p with { Signal = PipelineSignal.WaitingForCloud })!.State);
         Assert.Equal(0, WorkspaceProgress.Map(p with { Stage = StageName.Transcribe, Event = PipelineEvent.Progress,
-            Signal = PipelineSignal.Transcribing, Message = "" }).Progress);
+            Signal = PipelineSignal.Transcribing, Message = "" })!.Progress);
         Assert.Equal(PipelineFailure.None, PipelineErrors.Classify(new IOException("预算 / 密钥 / 其他任务使用")));
         Assert.Equal(PipelineFailure.Budget, PipelineErrors.Classify(new Exception("", new LlmBudgetException(""))));
         Assert.Equal(PipelineFailure.AiStudioKey, PipelineErrors.Classify(new InvalidOperationException("").WithFailure(PipelineFailure.AiStudioKey)));

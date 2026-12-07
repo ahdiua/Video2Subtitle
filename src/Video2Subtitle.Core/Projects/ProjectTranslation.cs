@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
@@ -39,13 +40,13 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
 
     public Task<TranslationResult> RunAsync(string video, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
-        Action<string>? progress = null, CancellationToken ct = default) =>
+        Action<string>? progress = null, CancellationToken ct = default, IProgress<PipelineProgress>? logProgress = null) =>
         RunOnlineAsync(video, settings.TranslationMode == TranslationMode.FullContext, force, evaluation,
-            routeOverride, budget, correlationPrefix, progress, ct);
+            routeOverride, budget, correlationPrefix, progress, ct, logProgress);
 
     public async Task<TranslationResult> RunOnlineAsync(string video, bool fullContext, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
-        Action<string>? progress = null, CancellationToken ct = default)
+        Action<string>? progress = null, CancellationToken ct = default, IProgress<PipelineProgress>? logProgress = null)
     {
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
@@ -72,10 +73,12 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         if (options.TranslationLimit <= 0 || !double.IsFinite(options.CpsWarningThreshold) || options.CpsWarningThreshold <= 0)
             throw new ArgumentException(Messages.TranslationLengthAndReadingSpeedLimitsMustBe);
         correlationPrefix ??= Guid.NewGuid().ToString("N");
-        var llm = client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths);
+        var logPaths = evaluation ? paths.Evaluation : paths;
+        var llm = client ?? new LlmRouter(settings, logPaths);
+        await using var callLog = LlmProgress.Start(settings, logProgress, logPaths.Llm, LlmPurpose.Translate, correlationPrefix);
         // 评测使用固定 bible。缺失时只在内存里分析，预算与翻译共享。
         void CheckRoute() => settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
-        var analysis = new ProjectAnalysis(store, settings, llm) { BeforeGeneration = CheckRoute };
+        var analysis = new ProjectAnalysis(store, settings, llm) { BeforeGeneration = CheckRoute, LogProgress = logProgress };
         FilmBible bible = evaluation && File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) :
             (await analysis.RunLockedAsync(project, paths, cues, false, evaluation,
                 null, budget, correlationPrefix, progress, null, ct)).Bible;
@@ -92,7 +95,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         {
             if (!cues.Any(IsMissing)) return new(cues, [], true);
             CheckRoute();
-            var fill = await FillMissingAsync(project, cues, bible, route, budget, correlationPrefix, progress, ct);
+            var fill = await FillMissingAsync(project, cues, bible, route, budget, correlationPrefix, progress, callLog, ct);
             return new(fill.Cues, fill.Batches, false);
         }
         CheckRoute();
@@ -121,7 +124,8 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             int Boundary(int i) => (int)((long)i * cues.Length / segments);
             int total = Enumerable.Range(0, segments).Sum(i => (Boundary(i + 1) - Boundary(i) - 1) / batchSize + 1);
             int finished = 0;
-            var translator = new Translator(llm, route, fullContext ? system + FullContextPrompt.Instructions : system, options, normalize, budget, chinese)
+            var translator = new Translator(callLog?.Observe(llm) ?? llm, route,
+                fullContext ? system + FullContextPrompt.Instructions : system, options, normalize, budget, chinese)
             {
                 FullContext = fullContext ? new(cues) : null,
                 BatchCompleted = () => BatchProgress?.Invoke(Interlocked.Increment(ref finished), total)

@@ -63,11 +63,11 @@ public sealed class AntigravityTests : IDisposable
         """.ReplaceLineEndings(""));
 
     private Task<LlmResult<JsonElement>> Generate(IProcessRunner fake, AppSettings? config = null, LlmRoute? route = null,
-        LlmCostBudget? budget = null, CancellationToken? ct = null)
+        LlmCostBudget? budget = null, CancellationToken? ct = null, Action<LlmAttempt, bool, string?>? observer = null)
     {
         var client = new LlmRouter(config ?? settings, Paths, http: null, budget, fake);
         var request = new LlmRequest(route ?? Route, "请翻译字幕。", "1. 月が出た。\n次の行。", 24, LlmPurpose.Translate, "run/translate/0")
-            { Budget = budget };
+            { Budget = budget, CallObserver = observer };
         return client.GenerateJsonAsync(request, LlmSchema.TranslationItems, LlmTestJson.Default.JsonElement, ct ?? Ct);
     }
 
@@ -212,6 +212,29 @@ public sealed class AntigravityTests : IDisposable
         Assert.Contains("proxyconnect tcp", usage.Message);
     }
 
+    [Fact]
+    public async Task InvalidModelPreservesCompleteModelListInExceptionAndLedger()
+    {
+        string models = string.Join(", ", Enumerable.Range(1, 90).Select(n => $"sample-model-{n}"));
+        string reason = $"invalid model selection: unknown. Available models: {models}";
+        string raw = new JsonObject { ["status"] = "ERROR", ["error"] = reason }.ToJsonString();
+        var fake = new FakeProcess(request => request.ArgumentList[0] == "conversations"
+            ? new(0, "Deleted 1 conversation(s).", "") : Output(raw, code: 1));
+        var lines = new List<string>();
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => Generate(fake,
+            observer: (row, _, shortReason) => lines.Add(LlmProgress.FormatAttempt(row, shortReason))));
+        Assert.Equal(reason, error.Message);
+        Assert.Equal(PipelineFailure.AntigravityModelSelection, PipelineErrors.Classify(error));
+        var entry = JsonSerializer.Deserialize(Assert.Single(File.ReadLines(Paths.Llm)), LlmLogJson.Default.LlmAttempt)!;
+        Assert.Equal(reason, entry.Error);
+        Assert.Null(entry.Usage);
+        string line = Assert.Single(lines);
+        Assert.Contains("模型或思考强度不可用", line);
+        Assert.DoesNotContain("sample-model", line);
+        Assert.DoesNotContain("订阅额度", line);
+    }
+
     [Theory]
     [InlineData("""{"event":"result","result":null}""")]
     [InlineData("""{"event":"result","result":{}}""")]
@@ -279,6 +302,106 @@ public sealed class AntigravityTests : IDisposable
         else Assert.IsAssignableFrom<OperationCanceledException>(error);
         Assert.Equal(["conversations", "clean", "--yes", "init-id"], Assert.Single(fake.Calls.Skip(1)).ArgumentList);
         Assert.False(Directory.Exists(fake.Calls.First().WorkingDirectory));
+    }
+
+    [Theory, Trait("Category", "Local")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationBeforeBufferedInitIsReadCleansOnlyWithDrainEnabled(bool drain)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        string ready = Path.Combine(directory.FullName, "init-written");
+        const string script = """
+            [Console]::WriteLine('gate')
+            [Console]::WriteLine($env:V2S_TEST_INIT)
+            [IO.File]::WriteAllText($env:V2S_TEST_READY, '')
+            Start-Sleep -Seconds 30
+            """;
+        var fake = new FakeProcess(async (request, ct) =>
+        {
+            if (request.ArgumentList[0] == "conversations") return new(0, "Deleted 1 conversation(s).", "");
+            Assert.NotNull(request.CancelDrain);
+            return await new ProcessRunner().RunAsync(request with
+            {
+                FileName = "pwsh",
+                ArgumentList = ["-NoProfile", "-NonInteractive", "-Command", script],
+                Timeout = TimeSpan.FromSeconds(20),
+                EnvironmentOverrides = new Dictionary<string, string?> { ["V2S_TEST_INIT"] = Init, ["V2S_TEST_READY"] = ready },
+                CancelDrain = drain ? request.CancelDrain : null,
+                OnOutput = line =>
+                {
+                    if (line != "gate") { request.OnOutput!(line); return; }
+                    Assert.True(SpinWait.SpinUntil(() => File.Exists(ready), TimeSpan.FromSeconds(10)));
+                    stop.Cancel();
+                }
+            }, ct);
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Generate(fake, ct: stop.Token));
+        var log = JsonNode.Parse(Assert.Single(File.ReadLines(Paths.Llm)))!;
+        Assert.Equal(drain ? "init-id" : null, (string?)log["conversationId"]);
+        Assert.Equal(drain ? "deleted" : "noid", (string?)log["conversationCleanup"]);
+        if (drain)
+            Assert.Equal(["conversations", "clean", "--yes", "init-id"], Assert.Single(fake.Calls.Skip(1)).ArgumentList);
+        else Assert.Single(fake.Calls);
+    }
+
+    [Fact]
+    public async Task ReportsRetryAndCompletionWithSubscriptionUsage()
+    {
+        var rows = new List<LlmAttempt>();
+        var reasons = new List<string?>();
+        int attempt = 0;
+        var fake = new FakeProcess(request => request.ArgumentList[0] == "conversations" ? new(0, "Deleted 1 conversation(s).", "") :
+            ++attempt == 1 ? Output("""{"status":"ERROR","error":"rate limit reached: response-body"}""", code: 1) : Success());
+        await Generate(fake, observer: (row, failed, shortReason) =>
+        {
+            Assert.False(failed);
+            rows.Add(row);
+            reasons.Add(shortReason);
+        });
+        Assert.Equal([LlmCallLog.Retry, LlmCallLog.Completed], rows.Select(row => row.Result));
+        Assert.Contains("response-body", rows[0].Error);
+        Assert.Equal(["HTTP 429", null], reasons);
+        Assert.Null(rows[0].Usage);
+        Assert.Equal(31053, rows[1].Usage!.Input);
+        Assert.All(rows, row => Assert.Equal(LlmCallLog.Subscription, row.Billing));
+        Assert.Equal(rows, File.ReadLines(Paths.Llm).Select(line => JsonSerializer.Deserialize(line, LlmLogJson.Default.LlmAttempt)!));
+    }
+
+    [Theory]
+    [InlineData(LlmCallLog.Completed)]
+    [InlineData(LlmCallLog.Failed)]
+    [InlineData(LlmCallLog.Canceled)]
+    public async Task UnwritableLedgerPreservesAntigravityOutcome(string outcome)
+    {
+        Directory.CreateDirectory(Paths.Llm);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var fake = new FakeProcess((request, token) =>
+        {
+            if (request.ArgumentList[0] == "conversations") return Task.FromResult(new ProcessResult(0, "Deleted 1 conversation(s).", ""));
+            return outcome switch
+            {
+                LlmCallLog.Completed => Task.FromResult(Success()),
+                LlmCallLog.Failed => Task.FromResult(Output("""{"status":"ERROR","error":"rate limit reached"}""", code: 1)),
+                _ => Cancel()
+            };
+            Task<ProcessResult> Cancel()
+            {
+                stop.Cancel();
+                return Task.FromCanceled<ProcessResult>(token);
+            }
+        });
+        var config = settings with { Antigravity = settings.Antigravity with { MaxAttempts = 1 } };
+        var rows = new List<(LlmAttempt Row, bool Warning)>();
+        Task<LlmResult<JsonElement>> Run() => Generate(fake, config, ct: stop.Token,
+            observer: (row, failed, _) => rows.Add((row, failed)));
+        if (outcome == LlmCallLog.Completed) Assert.Equal(ConversationCleanup.Deleted, (await Run()).ConversationCleanup);
+        else if (outcome == LlmCallLog.Failed)
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await Assert.ThrowsAsync<HttpRequestException>(Run)).StatusCode);
+        else await Assert.ThrowsAnyAsync<OperationCanceledException>(Run);
+        var row = Assert.Single(rows);
+        Assert.Equal(outcome, row.Row.Result);
+        Assert.True(row.Warning);
     }
 
     [Fact]

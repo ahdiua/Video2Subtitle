@@ -49,11 +49,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, UiCulture.Format(Messages.TranscribingChunks, p.Completed, p.Total), p.TotalCost, PipelineSignal.Transcribing)), ct);
                 return new(stt.Skipped, OtherCost: stt.Cost);
             case StageName.Segment:
-                var split = await new ProjectSegmentation(store, settings, Llm) { BatchProgress = Count }.RunAsync(video,
+                var split = await new ProjectSegmentation(store, settings, Llm) { BatchProgress = Count, LogProgress = run.LogProgress }.RunAsync(video,
                     options.Preset, false, SplitFormat.Ids, force, ct, budget: run.Budget, correlationPrefix: run.Correlation);
                 return new(split.Skipped);
             case StageName.Analyze:
-                var analysis = await new ProjectAnalysis(store, settings, Llm) { PartProgress = Count }.RunAsync(video,
+                var analysis = await new ProjectAnalysis(store, settings, Llm) { PartProgress = Count, LogProgress = run.LogProgress }.RunAsync(video,
                     force, budget: run.Budget, correlationPrefix: run.Correlation, ct: ct);
                 return new(analysis.Skipped);
             case StageName.Translate:
@@ -66,7 +66,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     try
                     {
                         var batch = await service.RunBatchCoreAsync(video, options.NoWait, force, false, null, run.Budget,
-                            prefix, Log, m => report(0, 0, m, 0, PipelineSignal.CloudProcessing), ct);
+                            prefix, Log, m => report(0, 0, m, 0, PipelineSignal.CloudProcessing), ct, run.LogProgress);
                         if (batch.Cues != null) Translated(batch.Cues, batch.Skipped);
                         return new(batch.Skipped, Waiting: batch.Cues == null);
                     }
@@ -77,7 +77,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     }
                 }
                 var translation = await service.RunOnlineAsync(video, run.Mode == TranslationMode.FullContext, force, budget: run.Budget, correlationPrefix: run.Correlation,
-                    progress: Log, ct: ct);
+                    progress: Log, ct: ct, logProgress: run.LogProgress);
                 Translated(translation.Cues, translation.Skipped);
                 return new(translation.Skipped);
             case StageName.Export:

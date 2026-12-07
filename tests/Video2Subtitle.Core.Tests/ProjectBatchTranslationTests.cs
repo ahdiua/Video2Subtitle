@@ -81,10 +81,16 @@ public sealed partial class ProjectTranslationTests
         Assert.Equal(Enumerable.Range(20, 6), BatchHandler.Payload(first.Input[1]).Previous.Select(l => l.Id));
         Assert.Equal([26, 27], BatchHandler.Payload(first.Input[0]).Following.Select(l => l.Id));
         List<string> messages = [];
-        var done = await BatchService(http).RunBatchAsync(Video, progress: messages.Add, ct: Ct);
+        using var output = new StringWriter();
+        var logProgress = new PipelineCommands.ConsoleStages(output);
+        var done = await BatchService(http).RunBatchAsync(Video, progress: messages.Add, ct: Ct, logProgress: logProgress);
         Assert.Contains(messages, s => s.Contains("JOB_STATE_RUNNING") && s.Contains("已等待"));
         Assert.Contains(messages, s => s.Contains("JOB_STATE_SUCCEEDED"));
         Assert.Equal(2, handler.Jobs.Count);
+        var summaries = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Collection(summaries,
+            line => Assert.StartsWith($"批量翻译第 1 轮共 {first.Input.Length} 次请求", line),
+            line => Assert.StartsWith($"批量翻译第 2 轮共 {handler.Jobs[1].Input.Length} 次请求", line));
         var repairIds = handler.Jobs[1].Input.SelectMany(r => BatchHandler.Payload(r).Items.Select(l => l.Id)).Order();
         var expected = first.Input[2..5].SelectMany(r => BatchHandler.Payload(r).Items.Select(l => l.Id)).Concat([4,5,6]).Order();
         Assert.Equal(expected, repairIds);
@@ -108,7 +114,8 @@ public sealed partial class ProjectTranslationTests
             Assert.Contains(handler.Jobs, j => j.Name == (string?)row["jobName"]);
             Assert.Equal((string?)row["result"] == "失败行" ? 0m : price, (decimal?)row["cost"]);
         });
-        Assert.True((await BatchService(http).RunBatchAsync(Video, ct: Ct)).Skipped);
+        Assert.True((await BatchService(http).RunBatchAsync(Video, ct: Ct, logProgress: logProgress)).Skipped);
+        Assert.Equal(2, output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(2, handler.Jobs.Count);
     }
 

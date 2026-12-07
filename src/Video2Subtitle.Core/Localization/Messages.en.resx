@@ -1386,4 +1386,82 @@
   <data name="AntigravityModelCannotContainColon" xml:space="preserve">
     <value>An Antigravity model name cannot contain a colon. Enter the model name and set the effort separately.</value>
   </data>
+  <data name="LlmLogUsage" xml:space="preserve">
+    <value>in {0:N0} (cached {1:N0}), out {2:N0} (including {3:N0} reasoning)</value>
+  </data>
+  <data name="LlmLogUsageUnknown" xml:space="preserve">
+    <value>usage unknown</value>
+  </data>
+  <data name="LlmLogCostUnknown" xml:space="preserve">
+    <value>cost unknown</value>
+  </data>
+  <data name="LlmLogSubscription" xml:space="preserve">
+    <value>subscription quota</value>
+  </data>
+  <data name="LlmLogAttempt" xml:space="preserve">
+    <value> (attempt {0:N0})</value>
+  </data>
+  <data name="LlmLogAttemptLine" xml:space="preserve">
+    <value>{0}: {1}, {2}, {3:N1} s{4}</value>
+  </data>
+  <data name="LlmLogRetry" xml:space="preserve">
+    <value>{0}, retry in {1:0.#} s (attempt {2:N0})</value>
+  </data>
+  <data name="LlmLogRetryRegion" xml:space="preserve">
+    <value> in {0}</value>
+  </data>
+  <data name="LlmLogFailure" xml:space="preserve">
+    <value>failed ({0})</value>
+  </data>
+  <data name="LlmLogWithStatus" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="LlmLogHttpStatus" xml:space="preserve">
+    <value>HTTP {0}</value>
+  </data>
+  <data name="LlmLogModelSelection" xml:space="preserve">
+    <value>model or reasoning effort unavailable</value>
+  </data>
+  <data name="LlmLogRequestError" xml:space="preserve">
+    <value>model request error</value>
+  </data>
+  <data name="LlmLogWriteFailed" xml:space="preserve">
+    <value>Could not write the call log. Cost tracking continues for this run.</value>
+  </data>
+  <data name="LlmLogSummaryReadFailed" xml:space="preserve">
+    <value>Could not read the call log to summarize usage and cost.</value>
+  </data>
+  <data name="LlmLogSummary" xml:space="preserve">
+    <value>Stage total: {0:N0} requests{3}, {1}, {2}</value>
+  </data>
+  <data name="LlmLogBatchSummary" xml:space="preserve">
+    <value>Batch round {0:N0}: {1:N0} requests{4}, {2}, {3}</value>
+  </data>
+  <data name="LlmLogKnownCost" xml:space="preserve">
+    <value>known cost {0}</value>
+  </data>
+  <data name="LlmLogMissingUsageRows" xml:space="preserve">
+    <value>, {0:N0} with unknown usage</value>
+  </data>
+  <data name="LlmLogUnknownCostRows" xml:space="preserve">
+    <value>, {0:N0} with unknown cost</value>
+  </data>
+  <data name="LlmLogSummaryUsage" xml:space="preserve">
+    <value>in {0:N0} (cached {1:N0}, {2:P1}), out {3:N0} (including {4:N0} reasoning)</value>
+  </data>
+  <data name="LlmLogAttemptStatusLine" xml:space="preserve">
+    <value>{0}: {1}, {2:N1} s{3}</value>
+  </data>
+  <data name="LlmLogRetryImmediately" xml:space="preserve">
+    <value>{0}, retry immediately (attempt {1:N0})</value>
+  </data>
+  <data name="LlmLogRetryCount" xml:space="preserve">
+    <value> (retries: {0:N0})</value>
+  </data>
+  <data name="LlmLogFailureCount" xml:space="preserve">
+    <value> (failures: {0:N0})</value>
+  </data>
+  <data name="LlmLogRetryAndFailureCount" xml:space="preserve">
+    <value> (retries: {0:N0}, failures: {1:N0})</value>
+  </data>
 </root>

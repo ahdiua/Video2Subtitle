@@ -91,6 +91,44 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PipelineConsoleShowsRequestAndStageSummaryBeforeCompletionAndSkipsCachedRun()
+    {
+        await WriteCues(1);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        using var http = new HttpClient(new OfflineGeminiReply());
+        var llm = new VertexGeminiClient(settings, new(false, Paths), http,
+            (_, _, _) => Task.FromResult(new LlmEndpoint(new("https://example.invalid"), "")));
+        var stages = new ProjectStages(store, settings) { Llm = llm };
+        var runner = new PipelineRunner(settings, new AnalyzedProject(stages));
+        using var output = new StringWriter();
+        var console = new PipelineCommands.ConsoleStages(output);
+        Assert.Equal(PipelineOutcome.Completed, (await runner.RunAsync(Video, new(), console, Ct)).Outcome);
+        var lines = output.ToString().Split(Environment.NewLine);
+        int request = Array.FindIndex(lines, line => line.Contains("输入 1,234（缓存 100）"));
+        int summary = Array.FindIndex(lines, line => line.Contains("本阶段 1 次请求"));
+        int end = Array.FindIndex(lines, line => line.StartsWith("Translate 完成", StringComparison.Ordinal));
+        Assert.True(request >= 0 && request < summary && summary < end, output.ToString());
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(PipelineOutcome.Completed, (await runner.RunAsync(Video, new(), console, Ct)).Outcome);
+        Assert.DoesNotContain("本阶段", output.ToString());
+        Assert.Single(File.ReadLines(Paths.Llm));
+    }
+
+    private sealed class OfflineGeminiReply : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    {"candidates":[{"finishReason":"STOP","content":{"parts":[
+                      {"text":"{\"items\":[{\"id\":1,\"zh\":\"一句台词\",\"src_fix\":null}]}"}]}}],
+                     "usageMetadata":{"promptTokenCount":1234,"cachedContentTokenCount":100,"candidatesTokenCount":12,"thoughtsTokenCount":3}}
+                    """)
+            });
+    }
+
+    [Fact]
     public async Task AnalysisUsesSchemaTimeOrderAndMergesLongFilm()
     {
         var cues = await WriteCues(2);

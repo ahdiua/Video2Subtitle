@@ -22,7 +22,7 @@ public sealed record PipelineOptions(Preset? Preset = null, string? SourceLangua
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool FullContext { get; init; }
 }
-public enum PipelineEvent { Started, Progress, Ended }
+public enum PipelineEvent { Started, Progress, Ended, Log }
 public enum PipelineSignal { None, Transcribing, CloudProcessing, WaitingForCloud, Canceled, Failed }
 internal delegate void StageReporter(int completed, int total, string message, decimal cost, PipelineSignal signal = PipelineSignal.None);
 public enum PipelineOutcome { Completed, WaitingForCloud, Failed }
@@ -37,6 +37,7 @@ public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary
 
 internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
 {
+    internal IProgress<PipelineProgress>? LogProgress { get; init; }
     internal string? TranslatedCuesHash { get; set; }
     internal string? OptionsHash { get; set; }
 }
@@ -69,7 +70,7 @@ public sealed class PipelineRunner
         ProjectExport.OutputFiles(video, export);
         AssStyle.Load(export.Style ?? settings.StylePreset);
         var budget = LlmCostBudget.FromLimits(options.MaxCost, settings.MaxCostPerRun);
-        var run = new PipelineRun(video, options, mode, budget, Guid.NewGuid().ToString("N"));
+        var run = new PipelineRun(video, options, mode, budget, Guid.NewGuid().ToString("N")) { LogProgress = progress };
         ct.ThrowIfCancellationRequested();
         using var lease = services.LockRun(video);
         var stages = Enum.GetValues<StageName>();

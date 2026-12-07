@@ -1386,4 +1386,82 @@
   <data name="AntigravityModelCannotContainColon" xml:space="preserve">
     <value>Antigravity 模型名不能包含冒号。请填写模型名，思考强度另行选择。</value>
   </data>
+  <data name="LlmLogUsage" xml:space="preserve">
+    <value>输入 {0:N0}（缓存 {1:N0}），输出 {2:N0}（含思考 {3:N0}）</value>
+  </data>
+  <data name="LlmLogUsageUnknown" xml:space="preserve">
+    <value>用量未知</value>
+  </data>
+  <data name="LlmLogCostUnknown" xml:space="preserve">
+    <value>费用未知</value>
+  </data>
+  <data name="LlmLogSubscription" xml:space="preserve">
+    <value>订阅额度</value>
+  </data>
+  <data name="LlmLogAttempt" xml:space="preserve">
+    <value>（第 {0:N0} 次）</value>
+  </data>
+  <data name="LlmLogAttemptLine" xml:space="preserve">
+    <value>{0}：{1}，{2}，{3:N1} 秒{4}</value>
+  </data>
+  <data name="LlmLogRetry" xml:space="preserve">
+    <value>{0}，{1:0.#} 秒后重试（第 {2:N0} 次）</value>
+  </data>
+  <data name="LlmLogRetryRegion" xml:space="preserve">
+    <value>，切换到 {0}</value>
+  </data>
+  <data name="LlmLogFailure" xml:space="preserve">
+    <value>失败（{0}）</value>
+  </data>
+  <data name="LlmLogWithStatus" xml:space="preserve">
+    <value>{0}，{1}</value>
+  </data>
+  <data name="LlmLogHttpStatus" xml:space="preserve">
+    <value>HTTP {0}</value>
+  </data>
+  <data name="LlmLogModelSelection" xml:space="preserve">
+    <value>模型或思考强度不可用</value>
+  </data>
+  <data name="LlmLogRequestError" xml:space="preserve">
+    <value>模型调用异常</value>
+  </data>
+  <data name="LlmLogWriteFailed" xml:space="preserve">
+    <value>调用日志写入失败，本次运行的费用计算仍会继续。</value>
+  </data>
+  <data name="LlmLogSummaryReadFailed" xml:space="preserve">
+    <value>无法读取调用日志以汇总用量和费用。</value>
+  </data>
+  <data name="LlmLogSummary" xml:space="preserve">
+    <value>本阶段 {0:N0} 次请求{3}，{1}，{2}</value>
+  </data>
+  <data name="LlmLogBatchSummary" xml:space="preserve">
+    <value>批量翻译第 {0:N0} 轮共 {1:N0} 次请求{4}，{2}，{3}</value>
+  </data>
+  <data name="LlmLogKnownCost" xml:space="preserve">
+    <value>已知费用 {0}</value>
+  </data>
+  <data name="LlmLogMissingUsageRows" xml:space="preserve">
+    <value>，{0:N0} 条用量未知</value>
+  </data>
+  <data name="LlmLogUnknownCostRows" xml:space="preserve">
+    <value>，{0:N0} 条费用未知</value>
+  </data>
+  <data name="LlmLogSummaryUsage" xml:space="preserve">
+    <value>输入 {0:N0}（缓存 {1:N0}，{2:P1}），输出 {3:N0}（含思考 {4:N0}）</value>
+  </data>
+  <data name="LlmLogAttemptStatusLine" xml:space="preserve">
+    <value>{0}：{1}，{2:N1} 秒{3}</value>
+  </data>
+  <data name="LlmLogRetryImmediately" xml:space="preserve">
+    <value>{0}，立即重试（第 {1:N0} 次）</value>
+  </data>
+  <data name="LlmLogRetryCount" xml:space="preserve">
+    <value>（含 {0:N0} 次重试）</value>
+  </data>
+  <data name="LlmLogFailureCount" xml:space="preserve">
+    <value>（含 {0:N0} 次失败）</value>
+  </data>
+  <data name="LlmLogRetryAndFailureCount" xml:space="preserve">
+    <value>（含 {0:N0} 次重试、{1:N0} 次失败）</value>
+  </data>
 </root>

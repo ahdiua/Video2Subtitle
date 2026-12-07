@@ -4,8 +4,10 @@ using System.Globalization;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
 
 internal static class TranslationCommands
 {
@@ -102,10 +104,11 @@ internal static class TranslationCommands
                 var file = new FileInfo(source);
                 if (!file.Exists) throw new FileNotFoundException("找不到视频文件", source);
                 paths = store.GetPaths(file.FullName, file.Length);
+                var logProgress = new PipelineCommands.ConsoleStages(Console.Out);
                 Cue[] cues;
                 if (analyze)
                 {
-                    var result = await new ProjectAnalysis(store, settings).RunAsync(source, r.GetValue(force),
+                    var result = await new ProjectAnalysis(store, settings) { LogProgress = logProgress }.RunAsync(source, r.GetValue(force),
                         budget: budget, correlationPrefix: prefix, ct: ct);
                     cues = result.Cues;
                     Console.WriteLine(result.ManuallyEdited ? "已保留人工编辑的全片参考。" : result.Skipped ? "命中分析缓存。" : "全片分析完成。");
@@ -126,9 +129,9 @@ internal static class TranslationCommands
                     if (useBatch)
                     {
                         var result = r.GetValue(resume)
-                            ? await service.ResumeMissingBatchAsync(source, r.GetValue(noWait), selected, budget, prefix, Console.WriteLine, ct)
+                            ? await service.ResumeMissingBatchAsync(source, r.GetValue(noWait), selected, budget, prefix, Console.WriteLine, ct, logProgress)
                             : await service.RunBatchAsync(source, r.GetValue(noWait), r.GetValue(force), selected,
-                            budget, prefix, Console.WriteLine, ct);
+                            budget, prefix, Console.WriteLine, ct, logProgress);
                         if (result.Cues == null)
                         {
                             Console.WriteLine($"云端任务 {result.Job?.Name}（{result.Job?.State}），可再次运行 translate --batch 收集。");
@@ -142,7 +145,7 @@ internal static class TranslationCommands
                     {
                         if (r.GetValue(noWait)) throw new ArgumentException("--no-wait 仅用于批量翻译。");
                         var result = await service.RunOnlineAsync(source, mode == TranslationMode.FullContext, r.GetValue(force), routeOverride: selected,
-                            budget: budget, correlationPrefix: prefix, progress: Console.WriteLine, ct: ct);
+                            budget: budget, correlationPrefix: prefix, progress: Console.WriteLine, ct: ct, logProgress: logProgress);
                         cues = result.Cues;
                         Console.WriteLine(result.Skipped ? "命中翻译缓存。" : "翻译完成。");
                         Console.WriteLine($"本次处理的批次中，共丢弃 {result.Batches.Sum(b => b.DiscardedSourceFixes)} 条 src_fix（含批缓存记录）。");
@@ -166,7 +169,8 @@ internal static class TranslationCommands
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Console.Error.WriteLine(ex.Message);
+                Console.Error.WriteLine(SettingsChecks.Redact(ex.Message, settings,
+                    summarize: PipelineErrors.Classify(ex) != PipelineFailure.AntigravityModelSelection));
                 return 1;
             }
             finally
@@ -223,7 +227,7 @@ internal static class TranslationCommands
                     var settings = await CliSettings.LoadAsync(ct);
                     var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                     var found = await new ProjectTranslation(store, settings).ManageBatchAsync(r.GetValue(video)!, cancel,
-                        r.GetValue(job), Console.WriteLine, ct);
+                        r.GetValue(job), Console.WriteLine, ct, new PipelineCommands.ConsoleStages(Console.Out));
                     if (found.Length == 0) Console.WriteLine("没有匹配的已提交任务。");
                     return 0;
                 }

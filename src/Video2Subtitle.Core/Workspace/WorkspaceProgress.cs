@@ -20,8 +20,9 @@ public static class WorkspaceProgress
 
     public static string RunCost(decimal amount) => UiCulture.Format(Messages.RunCost, Cost(amount));
 
-    public static StageDisplay Map(PipelineProgress value, TimeSpan? cloudWait = null)
+    public static StageDisplay? Map(PipelineProgress value, TimeSpan? cloudWait = null)
     {
+        if (value.Event == PipelineEvent.Log) return null;
         var state = value.Event != PipelineEvent.Ended ? WorkspaceStageState.Running : value.Signal switch
         {
             PipelineSignal.Canceled => WorkspaceStageState.Stopped,

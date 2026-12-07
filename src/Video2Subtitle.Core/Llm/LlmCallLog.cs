@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Video2Subtitle.Core.Diagnostics;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
@@ -33,30 +34,66 @@ internal partial class LlmLogJson : JsonSerializerContext;
 internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
 {
     internal const string Completed = "完成", Failed = "失败", Canceled = "取消", Retry = "重试";
+    internal const string Subscription = "subscription";
 
     private readonly string index = project?.Llm ?? Path.Combine(SettingsStore.AppDirectory, "logs", ProjectPaths.LlmFile);
 
-    internal async Task AppendAsync(LlmAttempt attempt, string request, string? response, HttpRedactor redactor)
+    // 实时调用可保留已完成的请求结果，批量收据仍需在成功记账后才能推进。
+    internal async Task AppendAsync(LlmAttempt attempt, string request, string? response, HttpRedactor redactor,
+        Action<LlmAttempt, bool, string?>? observer = null, string? shortReason = null, bool bestEffort = false)
     {
-        string directory = Path.GetDirectoryName(index)!;
-        Directory.CreateDirectory(directory);
+        bool writeFailed = false;
         if (saveBodies)
         {
             string id = Guid.NewGuid().ToString("N")[..12];
             string relative = $"llm/{attempt.Purpose}/{attempt.Time:yyyyMMdd-HHmmss-fff}-{id}.json";
             var body = new JsonObject { ["request"] = SafeBody(request, redactor), ["response"] = SafeBody(response, redactor) };
             string bodyRoot = project?.DirectoryPath ?? SettingsStore.AppDirectory;
-            await AtomicJson.WriteRawAsync(Path.Combine(bodyRoot, relative), Encoding.UTF8.GetBytes(body.ToJsonString(LogJson.Options)), CancellationToken.None);
-            attempt = attempt with { BodyFile = relative };
+            try
+            {
+                await AtomicJson.WriteRawAsync(Path.Combine(bodyRoot, relative), Encoding.UTF8.GetBytes(body.ToJsonString(LogJson.Options)), CancellationToken.None);
+                attempt = attempt with { BodyFile = relative };
+            }
+            catch (Exception ex) when (bestEffort && ex is (IOException or UnauthorizedAccessException)) { writeFailed = true; }
         }
 
         var entry = JsonSerializer.SerializeToNode(attempt, LlmLogJson.Default.LlmAttempt)!;
         Sanitize(entry, redactor);
         byte[] line = Encoding.UTF8.GetBytes(entry.ToJsonString(LogJson.Options) + "\n");
-        // 独占写句柄，多个 CLI 进程共享同一日志时也能保留完整的一行。
-        await using var stream = await OpenAppendAsync();
-        await stream.WriteAsync(line);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(index)!);
+            // 独占写句柄，多个 CLI 进程共享同一日志时也能保留完整的一行。
+            await using var stream = await OpenAppendAsync();
+            await stream.WriteAsync(line);
+        }
+        catch (Exception ex) when (bestEffort && ex is (IOException or UnauthorizedAccessException)) { writeFailed = true; }
+
+        if (observer != null)
+        {
+            try { observer(entry.Deserialize(LlmLogJson.Default.LlmAttempt)!, writeFailed, shortReason); }
+            catch (Exception) { /* 通知失败不影响记账和调用结果。 */ }
+        }
     }
+
+    internal static string HttpStatusReason(int status) => UiCulture.Format(Messages.LlmLogHttpStatus, status);
+
+    internal static string FailureReason(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: { } status } => HttpStatusReason((int)status),
+        OperationCanceledException => Messages.RequestCanceled,
+        TimeoutException => Messages.ModelRequestTimedOut,
+        IOException or HttpRequestException => Messages.ModelNetworkError,
+        LlmFormatException => Messages.TheModelOutputDoesNotMatchTheRequested,
+        LlmTruncatedException => Messages.TheModelReachedTheOutputTokenLimit,
+        LlmBlockedException => Messages.GenerationBlocked,
+        _ => PipelineErrors.Classify(ex) switch
+        {
+            PipelineFailure.AntigravityModelSelection => Messages.LlmLogModelSelection,
+            PipelineFailure.AntigravityLogin => Messages.AntigravityLoginRequired,
+            _ => Messages.LlmLogRequestError
+        }
+    };
 
     private async Task<FileStream> OpenAppendAsync()
     {

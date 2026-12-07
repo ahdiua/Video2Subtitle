@@ -553,7 +553,8 @@ public sealed partial class EditorViewModel
             localRetranslation = cancellation;
             var progress = new Progress<PipelineProgress>(p =>
             {
-                if (p.Event != PipelineEvent.Ended) StatusText = SettingsChecks.Redact(p.Message, settings!.Current);
+                if (p.Event is PipelineEvent.Started or PipelineEvent.Progress)
+                    StatusText = SettingsChecks.Redact(p.Message, settings!.Current);
                 projectPage!.EditorProgress(p);
             });
             var result = await host!.RetranslateAsync(session!, settings!.Current, ids, hint, progress, fileHash, cancellation.Token);

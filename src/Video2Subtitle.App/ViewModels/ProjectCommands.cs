@@ -98,6 +98,7 @@ public sealed partial class ProjectViewModel
     internal void EditorProgress(PipelineProgress value)
     {
         Append(WorkspaceProgress.Name(value.Stage), value.Message);
+        if (value.Event == PipelineEvent.Log) return;
         CostText = WorkspaceProgress.Cost(initialCost + value.TotalCost);
         RunCostText = WorkspaceProgress.RunCost(value.TotalCost);
     }
@@ -426,6 +427,11 @@ public sealed partial class ProjectViewModel
     private async void UpdateProgress(PipelineProgress value)
     {
         if (!IsRunning) return;
+        if (value.Event == PipelineEvent.Log)
+        {
+            Append(WorkspaceProgress.Name(value.Stage), value.Message);
+            return;
+        }
         if (value.Stage != last?.Stage) waitingSince = null;
         last = value;
         if (value.Signal == PipelineSignal.CloudProcessing)
@@ -436,7 +442,7 @@ public sealed partial class ProjectViewModel
         if (value.Event == PipelineEvent.Ended) waitingSince = null;
         HasCloudJob = batchPending || waitingSince.HasValue || value is { Stage: StageName.Translate, Signal: PipelineSignal.WaitingForCloud };
         AbandonBatchCommand.NotifyCanExecuteChanged();
-        var display = WorkspaceProgress.Map(value, elapsed.Elapsed - waitingSince);
+        var display = WorkspaceProgress.Map(value, elapsed.Elapsed - waitingSince)!;
         var item = Stages[(int)value.Stage];
         (item.State, item.Progress, item.Detail) = (Visual(display.State), display.Progress, Safe(display.Detail));
         CostText = WorkspaceProgress.Cost(initialCost + value.TotalCost);
@@ -463,7 +469,7 @@ public sealed partial class ProjectViewModel
     {
         ElapsedText = ClockText(elapsed.Elapsed);
         if (waitingSince != null && last != null)
-            Stages[(int)last.Stage].Detail = WorkspaceProgress.Map(last, elapsed.Elapsed - waitingSince).Detail;
+            Stages[(int)last.Stage].Detail = WorkspaceProgress.Map(last, elapsed.Elapsed - waitingSince)!.Detail;
     }
     private static string ClockText(TimeSpan time) => time.TotalHours >= 1 ?
         string.Create(CultureInfo.CurrentUICulture, $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}") :
@@ -493,8 +499,9 @@ public sealed partial class ProjectViewModel
             }
             var service = new ProjectTranslation(session!.Store!, settings!.Current);
             var progress = new Progress<string>(m => Append(AppText.Get("Translate"), m));
+            var logProgress = new Progress<PipelineProgress>(EditorProgress);
             var jobs = await Task.Run(() => service.ManageBatchAsync(FilePath, cancel: true,
-                progress: ((IProgress<string>)progress).Report, ct: CancellationToken.None));
+                progress: ((IProgress<string>)progress).Report, ct: CancellationToken.None, logProgress: logProgress));
             Append(AppText.Get("Translate"), jobs.Length == 0 ? AppText.Get("NoConfirmedCloudJobsFoundCheckBatchStatus") : AppText.Get("CheckedCloudCancellationStatus"));
             await RefreshPlanAsync();
             await RefreshRecentAsync();

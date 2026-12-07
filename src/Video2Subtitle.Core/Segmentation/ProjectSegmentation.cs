@@ -32,6 +32,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
 {
     internal Func<SplitFormat, string> LoadPrompt { get; init; } = LlmSplitter.LoadPrompt;
     internal Action<int, int>? BatchProgress { get; init; }
+    public IProgress<Pipeline.PipelineProgress>? LogProgress { get; init; }
 
     public async Task<SplitResult> RunAsync(string video, Preset? preset, bool noLlm, SplitFormat format,
         bool force, CancellationToken ct, bool evaluation = false, LlmRoute? routeOverride = null,
@@ -82,7 +83,10 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
             HashSet<int> shortGroups = [];
             if (!noLlm)
             {
-                var splitter = new LlmSplitter(client ?? new LlmRouter(settings, paths), route, format, options, prompt, budget);
+                if (LogProgress != null) correlationPrefix ??= Guid.NewGuid().ToString("N");
+                await using var callLog = LlmProgress.Start(settings, LogProgress, paths.Llm, LlmPurpose.Split, correlationPrefix ?? "");
+                var llm = client ?? new LlmRouter(settings, paths);
+                var splitter = new LlmSplitter(callLog?.Observe(llm) ?? llm, route, format, options, prompt, budget);
                 foreach (var group in groups)
                     if (options.LlmSplitMinLength > 0 && SplitGroup.Length(group.Text) <= options.LlmSplitMinLength &&
                         new DpSplitter(tokens, group, options).Duration(group.Span) <= options.MaxDurationMs)

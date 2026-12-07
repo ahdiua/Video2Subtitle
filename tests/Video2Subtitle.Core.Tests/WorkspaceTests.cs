@@ -185,13 +185,14 @@ public sealed class WorkspaceTests : IDisposable
     public void ProgressMapsUnitsCloudWaitAndTerminalStates()
     {
         var p = new PipelineProgress(StageName.Transcribe, PipelineEvent.Progress, 3, 5, .24m, "转写");
-        var display = WorkspaceProgress.Map(p);
+        var display = WorkspaceProgress.Map(p)!;
         Assert.Equal(("3 / 5 块", .6, "$0.24"), (display.Detail, display.Progress, display.CostText));
-        Assert.Equal("3 / 5 批", WorkspaceProgress.Map(p with { Stage = StageName.Translate }).Detail);
-        Assert.Contains("12 分钟", WorkspaceProgress.Map(p, TimeSpan.FromMinutes(12)).Detail);
-        Assert.Equal(WorkspaceStageState.Stopped, WorkspaceProgress.Map(p with { Event = PipelineEvent.Ended, Signal = PipelineSignal.Canceled, Message = "arbitrary" }).State);
-        Assert.Equal(WorkspaceStageState.Failed, WorkspaceProgress.Map(p with { Event = PipelineEvent.Ended, Signal = PipelineSignal.Failed, Message = "arbitrary" }).State);
-        Assert.True(double.IsNaN(WorkspaceProgress.Map(p with { Event = PipelineEvent.Started }).Progress));
+        Assert.Equal("3 / 5 批", WorkspaceProgress.Map(p with { Stage = StageName.Translate })!.Detail);
+        Assert.Contains("12 分钟", WorkspaceProgress.Map(p, TimeSpan.FromMinutes(12))!.Detail);
+        Assert.Equal(WorkspaceStageState.Stopped, WorkspaceProgress.Map(p with { Event = PipelineEvent.Ended, Signal = PipelineSignal.Canceled, Message = "arbitrary" })!.State);
+        Assert.Equal(WorkspaceStageState.Failed, WorkspaceProgress.Map(p with { Event = PipelineEvent.Ended, Signal = PipelineSignal.Failed, Message = "arbitrary" })!.State);
+        Assert.True(double.IsNaN(WorkspaceProgress.Map(p with { Event = PipelineEvent.Started })!.Progress));
+        Assert.Null(WorkspaceProgress.Map(p with { Event = PipelineEvent.Log, Message = "model usage" }));
     }
 
     [Fact]

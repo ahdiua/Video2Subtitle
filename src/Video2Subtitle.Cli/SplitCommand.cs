@@ -4,6 +4,7 @@ using System.Text;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Segmentation;
 using Video2Subtitle.Core.Settings;
@@ -11,8 +12,8 @@ using Video2Subtitle.Core.Settings;
 internal static class SplitCommand
 {
     internal const string BudgetNote = "并发在途请求和供应商实际计价可能使最终费用略超";
-    internal static ProjectSegmentation Service(AppSettings s) =>
-        new(new ProjectStore(s, new MediaProbe(new(s), new ProcessRunner())), s);
+    internal static ProjectSegmentation Service(AppSettings s, IProgress<PipelineProgress>? logProgress = null) =>
+        new(new ProjectStore(s, new MediaProbe(new(s), new ProcessRunner())), s) { LogProgress = logProgress };
 
     internal static Option<decimal?> MaxCostOption()
     {
@@ -45,7 +46,7 @@ internal static class SplitCommand
         command.SetAction(async (r, ct) =>
         {
             var settings = await CliSettings.LoadAsync(ct);
-            var service = Service(settings);
+            var service = Service(settings, new PipelineCommands.ConsoleStages(Console.Out));
             Preset? selected = r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null;
             var result = await service.RunAsync(r.GetValue(video)!, selected, r.GetValue(noLlm),
                 Enum.Parse<SplitFormat>(r.GetValue(format)!, true), r.GetValue(force), ct,

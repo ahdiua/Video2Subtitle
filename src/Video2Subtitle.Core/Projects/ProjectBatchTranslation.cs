@@ -1,5 +1,6 @@
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
@@ -16,15 +17,17 @@ public sealed partial class ProjectTranslation
 
     public Task<BatchTranslationResult> RunBatchAsync(string video, bool noWait = false, bool force = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
-        Action<string>? progress = null, CancellationToken ct = default)
-        => RunBatchCoreAsync(video, noWait, force, false, routeOverride, budget, correlationPrefix, progress, progress, ct);
+        Action<string>? progress = null, CancellationToken ct = default, IProgress<PipelineProgress>? logProgress = null)
+        => RunBatchCoreAsync(video, noWait, force, false, routeOverride, budget, correlationPrefix, progress, progress, ct, logProgress);
 
     public Task<BatchTranslationResult> ResumeMissingBatchAsync(string video, bool noWait = false, LlmRoute? routeOverride = null,
-        LlmCostBudget? budget = null, string? correlationPrefix = null, Action<string>? progress = null, CancellationToken ct = default)
-        => RunBatchCoreAsync(video, noWait, false, true, routeOverride, budget, correlationPrefix, progress, progress, ct);
+        LlmCostBudget? budget = null, string? correlationPrefix = null, Action<string>? progress = null, CancellationToken ct = default,
+        IProgress<PipelineProgress>? logProgress = null)
+        => RunBatchCoreAsync(video, noWait, false, true, routeOverride, budget, correlationPrefix, progress, progress, ct, logProgress);
 
     internal async Task<BatchTranslationResult> RunBatchCoreAsync(string video, bool noWait, bool force, bool resumeMissing,
-        LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, Action<string>? cloudProcessing, CancellationToken ct)
+        LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, Action<string>? cloudProcessing,
+        CancellationToken ct, IProgress<PipelineProgress>? logProgress = null)
     {
         budget ??= LlmCostBudget.FromLimits(null, settings.MaxCostPerRun);
         string correlation = correlationPrefix ?? Guid.NewGuid().ToString("N");
@@ -67,7 +70,8 @@ public sealed partial class ProjectTranslation
                 {
                     if (savedCues.Any(IsMissing))
                     {
-                        var fill = await FillMissingAsync(project, savedCues, savedBible, route, budget, correlation, progress, ct);
+                        await using var callLog = LlmProgress.Start(settings, logProgress, paths.Llm, LlmPurpose.Translate, correlation);
+                        var fill = await FillMissingAsync(project, savedCues, savedBible, route, budget, correlation, progress, callLog, ct);
                         return new(null, fill.Cues, fill.Batches.Sum(b => b.DiscardedSourceFixes), false);
                     }
                     var completed = states.FirstOrDefault(s => s.Run.Committed && s.Run.WriteHash == project.Stages[StageName.Translate].InputHash).Run;
@@ -92,7 +96,7 @@ public sealed partial class ProjectTranslation
                 throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : Messages.TheReferenceRequiredToVerifyJobIdentityIs);
             var bible = fixedBible ? await store.ReadBibleAsync(project, ct) :
                 (await new ProjectAnalysis(store, settings, client).RunLockedAsync(project, paths, cues, false, false,
-                    null, budget, correlation, progress, null, ct)).Bible;
+                    null, budget, correlation, progress, null, ct, logProgress)).Bible;
             bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
             bool normalize = chinese && options.NormalizeChinesePunctuation;
             string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
@@ -150,7 +154,7 @@ public sealed partial class ProjectTranslation
             {
                 if (!ended.Collected)
                     await BatchRoundRunner.RefreshAsync(jobs, latest.Path, active, ended, ct);
-                await new BatchOutputCollector(gcs, paths).CollectAsync(latest.Path, active, ended, correlation, ct);
+                await new BatchOutputCollector(gcs, paths).CollectAndReportAsync(latest.Path, active, ended, correlation, settings, logProgress, ct);
             }
             var last = active?.Rounds.LastOrDefault();
             bool stopped = active?.StoppedLocally == true || last is { Cleaned: true, Job.Successful: false };
@@ -223,7 +227,7 @@ public sealed partial class ProjectTranslation
             {
                 var runner = new BatchRoundRunner(stateFile, active, jobs, gcs, paths, budget);
                 var advance = active.Committed ? BatchAdvance.Ready : await runner.AdvanceAsync(cues,
-                    token => store.ReadCuesAsync(project, token), system, correlation, noWait, progress, ct);
+                    token => store.ReadCuesAsync(project, token), system, correlation, noWait, progress, settings, logProgress, ct);
                 var job = active.Rounds.LastOrDefault()?.Job;
                 recheck = advance == BatchAdvance.Recheck;
                 if (recheck)
@@ -376,7 +380,7 @@ public sealed partial class ProjectTranslation
     }
 
     public async Task<VertexBatchStatus[]> ManageBatchAsync(string video, bool cancel = false, string? jobName = null,
-        Action<string>? progress = null, CancellationToken ct = default)
+        Action<string>? progress = null, CancellationToken ct = default, IProgress<PipelineProgress>? logProgress = null)
     {
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
@@ -438,7 +442,7 @@ public sealed partial class ProjectTranslation
             found.Add(round.Job);
             progress?.Invoke(BatchRoundRunner.Describe(round));
             if (cancel && round.Job.Terminal && !round.Cleaned)
-                await new BatchOutputCollector(new(cloud), paths).CollectAsync(path, run, round, run.RunId, ct);
+                await new BatchOutputCollector(new(cloud), paths).CollectAndReportAsync(path, run, round, run.RunId, settings, logProgress, ct);
             if (cancel && round.Job.Successful && round.Cleaned)
             {
                 run.StoppedLocally = true;

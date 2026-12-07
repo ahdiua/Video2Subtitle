@@ -16,6 +16,7 @@ public sealed record LlmRequest(LlmRoute Route, string System, string User, int 
     string? CorrelationId = null)
 {
     public LlmCostBudget? Budget { get; init; }
+    internal Action<LlmAttempt, bool, string?>? CallObserver { get; init; }
     // 发送前通知诊断调用方，换区重试时使用新的实际目标。
     public Action<Uri>? ReportEndpoint { get; init; }
 }

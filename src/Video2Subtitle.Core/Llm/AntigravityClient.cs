@@ -58,7 +58,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         var output = new Events();
         LlmUsage? usage = null;
         TimeSpan? delay = null;
-        string? status = null, error = null;
+        string? status = null, error = null, shortReason = null;
         string outcome = LlmCallLog.Failed;
         ConversationCleanup cleanup;
         LlmResult<T> completion;
@@ -75,7 +75,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             int seconds = settings.Antigravity.TimeoutSeconds;
             arguments.AddRange(["--disable-slash-commands", "--print-timeout", seconds.ToString(CultureInfo.InvariantCulture) + "s"]);
             var command = AntigravityCli.Request(executable, workspace, arguments, TimeSpan.FromSeconds(seconds + 60), settings.Proxy) with
-                { StandardInput = payload + "\n", OnOutput = output.ReadLine, CollectOutput = false };
+                { StandardInput = payload + "\n", OnOutput = output.ReadLine, CollectOutput = false, CancelDrain = TimeSpan.FromSeconds(1) };
             ProcessResult result;
             try { result = await process.RunAsync(command, ct); }
             catch (Win32Exception ex)
@@ -98,6 +98,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
                 {
                     outcome = LlmCallLog.Retry;
                     error = failure.Message;
+                    if (request.CallObserver != null) shortReason = LlmCallLog.FailureReason(failure);
                     return (null, wait);
                 }
                 throw failure;
@@ -121,6 +122,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         {
             outcome = ct.IsCancellationRequested ? LlmCallLog.Canceled : LlmCallLog.Failed;
             error = ex.Message;
+            if (request.CallObserver != null) shortReason = LlmCallLog.FailureReason(ex);
             throw;
         }
         finally
@@ -130,9 +132,10 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             AntigravityCli.RemoveTemporaryDirectory(directory);
             await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(), "antigravity", route.Model, null,
                 route.ThinkingLevel, request.CorrelationId, attempt, null, latencyMs, usage, 0m, status, outcome, error, null, null,
-                (long)(delay?.TotalMilliseconds ?? 0), null, Billing: "subscription", ConversationId: output.ConversationId,
+                (long)(delay?.TotalMilliseconds ?? 0), null, Billing: LlmCallLog.Subscription, ConversationId: output.ConversationId,
                 ConversationCleanup: cleanup.ToString().ToLowerInvariant()), payload,
-                output.Result.ValueKind == JsonValueKind.Undefined ? null : output.Result.GetRawText(), HttpRedactor.Empty);
+                output.Result.ValueKind == JsonValueKind.Undefined ? null : output.Result.GetRawText(),
+                HttpRedactor.Empty, request.CallObserver, shortReason, bestEffort: true);
         }
         return (completion with { ConversationCleanup = cleanup }, TimeSpan.Zero);
     }
