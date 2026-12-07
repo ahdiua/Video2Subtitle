@@ -1,5 +1,6 @@
 # 构建 App（可选）、按指定主题/样例/页面启动并截图，用于 UI 自查。
 # 用法：.\scripts\dev\Shoot-App.ps1 -Out project-dark [-Theme Light] [-Demo empty|real] [-Open <视频>] [-Page editor] [-NoBuild] [-Keep]
+# -Steps { param($id) ... } 在截图前操作本次启动的实例（例如配合 Invoke-AppUi.ps1 -ProcessId $id 选中一行），之后照常截图并关闭。
 param(
     [Parameter(Mandatory)] [string] $Out,
     [ValidateSet('Dark', 'Light')] [string] $Theme = 'Dark',
@@ -8,7 +9,8 @@ param(
     [string] $Open,
     [ValidateSet('project', 'editor', 'bible', 'settings')] [string] $Page = 'project',
     [switch] $NoBuild,
-    [switch] $Keep
+    [switch] $Keep,
+    [scriptblock] $Steps
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
@@ -39,6 +41,7 @@ try {
         Start-Sleep -Milliseconds 300
     } while ((Get-Date) -lt $deadline)
     Start-Sleep -Milliseconds 1800
+    if ($Steps) { & $Steps $p.Id }
     $file = Join-Path $root "samples\shots\$Out.png"
     & (Join-Path $PSScriptRoot 'Capture-Window.ps1') -ProcessId $p.Id -OutFile $file
 } finally {

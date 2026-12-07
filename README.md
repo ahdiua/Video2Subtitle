@@ -8,7 +8,15 @@
 
 云端语音识别 → 智能断句 → 大模型翻译 → 逐条校对 → 导出 ASS / SRT
 
+<br>
+
+<img src="docs/images/editor.png" alt="校对页：上方是全片和局部波形时间轴，左边是字幕表格，右边是内嵌播放器和当前字幕的详情">
+
+<sub>校对页，一集动画的实际处理结果。上方波形可以拖动字幕起止，右侧播放器实时显示双语字幕。红点标出待处理的条目，选中的这条是翻译时模型发现的识别错误：「櫻井」应为「差ぐらい」。</sub>
+
 </div>
+
+<br>
 
 主要用来给日语动画电影做中文字幕，也能处理英语和中文讲座。
 
@@ -16,9 +24,7 @@
 - **翻译**：先通读全片，整理出角色和术语，再动手翻译。
 - **校对**：在校对页里一边看画面一边改。
 
-*A Windows (WinUI 3) app that turns raw video into bilingual subtitles: cloud speech recognition with word-level timestamps, LLM-assisted line splitting, context-aware translation into Chinese, an editor with an embedded mpv player, and ASS/SRT export. The interface is in Chinese.*
-
-![校对页](docs/images/editor.png)
+*A Windows (WinUI 3) app that turns raw video into bilingual subtitles: cloud speech recognition with word-level timestamps, LLM-assisted line splitting, context-aware translation into Chinese, an editor with an embedded mpv player, and ASS/SRT export. The interface is available in Chinese and English.*
 
 ## 功能
 

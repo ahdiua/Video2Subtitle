@@ -32,13 +32,22 @@ public sealed class PreviewSubtitles
     }
     public Task FlushAsync(CancellationToken ct) => writer.FlushAsync(ct);
 
+    /// <summary>
+    /// 预览字幕整体提前的毫秒数。mpv 精确跳转会停在比目标早 5 ms 以内的帧上，ASS 时间又按百分秒四舍五入（最多晚 5 ms），
+    /// 选中一行后停在起点时可能恰好早于字幕出现。提前 10 ms 后该帧一定落在字幕内，播放时看不出差别；导出不受影响。
+    /// </summary>
+    internal const long LeadMs = 10;
+
+    internal static Cue[] Lead(Cue[] cues) =>
+        [.. cues.Select(c => c with { StartMs = Math.Max(0, c.StartMs - LeadMs), EndMs = Math.Max(0, c.EndMs - LeadMs) })];
+
     private async Task WriteAsync(CancellationToken ct)
     {
         if (current is not { } d) return;
         await Task.Run(async () =>
         {
             var input = ProjectExport.Inputs(d.Project, d.Settings, d.Options, ProjectExport.CuesHash(d.Cues));
-            string ass = AssWriter.Write(d.Cues, d.Project.Media, input.Layout, input.Style, input.TranslationLimit,
+            string ass = AssWriter.Write(Lead(d.Cues), d.Project.Media, input.Layout, input.Style, input.TranslationLimit,
                 input.SourceLanguage, input.TargetLanguage, ct);
             await AtomicJson.WriteRawAsync(Path, Encoding.UTF8.GetBytes(ass), ct);
         }, ct);

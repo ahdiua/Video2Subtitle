@@ -134,7 +134,7 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
 
 | 脚本 | 作用 |
 |---|---|
-| `Shoot-App.ps1` | 构建并按指定主题、界面语言、样例数据、页面启动 App，截图后关闭 |
+| `Shoot-App.ps1` | 构建并按指定主题、界面语言、样例数据、页面启动 App，可在截图前执行操作（`-Steps`），截图后关闭 |
 | `Capture-Window.ps1` | 用 PrintWindow 截取指定进程的窗口，窗口被遮挡也能截到 |
 | `Invoke-AppUi.ps1` | 通过 UI Automation 列出、点击控件，填写文本，选择表格行 |
 | `Invoke-AppButton.ps1` | 按名字点击按钮 |

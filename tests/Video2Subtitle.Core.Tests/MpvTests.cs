@@ -417,10 +417,23 @@ public sealed class MpvTests : IDisposable
         Assert.DoesNotContain("初稿", content);
         Assert.DoesNotContain("原文", content);
         Assert.Equal(1, reloads);
-        Assert.Equal(AssWriter.Write([latest], p.Media, SubtitleLayout.TranslationOnly, AssStyle.Load("ass-default"),
+        Assert.Equal(AssWriter.Write([latest with { StartMs = 90, EndMs = 1990 }], p.Media, SubtitleLayout.TranslationOnly, AssStyle.Load("ass-default"),
             new AppSettings().Anime.TranslationLimit, p.Options.SourceLanguage, p.Options.TargetLanguage, Ct), content);
         await subs.CloseAsync();
         Assert.False(File.Exists(subs.Path));
+    }
+
+    [Theory]
+    [InlineData(1_023_357, 1_024_953)]
+    [InlineData(1_023_350, 1_024_950)]
+    [InlineData(5, 900)]
+    public void PreviewLeadKeepsThePausedStartFrameInsideTheCue(long start, long end)
+    {
+        // mpv 停在 ≥ 目标 − 5 ms 的帧；导出四舍五入到百分秒。预览起点必须不晚于 start − 5，终点不晚于下一条的起点。
+        var lead = PreviewSubtitles.Lead([new() { Id = 1, Source = "a", StartMs = start, EndMs = end }])[0];
+        long Rounded(long ms) => (ms / 10 + (ms % 10 >= 5 ? 1 : 0)) * 10;
+        Assert.True(Rounded(lead.StartMs) <= Math.Max(0, start - 5));
+        Assert.True(Rounded(lead.EndMs) <= end - 5);
     }
 
     [Fact]

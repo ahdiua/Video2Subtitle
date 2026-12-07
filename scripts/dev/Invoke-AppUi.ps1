@@ -2,7 +2,7 @@
 # 用法：
 #   .\scripts\dev\Invoke-AppUi.ps1 list [-Type Button|Edit|ListItem|Text|TabItem|All]
 #   .\scripts\dev\Invoke-AppUi.ps1 click -Name 校对            # 按钮、导航项、开关、列表项都可以
-#   .\scripts\dev\Invoke-AppUi.ps1 set -Name 译文 -Value 新译文   # 输入框（AutomationProperties.Name）
+#   .\scripts\dev\Invoke-AppUi.ps1 set -Name 译文 -Value 新译文   # 输入框（AutomationProperties.Name）；-NoFocus 不移动焦点（截图用）
 #   .\scripts\dev\Invoke-AppUi.ps1 get -Name 原文
 #   .\scripts\dev\Invoke-AppUi.ps1 row -List CueList -Index 3 [-Add]   # 选中列表第 N 行（从 0 起），-Add 追加多选
 #   .\scripts\dev\Invoke-AppUi.ps1 texts                      # 列出窗口里所有可见文字，便于核对状态
@@ -15,6 +15,7 @@ param(
     [string] $List = 'CueList',
     [int] $Index = 0,
     [switch] $Add,
+    [switch] $NoFocus,
     [int] $ProcessId,
     [int] $TimeoutSeconds = 20
 )
@@ -79,7 +80,7 @@ switch ($Action) {
         $e = Find-Named $Name -Enabled -type Edit
         $p = Get-Pattern $e ([System.Windows.Automation.ValuePattern]::Pattern)
         if (-not $p) { throw "「$Name」不是输入框" }
-        $e.SetFocus()
+        if (-not $NoFocus) { $e.SetFocus() }
         $p.SetValue($Value)
         "已填写「$Name」"
     }
