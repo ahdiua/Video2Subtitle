@@ -48,6 +48,8 @@
             <SolidColorBrush x:Key="V2sInkSecondaryBrush" Color="{ThemeResource V2sInkSecondaryColor}" />
             <SolidColorBrush x:Key="V2sInkTertiaryBrush" Color="{ThemeResource V2sInkTertiaryColor}" />
             <SolidColorBrush x:Key="V2sAmberBrush" Color="{ThemeResource V2sAmberColor}" />
+            <!-- 拖放提示的底色：琥珀 10% -->
+            <SolidColorBrush x:Key="V2sAmberTintBrush" Color="{ThemeResource V2sAmberColor}" Opacity="0.1" />
             <SolidColorBrush x:Key="V2sAmberTextBrush" Color="{ThemeResource V2sAmberTextColor}" />
             <SolidColorBrush x:Key="V2sCyanBrush" Color="{ThemeResource V2sCyanColor}" />
             <SolidColorBrush x:Key="V2sCoralBrush" Color="{ThemeResource V2sCoralColor}" />
@@ -135,6 +137,8 @@
             <SolidColorBrush x:Key="V2sInkSecondaryBrush" Color="{ThemeResource V2sInkSecondaryColor}" />
             <SolidColorBrush x:Key="V2sInkTertiaryBrush" Color="{ThemeResource V2sInkTertiaryColor}" />
             <SolidColorBrush x:Key="V2sAmberBrush" Color="{ThemeResource V2sAmberColor}" />
+            <!-- 拖放提示的底色：琥珀 10% -->
+            <SolidColorBrush x:Key="V2sAmberTintBrush" Color="{ThemeResource V2sAmberColor}" Opacity="0.1" />
             <SolidColorBrush x:Key="V2sAmberTextBrush" Color="{ThemeResource V2sAmberTextColor}" />
             <SolidColorBrush x:Key="V2sCyanBrush" Color="{ThemeResource V2sCyanColor}" />
             <SolidColorBrush x:Key="V2sCoralBrush" Color="{ThemeResource V2sCoralColor}" />
@@ -204,6 +208,8 @@
             <SolidColorBrush x:Key="V2sInkSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="V2sInkTertiaryBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
             <SolidColorBrush x:Key="V2sAmberBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <!-- 高对比度不叠半透明色，用窗口底色 -->
+            <SolidColorBrush x:Key="V2sAmberTintBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="V2sAmberTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
             <SolidColorBrush x:Key="V2sCyanBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="V2sCoralBrush" Color="{ThemeResource SystemColorHotlightColor}" />

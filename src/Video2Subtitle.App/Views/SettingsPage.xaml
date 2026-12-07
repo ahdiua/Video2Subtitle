@@ -59,10 +59,10 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind Purpose}" Style="{StaticResource RowLabelStyle}" />
-                    <TextBlock Text="{x:Bind Description}" Style="{StaticResource RowHintStyle}" />
+                    <TextBlock Text="{x:Bind Purpose, Mode=OneTime}" Style="{StaticResource RowLabelStyle}" />
+                    <TextBlock Text="{x:Bind Description, Mode=OneTime}" Style="{StaticResource RowHintStyle}" />
                 </StackPanel>
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind Providers}" SelectedIndex="{x:Bind ProviderIndex, Mode=TwoWay}" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind Providers, Mode=OneTime}" SelectedIndex="{x:Bind ProviderIndex, Mode=TwoWay}" />
                 <!-- 模型名一律手填。OpenAI 兼容另有「列表」按钮，从端点的模型列表里选。
                      不用可编辑 ComboBox：ItemsSource 变化会把 Text 清空并经双向绑定写回 Model -->
                 <Grid Grid.Column="2" VerticalAlignment="Center" ColumnSpacing="6">
@@ -82,13 +82,13 @@
                         </DropDownButton.Flyout>
                     </DropDownButton>
                 </Grid>
-                <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
+                <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels, Mode=OneTime}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
                 <!-- 档位只有 AI Studio 能选，其他服务商固定为标准 -->
                 <ComboBox
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
-                    ItemsSource="{x:Bind ServiceTiers}"
+                    ItemsSource="{x:Bind ServiceTiers, Mode=OneTime}"
                     SelectedIndex="{x:Bind ServiceTierIndex, Mode=TwoWay}"
                     IsEnabled="{x:Bind IsAiStudio, Mode=OneWay}"
                     ToolTipService.ToolTip="Flex 五折但单次可能要等 1～15 分钟；Priority 更快但贵 75%～100%。只有 AI Studio 提供" />
@@ -147,7 +147,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="主题" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,13,0,0" />
-                        <RadioButtons Grid.Column="1" MaxColumns="3" ItemsSource="{x:Bind ViewModel.Themes}" SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}" />
+                        <RadioButtons Grid.Column="1" MaxColumns="3" ItemsSource="{x:Bind ViewModel.Themes, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}" />
                     </Grid>
                 </StackPanel>
 
@@ -212,7 +212,7 @@
                             <TextBlock Grid.Column="3" Text="思考强度" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                             <TextBlock Grid.Column="4" Text="档位" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </Grid>
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Routes}" ItemTemplate="{StaticResource RouteTemplate}" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Routes, Mode=OneTime}" ItemTemplate="{StaticResource RouteTemplate}" />
                         <TextBlock Margin="0,10,0,0" Text="{x:Bind ViewModel.RouteError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.RouteError), Mode=OneWay}" />
                     </StackPanel>
 
@@ -292,13 +292,13 @@
                             <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="https://api.example.com/v1" Text="{x:Bind ViewModel.OpenAiBaseUrl, Mode=TwoWay}" />
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <TextBlock Text="常用" Style="{StaticResource UnitStyle}" Margin="0,0,6,0" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.OpenAiPresets}">
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.OpenAiPresets, Mode=OneTime}">
                                     <ItemsRepeater.Layout>
                                         <StackLayout Orientation="Horizontal" Spacing="2" />
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="settings:EndpointPreset">
-                                            <Button Content="{x:Bind Name}" Tag="{x:Bind}" Padding="8,3" Style="{StaticResource V2sQuietButtonStyle}" ToolTipService.ToolTip="{x:Bind BaseUrl}" Click="OpenAiPreset_Click" />
+                                            <Button Content="{x:Bind Name, Mode=OneTime}" Tag="{x:Bind}" Padding="8,3" Style="{StaticResource V2sQuietButtonStyle}" ToolTipService.ToolTip="{x:Bind BaseUrl, Mode=OneTime}" Click="OpenAiPreset_Click" />
                                         </DataTemplate>
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>
@@ -340,7 +340,7 @@
                             <TextBlock Text="输出格式" Style="{StaticResource RowLabelStyle}" />
                             <TextBlock Text="自动：依次试 JSON Schema、JSON 对象、仅提示词，端点明确不支持才退一级" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
-                        <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.OpenAiFormats}" SelectedIndex="{x:Bind ViewModel.OpenAiFormatIndex, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.OpenAiFormats, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.OpenAiFormatIndex, Mode=TwoWay}" />
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions>

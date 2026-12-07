@@ -17,6 +17,7 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 - App 的调试版在 `src/Video2Subtitle.App/bin/unpackaged/Debug/net10.0-windows10.0.26100.0/win-x64/`。这是 unpackaged、自包含的程序，不需要安装 MSIX。
 - 发布用 `dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64`，发布配置在 `src/Video2Subtitle.App/Properties/PublishProfiles/`。
 - 项目使用中央包管理（`Directory.Packages.props`），所有包的版本都固定写死。
+- App 引用了微软的 WinUI 分析器（`Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer`），构建时会报 `WUIxxxx` 警告，提交前保持 0 警告。绑定的是不会变的数据（只读属性、record、不会被替换的集合）时，显式写 `Mode=OneTime`。
 
 **付费的实测**
 - 需要调用真实 API 的测试标记为 `[Trait("Category", "Live")]`，默认跳过。

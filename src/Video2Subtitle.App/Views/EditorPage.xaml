@@ -286,7 +286,7 @@
                 Grid.Row="4"
                 Padding="24,4,24,24"
                 SelectionMode="Extended"
-                ItemsSource="{x:Bind ViewModel.Cues}"
+                ItemsSource="{x:Bind ViewModel.Cues, Mode=OneTime}"
                 ItemTemplate="{StaticResource CueTemplate}"
                 ItemContainerStyle="{StaticResource V2sCueItemStyle}"
                 SelectionChanged="CueList_SelectionChanged">
@@ -539,14 +539,14 @@
                                 <ResourceDictionary>
                                     <ResourceDictionary.ThemeDictionaries>
                                         <ResourceDictionary x:Key="Dark">
-                                            <SolidColorBrush x:Key="TextControlForeground" Color="#9ED7E3" />
-                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#9ED7E3" />
-                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#9ED7E3" />
+                                            <SolidColorBrush x:Key="TextControlForeground" Color="{ThemeResource V2sCyanColor}" />
+                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{ThemeResource V2sCyanColor}" />
+                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{ThemeResource V2sCyanColor}" />
                                         </ResourceDictionary>
                                         <ResourceDictionary x:Key="Light">
-                                            <SolidColorBrush x:Key="TextControlForeground" Color="#1B6E81" />
-                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#1B6E81" />
-                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#1B6E81" />
+                                            <SolidColorBrush x:Key="TextControlForeground" Color="{ThemeResource V2sCyanColor}" />
+                                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{ThemeResource V2sCyanColor}" />
+                                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{ThemeResource V2sCyanColor}" />
                                         </ResourceDictionary>
                                     </ResourceDictionary.ThemeDictionaries>
                                 </ResourceDictionary>

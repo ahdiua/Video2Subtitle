@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using Video2Subtitle.App.Views;
 using Video2Subtitle.App.Services;
@@ -84,6 +85,7 @@ public sealed partial class MainWindow : Window
                 catch (OperationCanceledException) { }
                 catch (TimeoutException) { throw new InvalidOperationException("任务正在取消，请等待写入结束后再关闭窗口。"); }
             }
+            await CommitFocusedInputAsync();
             await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
             var editor = App.Get<EditorViewModel>();
             async Task StopPlayersAsync()
@@ -112,6 +114,23 @@ public sealed partial class MainWindow : Window
             closing = false;
             if (!readyToClose) Surface.Suspend(false);
         }
+    }
+
+    // 点关闭按钮不会让输入框失焦，按 LostFocus 提交的绑定（设置页、时间码）会漏掉最后一次输入，
+    // 而 FlushAsync 一开始就冻结设置。先把焦点移到设置按钮，等原控件的 LostFocus 跑完：
+    // 绑定和 NumberBox 的处理器注册得更早，会先于这里执行。
+    private async Task CommitFocusedInputAsync()
+    {
+        if (FocusManager.GetFocusedElement(Content.XamlRoot) is not Control focused || focused == SettingsButton) return;
+        var lost = new TaskCompletionSource();
+        void Done(object sender, RoutedEventArgs e) => lost.TrySetResult();
+        focused.LostFocus += Done;
+        try
+        {
+            if ((await FocusManager.TryFocusAsync(SettingsButton, FocusState.Programmatic)).Succeeded)
+                await Task.WhenAny(lost.Task, Task.Delay(500));
+        }
+        finally { focused.LostFocus -= Done; }
     }
 
     public void ApplyTheme(ElementTheme theme)
