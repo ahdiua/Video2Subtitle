@@ -30,7 +30,7 @@ public sealed partial class ProjectTranslation
             using var subtitles = await ProjectStore.LockCueFileAsync(paths, ct);
             cues = reviewedHash == null ? await store.ReadCuesAsync(project, ct) :
                 (await EditorStore.ReadSnapshotAsync(paths.Cues, reviewedHash, ct)).Cues;
-            if (!File.Exists(paths.Bible)) throw new InvalidOperationException("请先完成全片分析，再重译所选字幕。");
+            if (!File.Exists(paths.Bible)) throw new InvalidOperationException(Messages.AnalyzeTheVideoBeforeRetranslatingSelectedCues);
             bible = await store.ReadBibleAsync(project, ct);
         }
         var budget = SelectionBudget(maxCost);
@@ -41,8 +41,9 @@ public sealed partial class ProjectTranslation
         }
         catch (Exception ex)
         {
-            string message = ex is OperationCanceledException ? "已取消重译" : $"重译失败：{ex.Message}";
-            progress?.Report(new(StageName.Translate, PipelineEvent.Ended, 0, ids.Count, budget.KnownCost, message));
+            string message = ex is OperationCanceledException ? Messages.RetranslationCanceled : UiCulture.Format(Messages.RetranslationFailed, ex.Message);
+            progress?.Report(new(StageName.Translate, PipelineEvent.Ended, 0, ids.Count, budget.KnownCost, message,
+                ex is OperationCanceledException ? PipelineSignal.Canceled : PipelineSignal.Failed));
             throw;
         }
     }
@@ -56,14 +57,14 @@ public sealed partial class ProjectTranslation
         LlmCostBudget? budget, string correlation, Action<string>? log, CancellationToken ct)
     {
         int[] ids = cues.Where(IsMissing).Select(c => c.Id).ToArray();
-        log?.Invoke($"补译 {ids.Length} 条" + FlexNote(route));
+        log?.Invoke(UiCulture.Format(Messages.MissingCuesToTranslate, ids.Length) + FlexNote(route));
         var result = await TranslateIdsAsync(project, cues, bible, route, ids, null, budget ?? SelectionBudget(null), correlation,
             true, null, null, ct);
-        if (result.Cues.Any(IsMissing)) throw new InvalidOperationException("补译期间字幕再次变化，仍有缺项，请重新核对处理计划。");
+        if (result.Cues.Any(IsMissing)) throw new InvalidOperationException(Messages.TheSubtitlesChangedDuringTranslationAndSomeEntries);
         return result;
     }
 
-    private static string FlexNote(LlmRoute route) => route.ServiceTier == ServiceTier.Flex ? "，Flex 可能需要几分钟" : "";
+    private static string FlexNote(LlmRoute route) => route.ServiceTier == ServiceTier.Flex ? Messages.FlexMayTakeSeveralMinutes : "";
     private const string LocalInstructions = "\ncurrent 是该条现有译文，仅供参考，需要给出新的译文。feedback 是用户或程序对本次重译的要求，必须遵循。previous、following、edited 是只读上下文。";
     private static string? UserFeedback(string? hint) => string.IsNullOrWhiteSpace(hint) ? null :
         $"用户对现有译文不满意，要求：{hint.Trim()}。请按要求给出新的译法。";
@@ -77,7 +78,7 @@ public sealed partial class ProjectTranslation
         var selected = ids.ToHashSet();
         var working = original.OrderBy(c => c.StartMs).Select(c => c with { }).ToArray();
         if (selected.Count == 0 || !selected.IsSubsetOf(working.Select(c => c.Id)))
-            throw new ArgumentException("请选择存在的字幕 id。");
+            throw new ArgumentException(Messages.SelectExistingCueIDs);
         var initial = original.ToDictionary(c => c.Id);
         var paths = store.GetPaths(project);
         var options = project.Options;
@@ -93,7 +94,7 @@ public sealed partial class ProjectTranslation
         List<TranslationBatchResult> batches = [];
         int processed = 0, applied = 0;
         void Report(PipelineEvent kind, string message) => progress?.Report(new(StageName.Translate, kind, processed, selected.Count, budget.KnownCost, message));
-        Report(PipelineEvent.Started, $"重译 {selected.Count} 条" + FlexNote(route));
+        Report(PipelineEvent.Started, UiCulture.Format(Messages.CuesToRetranslate, selected.Count) + FlexNote(route));
         for (int i = 0; i < working.Length;)
         {
             if (!selected.Contains(working[i].Id)) { i++; continue; }
@@ -104,9 +105,9 @@ public sealed partial class ProjectTranslation
             applied += staging == null ? await CommitBatchAsync(start, i) : i - start;
             processed += i - start;
             BatchProgress?.Invoke(processed, selected.Count);
-            Report(PipelineEvent.Progress, $"已处理 {processed}/{selected.Count} 条");
+            Report(PipelineEvent.Progress, UiCulture.Format(Messages.CuesProcessed, processed, selected.Count));
         }
-        if (staging == null) Report(PipelineEvent.Ended, $"已重译 {applied} 条，保留期间修改 {selected.Count - applied} 条");
+        if (staging == null) Report(PipelineEvent.Ended, UiCulture.Format(Messages.RetranslatedKeptEditsMadeDuringProcessing, applied, selected.Count - applied));
         return new(staging == null ? latest : working, applied, budget.KnownCost, batches.ToArray());
 
         async Task<int> CommitBatchAsync(int start, int end)
@@ -117,7 +118,7 @@ public sealed partial class ProjectTranslation
             var currentBible = await store.ReadBibleAsync(current, ct);
             if (current.Id != project.Id || current.Options.Translate != options.Translate || current.Options.Preset != options.Preset ||
                 current.Options.TargetLanguage != options.TargetLanguage || RenderPrompt(prompt, options.TargetLanguage, currentBible, timing.TranslationLimit, normalize) != system)
-                throw new InvalidOperationException("重译期间项目选项或全片参考已变化，请重新确认。");
+                throw new InvalidOperationException(Messages.ProjectOptionsOrTheVideoReferenceChangedDuring);
             string expectedHash = await EditorStore.FileHashAsync(paths.Cues, ct);
             var saved = await store.ReadCuesAsync(current, ct);
             var replacements = working[start..end].ToDictionary(c => c.Id);
@@ -135,7 +136,7 @@ public sealed partial class ProjectTranslation
             }).ToArray();
             if (count > 0)
                 await editor.CommitLockedAsync(current, saved, latest, expectedHash, null, ct);
-            if (incomplete > 0) throw new InvalidOperationException($"本批有 {incomplete} 条未取得完整译文，已保留原有译文。");
+            if (incomplete > 0) throw new InvalidOperationException(UiCulture.Format(Messages.IncompleteTranslationsInThisBatchTheOriginalTranslations, incomplete));
             return count;
         }
     }

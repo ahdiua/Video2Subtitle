@@ -30,13 +30,13 @@ public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decim
     public TimeSpan RetryWait { get; init; }
 }
 
-public sealed class LlmFormatException(string rawText) : Exception("模型输出与请求的 JSON 结构不符")
+public sealed class LlmFormatException(string rawText) : Exception(Messages.TheModelOutputDoesNotMatchTheRequested)
 {
     public string RawText { get; } = rawText;
 }
 
-public sealed class LlmTruncatedException() : Exception("模型输出达到 token 上限");
-public sealed class LlmBlockedException(string reason) : Exception($"模型拒绝生成内容（{reason}）")
+public sealed class LlmTruncatedException() : Exception(Messages.TheModelReachedTheOutputTokenLimit);
+public sealed class LlmBlockedException(string reason) : Exception(UiCulture.Format(Messages.TheModelDeclinedToGenerateContent, reason))
 {
     public string Reason { get; } = reason;
 }
@@ -65,7 +65,7 @@ public sealed class LlmRouter : ILlmClient
             LlmProvider.OpenRouter => openRouter,
             LlmProvider.AiStudio => aiStudio,
             LlmProvider.OpenAiCompatible => compatible,
-            _ => throw new ArgumentOutOfRangeException(nameof(request), "未知的 LLM 服务商")
+            _ => throw new ArgumentOutOfRangeException(nameof(request), Messages.UnknownLanguageModelProvider)
         };
         return client.GenerateJsonAsync(request, schema, type, ct);
     }

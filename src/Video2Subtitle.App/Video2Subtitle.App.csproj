@@ -12,6 +12,7 @@
     <!-- 与模板留下的 MSIX 部署目录隔离，便于直接运行和检查依赖。 -->
     <OutputPath>bin\unpackaged\$(Configuration)\</OutputPath>
     <UseWinUI>true</UseWinUI>
+    <DefaultLanguage>zh-CN</DefaultLanguage>
     <!-- LibraryImport 生成的封送代码需要 unsafe -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <WinUISDKReferences>false</WinUISDKReferences>

@@ -19,6 +19,10 @@ public sealed record Cue
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ReviewNote { get; set; }
 
+    // 有假名复核标记时，保存去掉该条提示后的原备注（空串表示没有其他备注）。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? NoteWithoutKana { get; set; }
+
     /// <summary>显式交还给翻译器，调用者负责保存修改。</summary>
     public void ReleaseForRetranslation()
     {

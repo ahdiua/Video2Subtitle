@@ -1,10 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <NeutralLanguage>zh-CN</NeutralLanguage>
     <!-- LibraryImport 生成的封送代码需要 unsafe -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="Video2Subtitle.Core.Localization" />
+    <EmbeddedResource Update="Localization\Messages.resx">
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedClassName>Messages</StronglyTypedClassName>
+      <StronglyTypedNamespace>Video2Subtitle.Core.Localization</StronglyTypedNamespace>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Messages.g.cs</StronglyTypedFileName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Export\Presets\*.json" />
     <EmbeddedResource Include="Segmentation\Prompts\*.txt" />
     <EmbeddedResource Include="Translation\Prompts\*.txt" />

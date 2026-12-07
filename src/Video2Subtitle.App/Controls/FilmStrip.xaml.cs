@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -252,7 +253,9 @@ public sealed partial class FilmStrip : UserControl
     private static string FormatClock(long ms, long duration)
     {
         var t = TimeSpan.FromMilliseconds(ms);
-        return duration >= 3_600_000 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+        return duration >= 3_600_000 ?
+            string.Create(CultureInfo.CurrentUICulture, $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}") :
+            string.Create(CultureInfo.CurrentUICulture, $"{(int)t.TotalMinutes:00}:{t.Seconds:00}");
     }
 
     private void PlaceViewport()

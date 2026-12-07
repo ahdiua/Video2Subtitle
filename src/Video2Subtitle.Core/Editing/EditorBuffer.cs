@@ -57,5 +57,5 @@ public sealed class EditorBuffer(Cue[] cues)
         c.Translation?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
 
     public static string CountText(int visible, int total, bool filtered) =>
-        filtered ? $"显示 {visible:N0} / {total:N0} 条" : $"{total:N0} 条";
+        filtered ? UiCulture.Format(Messages.ShowingOfCues, visible, total) : UiCulture.Format(Messages.CueCount, total);
 }

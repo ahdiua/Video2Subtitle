@@ -6,6 +6,9 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 使用同一 SDK 的 C# 语法树检查插值、原始字符串和注释，无需额外还原包。 -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(NetCoreRoot)sdk/$(NETCoreSdkVersion)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(NetCoreRoot)sdk/$(NETCoreSdkVersion)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
     <None Update="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Video2Subtitle.Core\Video2Subtitle.Core.csproj" />
     <ProjectReference Include="..\..\src\Video2Subtitle.Cli\Video2Subtitle.Cli.csproj" />

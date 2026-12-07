@@ -30,10 +30,9 @@
                 </StackPanel>
                 <TextBlock Grid.Column="2" Margin="0,0,28,0" Text="{x:Bind Source, Mode=OneWay}" Style="{StaticResource V2sCueSourceTextStyle}" MaxLines="2" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="3" Margin="0,0,12,0" Text="{x:Bind Translation, Mode=OneWay}" Style="{StaticResource V2sCueTranslationTextStyle}" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                <TextBlock
+                <TextBlock x:Uid="EditorUntranslated"
                     Grid.Column="3"
                     Margin="0,0,12,0"
-                    Text="未翻译"
                     Style="{StaticResource V2sCaptionTextStyle}"
                     Foreground="{ThemeResource V2sInkTertiaryBrush}"
                     Visibility="{x:Bind app:Ui.Hide(HasTranslation), Mode=OneWay}" />
@@ -48,13 +47,12 @@
                         Fill="{ThemeResource V2sCoralBrush}"
                         Visibility="{x:Bind app:Ui.Show(HasIssue), Mode=OneWay}"
                         ToolTipService.ToolTip="{x:Bind Issue, Mode=OneWay}" />
-                    <FontIcon
+                    <FontIcon x:Uid="EditorManuallyEditedTranslationKeptWhenRetranslatingTheVideo"
                         Glyph="&#xE70F;"
                         FontSize="10"
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource V2sInkTertiaryBrush}"
-                        Visibility="{x:Bind app:Ui.Show(IsEdited), Mode=OneWay}"
-                        ToolTipService.ToolTip="译文经过人工修改，整片重译时保留" />
+                        Visibility="{x:Bind app:Ui.Show(IsEdited), Mode=OneWay}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -140,36 +138,30 @@
 
                 <!-- 外部 mpv：未连接时是启动入口；连接后多出暂停和跟随。内嵌时这些在视频下方 -->
                 <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" AutomationProperties.Name="在 mpv 中预览" ToolTipService.ToolTip="用 mpv 打开视频，跳到选中的这一条" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
+                    <Button x:Uid="EditorPreviewInMpv" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PreviewInMpvCommand}" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE714;" FontSize="13" />
-                            <TextBlock Text="mpv 预览" />
+                            <TextBlock x:Uid="EditorMpvPreview" />
                         </StackPanel>
                     </Button>
-                    <Button
+                    <Button x:Uid="EditorPlayOrPause"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
                         Command="{x:Bind ViewModel.TogglePauseCommand}"
-                        AutomationProperties.Name="播放或暂停"
-                        ToolTipService.ToolTip="播放 / 暂停（F4）"
                         Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsMpvConnected, ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
                         <Grid>
                             <FontIcon Glyph="&#xE768;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsPlayerPaused), Mode=OneWay}" />
                             <FontIcon Glyph="&#xE769;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsPlayerPaused), Mode=OneWay}" />
                         </Grid>
                     </Button>
-                    <ToggleButton
+                    <ToggleButton x:Uid="EditorFollowPlayback"
                         Style="{StaticResource V2sFilterToggleStyle}"
-                        Content="跟随播放"
-                        ToolTipService.ToolTip="播放时自动选中正在播的那一条"
                         IsChecked="{x:Bind ViewModel.FollowPlayback, Mode=TwoWay}"
                         Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsMpvConnected, ViewModel.IsEmbeddedPlayer), Mode=OneWay}" />
-                    <Button
+                    <Button x:Uid="EditorMute"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
                         Command="{x:Bind ViewModel.ToggleMuteCommand}"
-                        AutomationProperties.Name="静音"
-                        ToolTipService.ToolTip="静音 / 取消静音"
                         Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsMpvConnected, ViewModel.IsEmbeddedPlayer), Mode=OneWay}">
                         <Grid>
                             <FontIcon Glyph="&#xE767;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsMuted), Mode=OneWay}" />
@@ -177,56 +169,46 @@
                         </Grid>
                     </Button>
                 </StackPanel>
-                <TextBox
+                <TextBox x:Uid="EditorSearchSourceOrTranslation"
                     Grid.Column="1"
                     Width="200"
                     Margin="8,0,0,0"
                     VerticalAlignment="Center"
-                    PlaceholderText="搜索原文或译文"
                     Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <ToggleButton
+                <ToggleButton x:Uid="EditorIssuesOnly"
                     Grid.Column="2"
                     Style="{StaticResource V2sFilterToggleStyle}"
-                    Content="只看待处理"
                     IsChecked="{x:Bind ViewModel.ShowIssuesOnly, Mode=TwoWay}" />
                 <StackPanel Grid.Column="3" Orientation="Horizontal">
-                    <Button
+                    <Button x:Uid="EditorPreviousIssue"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
-                        Command="{x:Bind ViewModel.PreviousIssueCommand}"
-                        AutomationProperties.Name="上一处待处理"
-                        ToolTipService.ToolTip="上一处待处理（Shift+F8）">
+                        Command="{x:Bind ViewModel.PreviousIssueCommand}">
                         <FontIcon Glyph="&#xE70E;" FontSize="12" />
                     </Button>
-                    <Button
+                    <Button x:Uid="EditorNextIssue"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
-                        Command="{x:Bind ViewModel.NextIssueCommand}"
-                        AutomationProperties.Name="下一处待处理"
-                        ToolTipService.ToolTip="下一处待处理（F8）">
+                        Command="{x:Bind ViewModel.NextIssueCommand}">
                         <FontIcon Glyph="&#xE70D;" FontSize="12" />
                     </Button>
                 </StackPanel>
 
                 <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="0,0,8,0">
-                    <Button
+                    <Button x:Uid="EditorUndo"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
-                        Command="{x:Bind ViewModel.UndoCommand}"
-                        AutomationProperties.Name="撤销"
-                        ToolTipService.ToolTip="撤销（Ctrl+Z）">
+                        Command="{x:Bind ViewModel.UndoCommand}">
                         <FontIcon Glyph="&#xE7A7;" FontSize="13" />
                     </Button>
-                    <Button
+                    <Button x:Uid="EditorRedo"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
-                        Command="{x:Bind ViewModel.RedoCommand}"
-                        AutomationProperties.Name="重做"
-                        ToolTipService.ToolTip="重做（Ctrl+Y）">
+                        Command="{x:Bind ViewModel.RedoCommand}">
                         <FontIcon Glyph="&#xE7A6;" FontSize="13" />
                     </Button>
                 </StackPanel>
-                <Button Grid.Column="6" Style="{StaticResource V2sPrimaryButtonStyle}" Content="导出字幕" Command="{x:Bind ViewModel.ExportCommand}" />
+                <Button x:Uid="EditorExportSubtitles" Grid.Column="6" Style="{StaticResource V2sPrimaryButtonStyle}" Command="{x:Bind ViewModel.ExportCommand}" />
             </Grid>
 
             <!-- 提示条：错误、只读或外部修改冲突 -->
@@ -257,11 +239,9 @@
                     </Grid.ColumnDefinitions>
                     <Rectangle Width="2" Fill="{ThemeResource V2sAmberBrush}" VerticalAlignment="Stretch" RadiusX="1" RadiusY="1" />
                     <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind ViewModel.ReadOnlyText, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
-                    <Button
+                    <Button x:Uid="EditorReload"
                         Grid.Column="2"
-                        Content="重新载入"
                         Command="{x:Bind ViewModel.ReloadCommand}"
-                        ToolTipService.ToolTip="读取磁盘上的字幕，放弃这里还没保存的修改"
                         Visibility="{x:Bind app:Ui.ShowText(ViewModel.ConflictText), Mode=OneWay}" />
                 </Grid>
             </StackPanel>
@@ -276,9 +256,9 @@
                     <ColumnDefinition Width="{StaticResource ColFlag}" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="#" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                <TextBlock Grid.Column="1" Text="时间" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                <TextBlock Grid.Column="2" Text="原文" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                <TextBlock Grid.Column="3" Text="译文" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                <TextBlock x:Uid="EditorTime" Grid.Column="1" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                <TextBlock x:Uid="EditorSource" Grid.Column="2" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                <TextBlock x:Uid="EditorTranslation" Grid.Column="3" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
             </Grid>
 
             <ListView
@@ -306,7 +286,7 @@
                 Visibility="{x:Bind app:Ui.Hide(ViewModel.HasCues), Mode=OneWay}">
                 <FontIcon Glyph="&#xE8D2;" FontSize="28" Foreground="{ThemeResource V2sInkTertiaryBrush}" HorizontalAlignment="Center" />
                 <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource V2sSecondaryTextStyle}" Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}" />
-                <Button Margin="0,12,0,0" HorizontalAlignment="Center" Content="去项目页" Command="{x:Bind ViewModel.GoToProjectCommand}" />
+                <Button x:Uid="EditorGoToProject" Margin="0,12,0,0" HorizontalAlignment="Center" Command="{x:Bind ViewModel.GoToProjectCommand}" />
             </StackPanel>
 
             <!-- 状态栏 -->
@@ -391,13 +371,11 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button
+                    <Button x:Uid="EditorPlayOrPauseLabel"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
                         Command="{x:Bind ViewModel.TogglePauseCommand}"
-                        AutomationProperties.Name="播放或暂停"
-                        ToolTipService.Placement="Bottom"
-                        ToolTipService.ToolTip="播放 / 暂停（F4）。也可以直接点画面">
+                        ToolTipService.Placement="Bottom">
                         <Grid>
                             <FontIcon Glyph="&#xE768;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsPlayerPaused), Mode=OneWay}" />
                             <FontIcon Glyph="&#xE769;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsPlayerPaused), Mode=OneWay}" />
@@ -412,35 +390,29 @@
                         FontSize="12"
                         TextTrimming="CharacterEllipsis"
                         Visibility="{x:Bind app:Ui.Show(ViewModel.IsVideoLoaded), Mode=OneWay}" />
-                    <ToggleButton
+                    <ToggleButton x:Uid="EditorFollowPlayback"
                         Grid.Column="2"
                         Style="{StaticResource V2sFilterToggleStyle}"
-                        Content="跟随播放"
                         ToolTipService.Placement="Bottom"
-                        ToolTipService.ToolTip="播放时自动选中正在播的那一条"
                         IsChecked="{x:Bind ViewModel.FollowPlayback, Mode=TwoWay}" />
-                    <Button
+                    <Button x:Uid="EditorMute"
                         Grid.Column="3"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
                         Command="{x:Bind ViewModel.ToggleMuteCommand}"
-                        AutomationProperties.Name="静音"
-                        ToolTipService.Placement="Bottom"
-                        ToolTipService.ToolTip="静音 / 取消静音">
+                        ToolTipService.Placement="Bottom">
                         <Grid>
                             <FontIcon Glyph="&#xE767;" FontSize="13" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsMuted), Mode=OneWay}" />
                             <FontIcon Glyph="&#xE74F;" FontSize="13" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMuted), Mode=OneWay}" />
                         </Grid>
                     </Button>
-                    <Button
+                    <Button x:Uid="EditorEnlargeVideo"
                         x:Name="EnlargeButton"
                         Grid.Column="4"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Padding="9,7"
                         Click="Enlarge_Click"
-                        AutomationProperties.Name="放大画面"
-                        ToolTipService.Placement="Bottom"
-                        ToolTipService.ToolTip="放大画面">
+                        ToolTipService.Placement="Bottom">
                         <FontIcon x:Name="EnlargeIcon" Glyph="&#xE740;" FontSize="13" />
                     </Button>
                 </Grid>
@@ -456,7 +428,7 @@
                             VerticalAlignment="Center"
                             Visibility="{x:Bind app:Ui.ShowSingle(ViewModel.SelectedCue.IsEdited, ViewModel.HasMultipleSelection), Mode=OneWay, FallbackValue=Collapsed}">
                             <FontIcon Glyph="&#xE70F;" FontSize="10" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Text="人工译文" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="EditorEditedTranslation" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </StackPanel>
                     </StackPanel>
 
@@ -470,21 +442,19 @@
                                 <ColumnDefinition Width="116" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBox
+                            <TextBox x:Uid="EditorStartTime"
                                 x:Name="StartBox"
                                 FontFamily="{StaticResource V2sMonoFont}"
                                 FontSize="13"
-                                AutomationProperties.Name="开始时间"
                                 IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
                                 KeyDown="TimeBox_KeyDown"
                                 Text="{x:Bind ViewModel.EditStartText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
                             <TextBlock Grid.Column="1" Text="→" VerticalAlignment="Center" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBox
+                            <TextBox x:Uid="EditorEndTime"
                                 x:Name="EndBox"
                                 Grid.Column="2"
                                 FontFamily="{StaticResource V2sMonoFont}"
                                 FontSize="13"
-                                AutomationProperties.Name="结束时间"
                                 IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
                                 KeyDown="TimeBox_KeyDown"
                                 Text="{x:Bind ViewModel.EditEndText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
@@ -506,33 +476,32 @@
 
                         <!-- 播放器联动：逐句播放、用播放位置定起止 -->
                         <StackPanel Margin="-10,8,0,0" Orientation="Horizontal" Spacing="2" Visibility="{x:Bind app:Ui.Show(ViewModel.IsMpvConnected), Mode=OneWay}">
-                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PlaySelectedCommand}" AutomationProperties.Name="播放这一条" ToolTipService.ToolTip="从这一条开头播放，到结尾自动暂停（F5）">
+                            <Button x:Uid="EditorPlayCue" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.PlaySelectedCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon Glyph="&#xE768;" FontSize="12" />
-                                    <TextBlock Text="播放这一条" />
+                                    <TextBlock x:Uid="EditorPlayCueLabel" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.SetStartFromPlayerCommand}" AutomationProperties.Name="设为开始" ToolTipService.ToolTip="把播放器当前位置设为这一条的开始">
+                            <Button x:Uid="EditorSetStart" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.SetStartFromPlayerCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon Glyph="&#xE892;" FontSize="12" />
-                                    <TextBlock Text="设为开始" />
+                                    <TextBlock x:Uid="EditorSetStartLabel" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.SetEndFromPlayerCommand}" AutomationProperties.Name="设为结束" ToolTipService.ToolTip="把播放器当前位置设为这一条的结束">
+                            <Button x:Uid="EditorSetEnd" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.SetEndFromPlayerCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon Glyph="&#xE893;" FontSize="12" />
-                                    <TextBlock Text="设为结束" />
+                                    <TextBlock x:Uid="EditorSetEndLabel" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
 
-                        <TextBlock Margin="0,24,0,8" Text="译文" Style="{StaticResource V2sCaptionTextStyle}" />
-                        <TextBox
+                        <TextBlock x:Uid="EditorTranslation" Margin="0,24,0,8" Style="{StaticResource V2sCaptionTextStyle}" />
+                        <TextBox x:Uid="EditorTranslationLabel"
                             MinHeight="92"
                             FontSize="20"
                             TextWrapping="Wrap"
                             AcceptsReturn="True"
-                            AutomationProperties.Name="译文"
                             IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
                             Text="{x:Bind ViewModel.SelectedCue.Translation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}">
                             <TextBox.Resources>
@@ -553,14 +522,13 @@
                             </TextBox.Resources>
                         </TextBox>
 
-                        <TextBlock Margin="0,20,0,8" Text="原文" Style="{StaticResource V2sCaptionTextStyle}" />
-                        <TextBox
+                        <TextBlock x:Uid="EditorSource" Margin="0,20,0,8" Style="{StaticResource V2sCaptionTextStyle}" />
+                        <TextBox x:Uid="EditorSourceLabel"
                             x:Name="SourceBox"
                             MinHeight="76"
                             FontSize="17"
                             FontFamily="{StaticResource V2sJaFont}"
                             TextWrapping="Wrap"
-                            AutomationProperties.Name="原文"
                             IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
                             SelectionChanged="SourceBox_SelectionChanged"
                             Text="{x:Bind ViewModel.SelectedCue.Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}" />
@@ -577,66 +545,59 @@
                                 <TextBlock Text="{x:Bind ViewModel.SelectedCue.Issue, Mode=OneWay, FallbackValue=''}" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource V2sCoralBrush}" />
                                 <StackPanel Spacing="10" Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasSourceFix), Mode=OneWay, FallbackValue=Collapsed}">
                                     <TextBlock FontSize="13" TextWrapping="Wrap">
-                                        <Run Text="翻译时建议把原文改为" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                                        <Run x:Uid="EditorSuggestedSourceCorrection" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                                     </TextBlock>
                                     <TextBlock Text="{x:Bind ViewModel.SelectedCue.SourceFix, Mode=OneWay, FallbackValue=''}" FontFamily="{StaticResource V2sJaFont}" FontSize="15" TextWrapping="Wrap" />
-                                    <Button Content="采用这个修正" Command="{x:Bind ViewModel.ApplySourceFixCommand}" />
+                                    <Button x:Uid="EditorApplyCorrection" Command="{x:Bind ViewModel.ApplySourceFixCommand}" />
                                 </StackPanel>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
 
                     <!-- ===== 多选说明 ===== -->
-                    <TextBlock
+                    <TextBlock x:Uid="EditorRetranslateOrDeleteTheSelectionYouCanAlso"
                         Margin="0,10,0,0"
                         Style="{StaticResource V2sSecondaryTextStyle}"
                         TextWrapping="Wrap"
-                        Text="可以一起重新翻译或删除；相邻的几条还可以合并成一条。"
                         Visibility="{x:Bind app:Ui.Show(ViewModel.HasMultipleSelection), Mode=OneWay}" />
 
                     <!-- ===== 重新翻译 ===== -->
-                    <TextBlock Margin="0,28,0,8" Text="重新翻译" Style="{StaticResource V2sCaptionTextStyle}" />
-                    <TextBox
+                    <TextBlock x:Uid="EditorRetranslate" Margin="0,28,0,8" Style="{StaticResource V2sCaptionTextStyle}" />
+                    <TextBox x:Uid="EditorOptionalInstructionsEGUseAMoreCasual"
                         AcceptsReturn="False"
                         TextWrapping="Wrap"
-                        PlaceholderText="补充说明（可选），如「更口语一点」「这里是反问」"
-                        AutomationProperties.Name="重新翻译的补充说明"
                         IsEnabled="{x:Bind ViewModel.IsEditable, Mode=OneWay}"
                         Text="{x:Bind ViewModel.RetranslateHint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
                         <Button Content="{x:Bind ViewModel.RetranslateText, Mode=OneWay}" Command="{x:Bind ViewModel.RetranslateCommand}" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsRetranslating), Mode=OneWay}" />
-                        <Button Content="取消重译" Command="{x:Bind ViewModel.CancelRetranslateCommand}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
+                        <Button x:Uid="EditorCancelRetranslation" Command="{x:Bind ViewModel.CancelRetranslateCommand}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
                         <ProgressRing Width="16" Height="16" VerticalAlignment="Center" IsActive="{x:Bind ViewModel.IsRetranslating, Mode=OneWay}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
                     </StackPanel>
-                    <TextBlock
+                    <TextBlock x:Uid="EditorRetranslateSelectedCuesUsingNearbyDialogueForContext"
                         Margin="0,8,0,0"
                         Style="{StaticResource V2sCaptionTextStyle}"
                         Foreground="{ThemeResource V2sInkTertiaryBrush}"
-                        TextWrapping="Wrap"
-                        Text="只重译选中的条目，参考前后几条的上下文，按项目的翻译模型计费。" />
+                        TextWrapping="Wrap" />
 
                     <!-- ===== 结构编辑 ===== -->
                     <Rectangle Margin="0,28,0,20" Style="{StaticResource V2sHairlineStyle}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="{x:Bind ViewModel.MergeText, Mode=OneWay}" Command="{x:Bind ViewModel.MergeWithNextCommand}" />
-                        <Button
+                        <Button x:Uid="EditorSplitAtCursor"
                             x:Name="SplitButton"
-                            Content="在光标处拆分"
                             Click="SplitButton_Click"
-                            ToolTipService.ToolTip="先在原文框里把光标放到要断开的位置"
                             Visibility="{x:Bind app:Ui.Hide(ViewModel.HasMultipleSelection), Mode=OneWay}" />
-                        <Button Content="删除" Command="{x:Bind ViewModel.DeleteCommand}" ToolTipService.ToolTip="删除选中的条目（Delete），可以撤销" />
+                        <Button x:Uid="EditorDelete" Command="{x:Bind ViewModel.DeleteCommand}" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
-            <TextBlock
+            <TextBlock x:Uid="EditorSelectACueOnTheLeftToStart"
                 Margin="28"
                 VerticalAlignment="Center"
                 HorizontalAlignment="Center"
                 TextAlignment="Center"
                 Style="{StaticResource V2sSecondaryTextStyle}"
-                Text="在左侧选一条字幕开始校对"
                 Visibility="{x:Bind app:Ui.Hide(ViewModel.HasSelection), Mode=OneWay}" />
         </Grid>
     </Grid>

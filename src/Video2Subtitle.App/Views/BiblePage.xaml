@@ -25,8 +25,8 @@
                     <ColumnDefinition Width="{StaticResource ColAction}" />
                     <ColumnDefinition Width="{StaticResource ColAction}" />
                 </Grid.ColumnDefinitions>
-                <TextBox Style="{StaticResource V2sCellTextBoxStyle}" FontFamily="{StaticResource V2sJaFont}" PlaceholderText="原名" AutomationProperties.Name="角色原名" Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBox Grid.Column="1" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sCyanBrush}" PlaceholderText="译名" AutomationProperties.Name="角色译名" Text="{x:Bind Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                <TextBox x:Uid="BibleOriginalName" Style="{StaticResource V2sCellTextBoxStyle}" FontFamily="{StaticResource V2sJaFont}" Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Uid="BibleTranslatedName" Grid.Column="1" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sCyanBrush}" Text="{x:Bind Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                     <TextBox.Resources>
                         <ResourceDictionary>
                             <ResourceDictionary.ThemeDictionaries>
@@ -42,12 +42,12 @@
                         </ResourceDictionary>
                     </TextBox.Resources>
                 </TextBox>
-                <TextBox Grid.Column="2" Style="{StaticResource V2sCellTextBoxStyle}" PlaceholderText="—" AutomationProperties.Name="角色性别" Text="{x:Bind Gender, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBox Grid.Column="3" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" PlaceholderText="称呼关系、口癖、敬语" AutomationProperties.Name="角色备注" Text="{x:Bind Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Grid.Column="4" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="ShowInEditor_Click" AutomationProperties.Name="在校对页查看" ToolTipService.ToolTip="在校对页列出提到这个角色的字幕">
+                <TextBox x:Uid="BibleCharacterGender" Grid.Column="2" Style="{StaticResource V2sCellTextBoxStyle}" PlaceholderText="—" Text="{x:Bind Gender, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Uid="BibleFormsOfAddressSpeechHabitsHonorifics" Grid.Column="3" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" Text="{x:Bind Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button x:Uid="BibleShowInReview" Grid.Column="4" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="ShowInEditor_Click">
                     <FontIcon Glyph="&#xE721;" FontSize="11" />
                 </Button>
-                <Button Grid.Column="5" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="RemoveCharacter_Click" AutomationProperties.Name="删除这个角色" ToolTipService.ToolTip="删除这个角色">
+                <Button x:Uid="BibleDeleteThisCharacter" Grid.Column="5" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="RemoveCharacter_Click">
                     <FontIcon Glyph="&#xE711;" FontSize="11" />
                 </Button>
             </Grid>
@@ -62,8 +62,8 @@
                     <ColumnDefinition Width="{StaticResource ColAction}" />
                     <ColumnDefinition Width="{StaticResource ColAction}" />
                 </Grid.ColumnDefinitions>
-                <TextBox Style="{StaticResource V2sCellTextBoxStyle}" FontFamily="{StaticResource V2sJaFont}" PlaceholderText="原文" AutomationProperties.Name="术语原文" Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBox Grid.Column="1" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sCyanBrush}" PlaceholderText="译名" AutomationProperties.Name="术语译名" Text="{x:Bind Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                <TextBox x:Uid="BibleSource" Style="{StaticResource V2sCellTextBoxStyle}" FontFamily="{StaticResource V2sJaFont}" Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Uid="BibleTranslatedNameLabel" Grid.Column="1" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sCyanBrush}" Text="{x:Bind Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                     <TextBox.Resources>
                         <ResourceDictionary>
                             <ResourceDictionary.ThemeDictionaries>
@@ -79,11 +79,11 @@
                         </ResourceDictionary>
                     </TextBox.Resources>
                 </TextBox>
-                <TextBox Grid.Column="2" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" PlaceholderText="出处或用法" AutomationProperties.Name="术语备注" Text="{x:Bind Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Grid.Column="3" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="ShowInEditor_Click" AutomationProperties.Name="在校对页查看" ToolTipService.ToolTip="在校对页列出用到这个术语的字幕">
+                <TextBox x:Uid="BibleOriginOrUsage" Grid.Column="2" Style="{StaticResource V2sCellTextBoxStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" Text="{x:Bind Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button x:Uid="BibleShowInReviewLabel" Grid.Column="3" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="ShowInEditor_Click">
                     <FontIcon Glyph="&#xE721;" FontSize="11" />
                 </Button>
-                <Button Grid.Column="4" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="RemoveTerm_Click" AutomationProperties.Name="删除这个术语" ToolTipService.ToolTip="删除这个术语">
+                <Button x:Uid="BibleDeleteThisTerm" Grid.Column="4" Style="{StaticResource V2sRowRemoveButtonStyle}" Click="RemoveTerm_Click">
                     <FontIcon Glyph="&#xE711;" FontSize="11" />
                 </Button>
             </Grid>
@@ -128,7 +128,7 @@
                         </ResourceDictionary.ThemeDictionaries>
                     </ResourceDictionary>
                 </StackPanel.Resources>
-                <TextBlock Style="{StaticResource V2sDisplayTextStyle}" Text="角色与术语" />
+                <TextBlock x:Uid="BibleCharactersTerms" Style="{StaticResource V2sDisplayTextStyle}" />
                 <TextBlock Margin="0,8,0,0" Style="{StaticResource V2sSecondaryTextStyle}" Text="{x:Bind ViewModel.AnalyzedText, Mode=OneWay}" />
 
                 <!-- 运行中、读取中整张表不可编辑 -->
@@ -137,13 +137,13 @@
                         <!-- 角色 -->
                         <Grid Margin="0,40,0,10">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
-                                <TextBlock Text="角色" Style="{StaticResource V2sTitleTextStyle}" />
+                                <TextBlock x:Uid="BibleCharacters" Style="{StaticResource V2sTitleTextStyle}" />
                                 <TextBlock Text="{x:Bind ViewModel.Characters.Count, Mode=OneWay, FallbackValue=0}" Style="{StaticResource V2sTimecodeTextStyle}" Margin="0,0,0,3" VerticalAlignment="Bottom" />
                             </StackPanel>
                             <Button HorizontalAlignment="Right" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.AddCharacterCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE710;" FontSize="12" />
-                                    <TextBlock Text="添加角色" />
+                                    <TextBlock x:Uid="BibleAddCharacter" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -156,23 +156,23 @@
                                 <ColumnDefinition Width="{StaticResource ColAction}" />
                                 <ColumnDefinition Width="{StaticResource ColAction}" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Margin="10,0,0,0" Text="原名" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="译名" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="性别" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="3" Margin="10,0,0,0" Text="备注" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleOriginalNameLabel" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleTranslatedNameLabelLabel" Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleGender" Grid.Column="2" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleNotes" Grid.Column="3" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </Grid>
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Characters, Mode=OneTime}" ItemTemplate="{StaticResource CharacterTemplate}" />
 
                         <!-- 术语 -->
                         <Grid Margin="0,48,0,10">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
-                                <TextBlock Text="术语" Style="{StaticResource V2sTitleTextStyle}" />
+                                <TextBlock x:Uid="BibleGlossary" Style="{StaticResource V2sTitleTextStyle}" />
                                 <TextBlock Text="{x:Bind ViewModel.Terms.Count, Mode=OneWay, FallbackValue=0}" Style="{StaticResource V2sTimecodeTextStyle}" Margin="0,0,0,3" VerticalAlignment="Bottom" />
                             </StackPanel>
                             <Button HorizontalAlignment="Right" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.AddTermCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE710;" FontSize="12" />
-                                    <TextBlock Text="添加术语" />
+                                    <TextBlock x:Uid="BibleAddTerm" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -184,16 +184,15 @@
                                 <ColumnDefinition Width="{StaticResource ColAction}" />
                                 <ColumnDefinition Width="{StaticResource ColAction}" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Margin="10,0,0,0" Text="原文" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="译名" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="备注" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleSourceLabel" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleTranslatedNameLabelLabel" Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="BibleNotes" Grid.Column="2" Margin="10,0,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </Grid>
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Terms, Mode=OneTime}" ItemTemplate="{StaticResource TermTemplate}" />
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock Margin="10,20,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap"
-                           Text="翻译时，角色名和术语会统一用这里的译名。改动会自动保存，重译后才用到字幕里。" />
+                <TextBlock x:Uid="BibleTranslationsUseTheNamesAndTermsListedHere" Margin="10,20,0,0" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
         </ScrollViewer>
 
@@ -220,30 +219,27 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <TextBlock Text="剧情概要" Style="{StaticResource V2sSectionTextStyle}" />
-            <TextBox
+            <TextBlock x:Uid="BibleSynopsis" Style="{StaticResource V2sSectionTextStyle}" />
+            <TextBox x:Uid="BibleSynopsisLabel"
                 Grid.Row="1"
                 Margin="0,10,0,0"
                 VerticalAlignment="Stretch"
                 MinHeight="140"
                 AcceptsReturn="True"
                 TextWrapping="Wrap"
-                AutomationProperties.Name="剧情概要"
                 IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
                 ScrollViewer.VerticalScrollBarVisibility="Auto"
                 Text="{x:Bind ViewModel.Synopsis, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
             <StackPanel Grid.Row="2" Margin="0,24,0,0" Spacing="10">
-                <TextBlock Text="基调" Style="{StaticResource V2sSectionTextStyle}" />
-                <TextBox
+                <TextBlock x:Uid="BibleTone" Style="{StaticResource V2sSectionTextStyle}" />
+                <TextBox x:Uid="BibleToneLabel"
                     MinHeight="80"
                     AcceptsReturn="True"
                     TextWrapping="Wrap"
-                    AutomationProperties.Name="基调"
                     IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
                     Text="{x:Bind ViewModel.Tone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap"
-                           Text="概要和基调会随每一批台词发给模型，决定口吻和人物关系。" />
+                <TextBlock x:Uid="BibleEachTranslationBatchIncludesTheSynopsisAndTone" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
 
             <!-- 提示：冲突、错误 -->
@@ -261,7 +257,7 @@
                     </Grid.ColumnDefinitions>
                     <Rectangle Width="2" Fill="{ThemeResource V2sAmberBrush}" VerticalAlignment="Stretch" RadiusX="1" RadiusY="1" />
                     <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind ViewModel.ConflictText, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
-                    <Button Grid.Column="2" Content="重新载入" Command="{x:Bind ViewModel.ReloadCommand}" ToolTipService.ToolTip="读取磁盘上的版本，放弃这里还没保存的修改" />
+                    <Button x:Uid="BibleReload" Grid.Column="2" Command="{x:Bind ViewModel.ReloadCommand}" />
                 </Grid>
                 <TextBlock
                     Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}"
@@ -276,27 +272,24 @@
             <StackPanel Grid.Row="4" Margin="0,20,0,0" Spacing="6" Visibility="{x:Bind app:Ui.Show(ViewModel.IsDirty), Mode=OneWay}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Ellipse Width="6" Height="6" Fill="{ThemeResource V2sAmberBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="改动还没用到译文里" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                    <TextBlock x:Uid="BibleChangesPendingTranslation" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                 </StackPanel>
                 <TextBlock Margin="14,0,0,0" Text="{x:Bind ViewModel.AffectedText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Grid.Row="5" Margin="0,14,0,0" Spacing="8">
-                <Button HorizontalAlignment="Stretch" Style="{StaticResource V2sPrimaryButtonStyle}" Content="重译受影响的条目" Command="{x:Bind ViewModel.RetranslateCommand}"
-                        ToolTipService.ToolTip="只重译提到改动过的角色或术语的字幕，人工译文保持不变" />
+                <Button x:Uid="BibleRetranslateAffectedCues" HorizontalAlignment="Stretch" Style="{StaticResource V2sPrimaryButtonStyle}" Command="{x:Bind ViewModel.RetranslateCommand}" />
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button HorizontalAlignment="Stretch" Style="{StaticResource V2sQuietButtonStyle}" Content="全片重新翻译" Command="{x:Bind ViewModel.RetranslateAllCommand}"
-                            ToolTipService.ToolTip="按当前术语重译全部机器译文，开始前会估算费用" />
-                    <Button Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource V2sQuietButtonStyle}" Content="重新分析全片" Command="{x:Bind ViewModel.ReanalyzeCommand}"
-                            ToolTipService.ToolTip="用模型重新生成概要、角色和术语，会覆盖这里的改动" />
+                    <Button x:Uid="BibleRetranslateEntireVideo" HorizontalAlignment="Stretch" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.RetranslateAllCommand}" />
+                    <Button x:Uid="BibleAnalyzeVideoAgain" Grid.Column="1" HorizontalAlignment="Stretch" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.ReanalyzeCommand}" />
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{x:Bind app:Ui.Show(ViewModel.IsWorking), Mode=OneWay}">
                     <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsWorking, Mode=OneWay}" />
-                    <Button Content="取消" Command="{x:Bind ViewModel.CancelCommand}" />
+                    <Button x:Uid="BibleCancel" Command="{x:Bind ViewModel.CancelCommand}" />
                 </StackPanel>
                 <TextBlock
                     Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"

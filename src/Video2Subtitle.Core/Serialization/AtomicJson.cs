@@ -8,7 +8,7 @@ internal static class AtomicJson
     internal static async Task<T> ReadAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken ct)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        return await JsonSerializer.DeserializeAsync(stream, type, ct) ?? throw new JsonException("JSON 内容为空");
+        return await JsonSerializer.DeserializeAsync(stream, type, ct) ?? throw new JsonException(Messages.TheJSONContentIsEmpty);
     }
 
     internal static Task WriteAsync<T>(string path, T value, JsonTypeInfo<T> type, CancellationToken ct) =>

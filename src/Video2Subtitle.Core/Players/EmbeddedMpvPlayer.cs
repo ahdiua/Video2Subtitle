@@ -26,7 +26,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
 
     internal EmbeddedMpvPlayer(Func<IMpvClient> create, nint wid, bool headless = false)
     {
-        if (wid == 0 && !headless) throw new ArgumentException("内嵌预览需要视频承载窗口。", nameof(wid));
+        if (wid == 0 && !headless) throw new ArgumentException(Messages.EmbeddedPreviewRequiresAVideoHostWindow, nameof(wid));
         (this.create, this.wid, this.headless) = (create, wid, headless);
     }
 
@@ -35,11 +35,11 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
     public override async Task StartAsync(string video, string preview, long startMs, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (!File.Exists(video)) throw new FileNotFoundException($"找不到视频文件：{Path.GetFileName(video)}", video);
+        if (!File.Exists(video)) throw new FileNotFoundException(UiCulture.Format(Messages.VideoFileNotFound, Path.GetFileName(video)), video);
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(closed, this);
-            if (worker != null) throw new InvalidOperationException("此播放器会话已启动。");
+            if (worker != null) throw new InvalidOperationException(Messages.ThisPlayerSessionHasAlreadyStarted);
             worker = Task.Factory.StartNew(() => Run(video, preview, startMs), CancellationToken.None,
                 TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
@@ -47,7 +47,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         catch (TimeoutException ex)
         {
             _ = RequestStop();
-            throw new TimeoutException("等待 libmpv 载入视频超时。" + Volatile.Read(ref logTail), ex);
+            throw new TimeoutException(UiCulture.Format(Messages.LibMpvLoadTimeout, Volatile.Read(ref logTail)), ex);
         }
         catch (OperationCanceledException)
         {
@@ -105,7 +105,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
             track = int.Parse(id, CultureInfo.InvariantCulture);
             return;
         }
-        throw new IOException("无法选中预览 ASS 字幕轨。");
+        throw new IOException(Messages.CouldnTSelectThePreviewASSSubtitleTrack);
     }
 
     private void Run(string video, string preview, long startMs)
@@ -137,17 +137,17 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
                         break;
                     case MpvEventId.PlaybackRestart when !ready.Task.IsCompleted && track != 0:
                         if (!int.TryParse(client.Get("video-out-params/w"), out int width) || width <= 0)
-                            throw new IOException("无法解码视频画面。");
+                            throw new IOException(Messages.CouldnTDecodeVideoFrames);
                         Publish(s => s with { Connected = true });
                         ready.TrySetResult();
                         break;
                     case MpvEventId.EndFile:
-                        if (e.Text != null || !ready.Task.IsCompleted) throw new IOException("载入或解码视频失败：" + (e.Text ?? "视频已结束"));
+                        if (e.Text != null || !ready.Task.IsCompleted) throw new IOException(UiCulture.Format(Messages.VideoLoadFailed, e.Text ?? Messages.VideoEnded));
                         EndInterval();
                         Publish(s => s with { Paused = true });
                         break;
-                    case MpvEventId.Shutdown: throw new IOException("libmpv 已关闭。");
-                    case MpvEventId.QueueOverflow: throw new IOException("libmpv 事件队列溢出。");
+                    case MpvEventId.Shutdown: throw new IOException(Messages.LibmpvClosed);
+                    case MpvEventId.QueueOverflow: throw new IOException(Messages.LibmpvEventQueueOverflow);
                     case MpvEventId.Property:
                         if (e.Name == "time-pos") ReportPosition((long)Math.Round(e.Value * 1000));
                         else if (e.Name == "pause") Publish(s => s with { Paused = e.Value != 0 });
@@ -158,9 +158,9 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         }
         catch (Exception ex) when (!initialized)
         {
-            failure = new EmbeddedPlayerUnavailableException($"内嵌播放器初始化失败：{ex.Message} 可在设置里指定兼容的 libmpv。", ex);
+            failure = new EmbeddedPlayerUnavailableException(UiCulture.Format(Messages.EmbeddedPlayerInitializationFailedSelectACompatibleLibmpv, ex.Message), ex);
         }
-        catch (Exception ex) { failure = new IOException($"libmpv 播放失败：{ex.Message}{logTail}", ex); }
+        catch (Exception ex) { failure = new IOException(UiCulture.Format(Messages.LibmpvPlaybackFailed, ex.Message, logTail), ex); }
         finally
         {
             Task wakeup;
@@ -242,7 +242,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         ct.ThrowIfCancellationRequested();
         lock (sync)
         {
-            if (closed || worker == null) throw new IOException("播放器未连接。");
+            if (closed || worker == null) throw new IOException(Messages.PlayerDisconnected);
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             commands.Enqueue(new(run, ct, done));
             WakeWaitingClient();

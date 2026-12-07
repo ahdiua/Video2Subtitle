@@ -27,7 +27,7 @@ public static class TimingPolisher
         long latest = playbackEnd - 1;
         for (int i = cues.Count - 1; i >= 0; i--)
         {
-            if (latest < 0) throw new InvalidDataException("媒体时长不足以容纳所有强制分组和最小帧间隔。");
+            if (latest < 0) throw new InvalidDataException(Messages.TheMediaIsTooShortForAllRequired);
             cues[i].StartMs = Math.Min(cues[i].StartMs, latest);
             latest = cues[i].StartMs - gap - 1;
         }

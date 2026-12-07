@@ -17,8 +17,7 @@
             <TitleBar.LeftHeader>
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="14,0,0,0" VerticalAlignment="Center">
                     <controls:AppMark Width="20" Height="20" />
-                    <TextBlock
-                        Text="Video2Subtitle"
+                    <TextBlock x:Uid="MainWindowVideoSubtitle"
                         FontSize="13"
                         FontWeight="Medium"
                         VerticalAlignment="Center"
@@ -27,20 +26,18 @@
             </TitleBar.LeftHeader>
 
             <SelectorBar x:Name="NavBar" SelectionChanged="NavBar_SelectionChanged">
-                <SelectorBarItem x:Name="NavProject" Text="项目" Tag="project" Style="{StaticResource V2sNavItemStyle}" />
-                <SelectorBarItem x:Name="NavEditor" Text="校对" Tag="editor" Style="{StaticResource V2sNavItemStyle}" />
-                <SelectorBarItem x:Name="NavBible" Text="术语" Tag="bible" Style="{StaticResource V2sNavItemStyle}" />
+                <SelectorBarItem x:Uid="MainWindowProject" x:Name="NavProject" Tag="project" Style="{StaticResource V2sNavItemStyle}" />
+                <SelectorBarItem x:Uid="MainWindowReview" x:Name="NavEditor" Tag="editor" Style="{StaticResource V2sNavItemStyle}" />
+                <SelectorBarItem x:Uid="MainWindowGlossary" x:Name="NavBible" Tag="bible" Style="{StaticResource V2sNavItemStyle}" />
             </SelectorBar>
 
             <TitleBar.RightHeader>
                 <!-- 提示放左边：正下方是校对页的内嵌视频，弹出层压到视频上会让视频暂时隐藏 -->
-                <Button
+                <Button x:Uid="MainWindowSettings"
                     x:Name="SettingsButton"
                     Style="{StaticResource V2sTitleBarIconButtonStyle}"
                     Click="SettingsButton_Click"
-                    ToolTipService.ToolTip="设置"
-                    ToolTipService.Placement="Left"
-                    AutomationProperties.Name="设置">
+                    ToolTipService.Placement="Left">
                     <FontIcon Glyph="&#xE713;" FontSize="15" />
                 </Button>
             </TitleBar.RightHeader>

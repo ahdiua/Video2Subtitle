@@ -6,7 +6,7 @@ using Video2Subtitle.Core.Serialization;
 
 namespace Video2Subtitle.Core.Audio;
 
-public sealed class AudioTrackUnavailableException() : IOException("音频还没按当前音轨重新抽取，请完成抽音后重新载入。");
+public sealed class AudioTrackUnavailableException() : IOException(Messages.TheAudioHasNotBeenExtractedForThe);
 
 public sealed class WaveformCache(ToolLocator tools, IProcessRunner runner)
 {
@@ -17,7 +17,7 @@ public sealed class WaveformCache(ToolLocator tools, IProcessRunner runner)
         public static Stamp Read(string path)
         {
             var file = new FileInfo(path);
-            if (!file.Exists) throw new FileNotFoundException("没有音频，请先完成抽音。");
+            if (!file.Exists) throw new FileNotFoundException(Messages.NoAudioAvailableExtractTheAudioFirst);
             return new(file.Length, file.LastWriteTimeUtc.Ticks);
         }
     }
@@ -37,7 +37,7 @@ public sealed class WaveformCache(ToolLocator tools, IProcessRunner runner)
         byte[] trackHash = Convert.FromHexString(loaded.Stages[StageName.Extract].InputHash!);
         void CheckAudio()
         {
-            if (Stamp.Read(paths.Audio) != stamp) throw new IOException("生成波形时音频已变化，请重新载入。");
+            if (Stamp.Read(paths.Audio) != stamp) throw new IOException(Messages.TheAudioChangedWhileGeneratingTheWaveformReload);
         }
 
         if (await ReadAsync(paths.Waveform, stamp, trackHash, media, ct) is { } cached)
@@ -57,8 +57,8 @@ public sealed class WaveformCache(ToolLocator tools, IProcessRunner runner)
         };
         var result = await runner.RunAsync(request, ct);
         ct.ThrowIfCancellationRequested();
-        if (result.ExitCode != 0) throw new IOException($"ffmpeg 波形解码失败（{result.ExitCode}）：{result.StandardError.Trim()}");
-        if (samples == 0) throw new InvalidDataException("没有音频样本。");
+        if (result.ExitCode != 0) throw new IOException(UiCulture.Format(Messages.FfmpegWaveformDecodingFailed, result.ExitCode, result.StandardError.Trim()));
+        if (samples == 0) throw new InvalidDataException(Messages.NoAudioSamples);
         byte[] bytes = cells.ToArray();
         await AtomicJson.WriteFileAsync(paths.Waveform, async stream =>
         {
@@ -107,7 +107,7 @@ public sealed class WaveformCache(ToolLocator tools, IProcessRunner runner)
         while ((read = await pcm.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct)) > 0)
         {
             ct.ThrowIfCancellationRequested();
-            if ((read & 1) != 0) throw new InvalidDataException("PCM 数据不完整。");
+            if ((read & 1) != 0) throw new InvalidDataException(Messages.IncompletePCMData);
             samples += read / 2;
             for (int i = 0; i < read; i += bytesPerCell)
             {

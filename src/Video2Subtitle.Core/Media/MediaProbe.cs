@@ -12,7 +12,7 @@ public sealed class MediaProbe(ToolLocator tools, IProcessRunner runner)
             ["-v", "error", "-show_format", "-show_streams", "-of", "json", Path.GetFullPath(videoPath)]);
         var result = await runner.RunAsync(request, ct);
         if (result.ExitCode != 0)
-            throw new IOException($"ffprobe 退出码 {result.ExitCode}：{result.StandardError.Trim()}");
+            throw new IOException(UiCulture.Format(Messages.FfprobeExitedWithCode, result.ExitCode, result.StandardError.Trim()));
         return Parse(result.StandardOutput);
     }
 

@@ -49,7 +49,7 @@ internal sealed class TranslationBatchRun
 
     internal GcsPath RoundRoot(int number)
     {
-        if (!Guid.TryParseExact(RunId, "N", out _) || number is < 1 or > 2) throw new InvalidDataException("本地 batch 状态无效。");
+        if (!Guid.TryParseExact(RunId, "N", out _) || number is < 1 or > 2) throw new InvalidDataException(Messages.InvalidLocalBatchState);
         return GcsPath.Parse(Bucket).Child($"v2s/{RunId}/r{number}");
     }
 }
@@ -209,6 +209,6 @@ internal static class BatchTranslationData
     internal static void ValidateSize(int requests, long bytes)
     {
         if (requests > 200_000 || bytes > 1_000_000_000)
-            throw new InvalidOperationException("Vertex batch 输入超过 20 万行或 1 GB 上限。");
+            throw new InvalidOperationException(Messages.VertexBatchInputExceedsRowsOrGB);
     }
 }

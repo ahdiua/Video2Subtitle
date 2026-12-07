@@ -43,7 +43,7 @@ internal sealed class VertexCredentials(VertexSettings settings)
         }
         finally { loading.Release(); }
 
-        if (string.IsNullOrEmpty(project) || !GeminiClient.Identifier().IsMatch(project)) throw new ArgumentException("Vertex 项目 ID 无效");
+        if (string.IsNullOrEmpty(project) || !GeminiClient.Identifier().IsMatch(project)) throw new ArgumentException(Messages.InvalidVertexProjectID);
         return project;
     }
 
@@ -52,7 +52,7 @@ internal sealed class VertexCredentials(VertexSettings settings)
         try { return await ((ITokenAccess)credential!).GetAccessTokenForRequestAsync(cancellationToken: ct); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new InvalidOperationException("Vertex 服务账号换取访问令牌失败，请检查网络、账号状态和系统时间");
+            throw new InvalidOperationException(Messages.CouldnTObtainAVertexAccessTokenCheck);
         }
     }
 
@@ -62,7 +62,7 @@ internal sealed class VertexCredentials(VertexSettings settings)
         if (string.IsNullOrWhiteSpace(location) || !identifier.IsMatch(location)
             || string.IsNullOrWhiteSpace(project) || !identifier.IsMatch(project)
             || string.IsNullOrWhiteSpace(model) || !identifier.IsMatch(model))
-            throw new ArgumentException("Vertex 项目、区域或模型 ID 缺失或含无效字符");
+            throw new ArgumentException(Messages.TheVertexProjectRegionOrModelIDIs);
         return new($"https://{Host(location)}/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent");
     }
 
@@ -76,7 +76,7 @@ internal sealed class VertexCredentials(VertexSettings settings)
     internal static async Task<ServiceAccountCredential> LoadAccountAsync(VertexSettings settings, CancellationToken ct)
     {
         string? path = settings.ResolveCredentialsPath();
-        if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("未设置 Vertex 服务账号凭据");
+        if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException(Messages.VertexServiceAccountCredentialsAreMissing);
         try
         {
             string json = await File.ReadAllTextAsync(path, ct);
@@ -87,8 +87,8 @@ internal sealed class VertexCredentials(VertexSettings settings)
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new InvalidOperationException("Vertex 服务账号凭据无法读取或格式无效");
+            throw new InvalidOperationException(Messages.TheVertexServiceAccountCredentialsAreUnreadableOr);
         }
-        throw new InvalidOperationException("Vertex 只接受 type 为 service_account 的凭据");
+        throw new InvalidOperationException(Messages.VertexRequiresCredentialsWithTypeServiceAccount);
     }
 }

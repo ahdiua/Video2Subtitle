@@ -17,7 +17,7 @@ internal sealed class ChunkCache
     internal ChunkCache(string directory, string audioHash, SttOptions options, AudioChunk chunk)
     {
         string model = string.Concat(options.Model.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' ? c : '_'));
-        if (model.Trim('.').Length == 0) throw new ArgumentException("STT 模型名为空或无效");
+        if (model.Trim('.').Length == 0) throw new ArgumentException(Messages.TheSpeechModelNameIsEmptyOrInvalid);
         path = Path.Combine(directory, model, FormattableString.Invariant($"{chunk.Index}_{chunk.StartMs}-{chunk.EndMs}.json"));
         hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new ChunkParameters(audioHash, options, chunk), SttJsonContext.Default.ChunkParameters)));

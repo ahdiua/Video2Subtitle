@@ -18,7 +18,7 @@ public sealed class ToolLocator
     internal static bool IsMpvNetConsole(string path) =>
         Path.GetFileName(path).Equals("mpvnet.com", StringComparison.OrdinalIgnoreCase);
 
-    internal const string ConsolePathError = "外部预览请指定 mpvnet.exe。mpvnet.com 是控制台启动器。";
+    internal static string ConsolePathError => Messages.SelectMpvnetExeForExternalPreviewMpvnetCom;
 
     public string? Find(string name)
     {
@@ -27,7 +27,7 @@ public sealed class ToolLocator
             "ffmpeg" => settings.FfmpegPath,
             "ffprobe" => settings.FfprobePath,
             "mpv" => settings.MpvPath,
-            _ => throw new ArgumentException("未知工具", nameof(name))
+            _ => throw new ArgumentException(Messages.UnknownTool, nameof(name))
         };
         if (!string.IsNullOrWhiteSpace(configured))
             return Path.GetFullPath(configured.Trim().Trim('"'));
@@ -46,6 +46,6 @@ public sealed class ToolLocator
     internal string Require(string name)
     {
         var path = Find(name);
-        return File.Exists(path) ? path : throw new FileNotFoundException($"未找到 {name} 可执行文件", path);
+        return File.Exists(path) ? path : throw new FileNotFoundException(UiCulture.Format(Messages.ExecutableNotFound2, name), path);
     }
 }

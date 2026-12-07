@@ -1,0 +1,25 @@
+using Video2Subtitle.Core.Llm;
+
+namespace Video2Subtitle.Core.Pipeline;
+
+public enum PipelineFailure { None, ProjectBusy, Budget, OpenRouterKey, AiStudioKey, CompatibleKey }
+
+public static class PipelineErrors
+{
+    // 保留原异常类型，现有 CLI 和调用方仍能按 IOException 等类型处理。
+    internal static T WithFailure<T>(this T error, PipelineFailure failure) where T : Exception
+    {
+        error.Data[typeof(PipelineFailure)] = failure;
+        return error;
+    }
+
+    public static PipelineFailure Classify(Exception error)
+    {
+        for (Exception? e = error; e != null; e = e.InnerException)
+        {
+            if (e is LlmBudgetException) return PipelineFailure.Budget;
+            if (e.Data[typeof(PipelineFailure)] is PipelineFailure failure) return failure;
+        }
+        return PipelineFailure.None;
+    }
+}

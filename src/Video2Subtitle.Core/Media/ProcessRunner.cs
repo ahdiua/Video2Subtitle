@@ -94,7 +94,7 @@ public sealed class ProcessRunner : IProcessRunner
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeout.IsCancellationRequested)
         {
-            throw new TimeoutException("外部工具执行超时");
+            throw new TimeoutException(Messages.ExternalToolTimedOut);
         }
         return new(process.ExitCode, await stdout, await stderr);
     }

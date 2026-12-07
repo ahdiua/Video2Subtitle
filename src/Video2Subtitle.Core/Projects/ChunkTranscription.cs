@@ -60,7 +60,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
             bool cached = parsed is not null;
             if (!split && parsed is null)
             {
-                if (!allowPaidRequests) throw new Llm.LlmBudgetException("预算为零，无法发送付费转写请求。");
+                if (!allowPaidRequests) throw new Llm.LlmBudgetException(Messages.TheCostLimitIsZeroPaidTranscriptionRequests);
                 string audio = Path.Combine(paths.DirectoryPath, $"{Guid.NewGuid():N}.flac");
                 try
                 {
@@ -81,7 +81,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
             {
                 var children = ChunkPlanner.Split(vad, chunk);
                 if (children.Length == 0)
-                    throw new IOException($"块 {chunk.Index} 已到拆分下限（子块至少 30 秒），仍无法转写");
+                    throw new IOException(UiCulture.Format(Messages.ChunkStillCannotBeTranscribedAtTheMinimum, chunk.Index));
                 if (!knownSplit) await cache.MarkSplitAsync(token);
                 lock (sync) ChunkCount++;
                 return children;

@@ -50,7 +50,7 @@ internal static class TranslationText
     internal static string Prompt(string name)
     {
         using var stream = typeof(TranslationText).Assembly.GetManifestResourceStream($"Video2Subtitle.Core.Translation.Prompts.{name}.txt")
-            ?? throw new InvalidDataException($"找不到提示词 {name}");
+            ?? throw new InvalidDataException(UiCulture.Format(Messages.PromptNotFound, name));
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -61,6 +61,6 @@ internal static class TranslationText
 
     internal static void CheckBudget(LlmCostBudget? budget)
     {
-        if (budget?.Limit == 0) throw new LlmBudgetException("预算为零，无法发送模型请求。");
+        if (budget?.Limit == 0) throw new LlmBudgetException(Messages.TheCostLimitIsZeroModelRequestsAre);
     }
 }

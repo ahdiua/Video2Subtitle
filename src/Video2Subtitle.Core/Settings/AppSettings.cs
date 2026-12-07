@@ -6,6 +6,7 @@ public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible }
 public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch }
 public enum PlayerMode { Embedded, External }
+public enum InterfaceLanguage { System, SimplifiedChinese, English }
 public enum SttProvider { OpenRouter }
 public enum SubtitleLayout { TranslationAbove, SourceAbove, TranslationOnly, SourceOnly }
 
@@ -18,7 +19,7 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
         get;
         init => field = value == null ? null : OpenAiEndpointSettings.Normalize(value);
     }
-    public const string Syntax = "openai:<模型名>[#<思考强度>]、openrouter:<模型名>[#<思考强度>] 或 provider:model[:level[:tier]]";
+    public static string Syntax => Messages.OpenaiModelEffortOpenrouterModelEffortOrProvider;
     // OpenAI 兼容和 OpenRouter 的模型名可以带冒号（qwen3:8b、vendor/model:free），思考强度改用 # 隔开
     public override string ToString() => HashPrefix(Provider) is { } prefix
         ? $"{prefix}:{Model}" + (ThinkingLevel == null ? "" : "#" + ThinkingLevel.ToLowerInvariant())
@@ -38,9 +39,9 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
 
     public void ValidateServiceTier()
     {
-        if (!Enum.IsDefined(ServiceTier)) throw new ArgumentException("服务档位应为 Standard、Flex 或 Priority。");
+        if (!Enum.IsDefined(ServiceTier)) throw new ArgumentException(Messages.ServiceTierMustBeStandardFlexOrPriority);
         if (Provider != LlmProvider.AiStudio && ServiceTier != ServiceTier.Standard)
-            throw new ArgumentException($"{ServiceTier} 只在 AI Studio 提供。");
+            throw new ArgumentException(UiCulture.Format(Messages.IsAvailableOnlyWithAIStudio, ServiceTier));
     }
 
     public static LlmRoute Parse(string value, bool requireLevel = false)
@@ -55,17 +56,17 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
         if (hashed is { } provider)
         {
             string prefix = HashPrefix(provider)!;
-            string name = provider == LlmProvider.OpenRouter ? "OpenRouter " : "OpenAI 兼容";
-            string format = $"{name}路由格式为 {prefix}:<模型名>[#<思考强度>]，强度可选 MINIMAL、LOW、MEDIUM 或 HIGH。";
+            string name = provider == LlmProvider.OpenRouter ? "OpenRouter " : Messages.CompatibleRoutePrefix;
+            string format = UiCulture.Format(Messages.TheRouteFormatIsModelEffortSelectMINIMAL, name, prefix);
             string[] fields = parts.Length < 2 ? [""] : value[(value.IndexOf(':') + 1)..].Split('#', 2, StringSplitOptions.TrimEntries);
-            if (fields[0].Length == 0) throw new ArgumentException($"请填写 {name}模型名。{format}");
+            if (fields[0].Length == 0) throw new ArgumentException(UiCulture.Format(Messages.EnterTheModelName, name, format));
             string? effort = fields.ElementAtOrDefault(1);
             if (effort == null && requireLevel || effort != null && !IsCompatibleEffort(effort))
                 throw new ArgumentException(format);
             // OpenRouter 的模型变体（:free、:nitro 等）不会和强度、档位同名；旧写法 model:LEVEL[:tier] 直接报错，不悄悄当成模型名
             string tail = fields[0][(fields[0].LastIndexOf(':') + 1)..];
             if (provider == LlmProvider.OpenRouter && fields[0].Contains(':') && (IsCompatibleEffort(tail) || TryParseTier(tail, out _)))
-                throw new ArgumentException($"OpenRouter 的思考强度用 # 隔开，例如 openrouter:google/gemini-4-argon#medium；服务档位只有 AI Studio 能选。{format}");
+                throw new ArgumentException(UiCulture.Format(Messages.UseBeforeOpenRouterReasoningEffortEGOpenrouter, format));
             return new(provider, fields[0], effort?.ToUpperInvariant());
         }
         bool omittedEffort = !requireLevel && parts.Length == 4 && parts[2].Length == 0 &&
@@ -73,10 +74,10 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
         if (parts.Length is < 2 or > 4 || requireLevel && parts.Length < 3 ||
             parts.Where((_, i) => !omittedEffort || i != 2).Any(string.IsNullOrWhiteSpace) ||
             !Enum.GetNames<LlmProvider>().Contains(parts[0], StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException("路由格式应为 " + Syntax);
+            throw new ArgumentException(UiCulture.Format(Messages.ExpectedRouteFormat, Syntax));
         var tier = ServiceTier.Standard;
         if (parts.Length == 4 && !TryParseTier(parts[3], out tier))
-            throw new ArgumentException("服务档位应为 Standard、Flex 或 Priority。");
+            throw new ArgumentException(Messages.ServiceTierMustBeStandardFlexOrPriority);
         var route = new LlmRoute(Enum.Parse<LlmProvider>(parts[0], true), parts[1], omittedEffort ? null : parts.ElementAtOrDefault(2), ServiceTier: tier);
         route.ValidateServiceTier();
         return route;
@@ -114,14 +115,15 @@ public sealed record SegmentationOptions
 public sealed record AppSettings
 {
     public int ThemeIndex { get; init; }
+    public InterfaceLanguage InterfaceLanguage { get; init; } = InterfaceLanguage.System;
     public decimal MaxCostPerRun { get; init; }
     public bool MpvDisableUpscale { get; init; } = true;
     public TranslationMode TranslationMode { get; init; } = TranslationMode.Realtime;
     public TranslationMode SelectTranslationMode(bool batch, bool realtime)
     {
-        if (batch && realtime) throw new ArgumentException("--batch 与 --realtime 互斥。");
+        if (batch && realtime) throw new ArgumentException(Messages.BatchAndRealtimeAreMutuallyExclusive);
         var mode = batch ? TranslationMode.Batch : realtime ? TranslationMode.Realtime : TranslationMode;
-        if (!Enum.IsDefined(mode)) throw new ArgumentException("translationMode 应为 Realtime 或 Batch。");
+        if (!Enum.IsDefined(mode)) throw new ArgumentException(Messages.TranslationModeMustBeRealtimeOrBatch);
         return mode;
     }
 
@@ -131,9 +133,9 @@ public sealed record AppSettings
         var route = routeOverride ?? Translate;
         route.ValidateServiceTier();
         if (mode == TranslationMode.Batch && route.Provider == LlmProvider.AiStudio)
-            throw new ArgumentException("批量翻译仅支持 Vertex。AI Studio 可用 --realtime 配合 Flex 档，同样享受五折价格，并保留前文已译上下文。");
+            throw new ArgumentException(Messages.BatchTranslationRequiresVertexWithAIStudioUse);
         if (mode == TranslationMode.Batch && route.Provider != LlmProvider.Vertex)
-            throw new ArgumentException("批量翻译需要 Vertex 路由，请修改翻译路由或指定 --realtime。");
+            throw new ArgumentException(Messages.BatchTranslationRequiresAVertexRouteChangeThe);
         return mode;
     }
     public string? FfmpegPath { get; init; }

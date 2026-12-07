@@ -75,17 +75,17 @@ public sealed partial class EditorViewModel
         ShowIssuesOnly = false;
         SearchText = text;
     }
-    public string EmptyText => HasCues ? "" : buffer.CanUndo ? "字幕已全部删除，可撤销恢复。" :
-        session?.Project == null ? "请先在项目页打开视频。" : "请先在项目页完成断句。";
+    public string EmptyText => HasCues ? "" : buffer.CanUndo ? AppText.Get("AllCuesWereDeletedUseUndoToRestore") :
+        session?.Project == null ? AppText.Get("OpenAVideoOnTheProjectPageFirst") : AppText.Get("RunSegmentationOnTheProjectPageFirst");
     public bool HasPendingSave => autosave?.Pending == true;
     public bool IsEditable => !loading && !exporting && !IsRetranslating && host?.Active == null && settings?.IsClosing != true &&
         session?.IsOpening != true && ConflictText.Length == 0 && (document != null || settings == null);
-    public string ReadOnlyText => IsEditable ? "" : ConflictText.Length > 0 ? ConflictText : loading ? "正在读取字幕。" :
-        host?.Active != null || IsRetranslating ? "项目正在处理，字幕暂时只读。" :
-        session?.Project == null ? "请先打开项目。" : "字幕暂时只读。";
+    public string ReadOnlyText => IsEditable ? "" : ConflictText.Length > 0 ? ConflictText : loading ? AppText.Get("LoadingSubtitles") :
+        host?.Active != null || IsRetranslating ? AppText.Get("ProcessingTheProjectSubtitlesAreTemporarilyReadOnly") :
+        session?.Project == null ? AppText.Get("OpenAProjectFirst") : AppText.Get("SubtitlesAreTemporarilyReadOnly");
     public bool HasMultipleSelection => buffer.Selection.Length > 1;
-    public string MergeText => HasMultipleSelection ? $"合并 {buffer.Selection.Length} 条" : "与下一条合并";
-    public string RetranslateText => HasMultipleSelection ? $"重新翻译 {buffer.Selection.Length} 条" : "重新翻译";
+    public string MergeText => HasMultipleSelection ? AppText.Format("MergeSelected", buffer.Selection.Length) : AppText.Get("MergeWithNext");
+    public string RetranslateText => HasMultipleSelection ? AppText.Format("RetranslateSelected", buffer.Selection.Length) : AppText.Get("Retranslate");
     public IReadOnlyList<CueRowViewModel> SelectedRows =>
         buffer.Selection.Where(rows.ContainsKey).Select(id => rows[id]).ToArray();
     [ObservableProperty] public partial string EditStartText { get; set; } = "";
@@ -115,7 +115,7 @@ public sealed partial class EditorViewModel
             if (previous.Options.AudioIndex == p.Options.AudioIndex && previous.Media.AudioOffsetMs == p.Media.AudioOffsetMs &&
                 previous.Stages.GetValueOrDefault(StageName.Extract) == p.Stages.GetValueOrDefault(StageName.Extract)) return;
             waveformLoad?.Cancel();
-            ClearTimelineAudio("音轨或抽音状态已变化，正在等待当前音轨的数据。");
+            ClearTimelineAudio(AppText.Get("TheAudioTrackOrExtractionStatusHasChanged"));
             if (IsEditable && !HasPendingSave) _ = LoadAsync(preserveHistory: true);
             return;
         }
@@ -196,7 +196,7 @@ public sealed partial class EditorViewModel
                 SelectedCue = null;
                 PublishTimeline();
             }
-            WaveformStatusText = "无法载入当前项目的波形";
+            WaveformStatusText = AppText.Get("CouldnTLoadTheWaveformForThisProject");
             WaveformStatus = WaveformStatus.Unavailable;
             ErrorText = Safe(ex);
         }
@@ -221,7 +221,7 @@ public sealed partial class EditorViewModel
         var expected = fileHash;
         var editor = editorStore!;
         fileHash = await Task.Run(() => editor.SaveAsync(p, expected, snapshot, ct), ct);
-        SavedText = $"已自动保存 {DateTime.Now:HH:mm}";
+        SavedText = AppText.Format("AutosavedAt", DateTime.Now);
         ErrorText = "";
         await projectPage!.EditorSavedAsync();
     }
@@ -237,7 +237,7 @@ public sealed partial class EditorViewModel
     {
         ErrorText = Safe(ex);
         if (ex is EditorConflictException) ConflictText = ErrorText;
-        SavedText = "修改尚未保存";
+        SavedText = AppText.Get("UnsavedChanges");
         CommandsChanged();
     }
 
@@ -273,7 +273,7 @@ public sealed partial class EditorViewModel
         if (settings == null) { Render(); return; }
         RefreshPreview();
         StatusText = "";
-        SavedText = "等待自动保存";
+        SavedText = AppText.Get("WaitingToAutosave");
         autosave!.Changed();
         Render();
     }
@@ -358,7 +358,7 @@ public sealed partial class EditorViewModel
             SelectedCue = buffer.Selection.Length == 0 ? null : rows[buffer.Selection[0]];
             PublishTimeline();
             CountText = EditorBuffer.CountText(visible.Count, ids.Count, ShowIssuesOnly || !string.IsNullOrWhiteSpace(SearchText));
-            IssueCountText = $"{issues:N0} 条待处理";
+            IssueCountText = AppText.Format("Issues", issues);
             Translated = buffer.Cues.Where(c => !string.IsNullOrWhiteSpace(c.Translation)).Select(c => new TimeRangeMs(c.StartMs, c.EndMs)).ToArray();
             if (!editingTime)
             {
@@ -409,16 +409,17 @@ public sealed partial class EditorViewModel
         if (rendering || !CanSingle() || SelectedCue == null) return;
         var c = buffer.Cues.Single(c => c.Id == SelectedCue.Id);
         if (!EditorTime.TryParse(EditStartText, out long startMs) || !EditorTime.TryParse(EditEndText, out long endMs))
-        { TimingError = "请输入分:秒.百分秒、时:分:秒.百分秒或秒数。"; return; }
+        { TimingError = AppText.Get("EnterMmSsFfHhMmSsFf"); return; }
         try
         {
             editingTime = true;
-            // 显示只到百分秒。未编辑的端点保留原毫秒精度。
+            // 显示只到百分秒。另一端的文字仍是原值的显示形式时，保留原毫秒精度。
+            // 按文字比较（时间码格式与界面语言无关）：用户明确输入的值即使解析结果相同也照样采用。
             if (EditStartText == Timecode.Format(c.StartMs) && !start) startMs = c.StartMs;
             if (EditEndText == Timecode.Format(c.EndMs) && start) endMs = c.EndMs;
             var next = CueEditing.Timing(c, startMs, endMs, DurationMs);
             TimingError = "";
-            Change(CueEditing.Replace(buffer.Cues, CueEditing.Assess(next, Timing, Chinese)), buffer.Selection, (c.Id, start ? "开始" : "结束"));
+            Change(CueEditing.Replace(buffer.Cues, CueEditing.Assess(next, Timing, Chinese)), buffer.Selection, (c.Id, start ? nameof(Cue.StartMs) : nameof(Cue.EndMs)));
         }
         catch (ArgumentException ex) { TimingError = ex.Message; }
         finally { editingTime = false; }
@@ -545,7 +546,7 @@ public sealed partial class EditorViewModel
         {
             await session!.FlushEditor!(CancellationToken.None);
             if (session!.IsOpening || session.Store != loadedStore || !ReferenceEquals(document, reviewedDocument))
-                throw new InvalidOperationException("当前项目已切换，请重新选择要重译的条目。");
+                throw new InvalidOperationException(AppText.Get("TheProjectHasChangedSelectTheCuesTo"));
             string? hint = string.IsNullOrWhiteSpace(RetranslateHint) ? null : RetranslateHint.Trim();
             RetranslateHint = "";
             started = true;
@@ -556,9 +557,9 @@ public sealed partial class EditorViewModel
                 projectPage!.EditorProgress(p);
             });
             var result = await host!.RetranslateAsync(session!, settings!.Current, ids, hint, progress, fileHash, cancellation.Token);
-            StatusText = $"重译 {result.Applied} 条，${result.Cost:0.0000}";
+            StatusText = AppText.Format("RetranslatedCost", result.Applied, result.Cost);
         }
-        catch (OperationCanceledException) { StatusText = "已取消重译"; }
+        catch (OperationCanceledException) { StatusText = AppText.Get("RetranslationCanceled"); }
         catch (EditorConflictException ex) { ConflictText = ErrorText = ex.Message; }
         catch (Exception ex) { ErrorText = Safe(ex); }
         finally
@@ -597,11 +598,11 @@ public sealed partial class EditorViewModel
             await FlushAsync(CancellationToken.None);
             var options = projectPage!.CurrentExport();
             var result = await host!.ExportEditorAsync(session!, settings!.Current, options, fileHash,
-                message => DesktopDialogs.ShowAsync("确认覆盖字幕", message, "覆盖"), CancellationToken.None);
-            StatusText = "已导出 " + string.Join("、", result.OutputFiles);
+                message => DesktopDialogs.ShowAsync(AppText.Get("OverwriteSubtitles"), message, AppText.Get("Overwrite")), CancellationToken.None);
+            StatusText = AppText.Format("Exported", string.Join(AppText.Get("ListSeparator"), result.OutputFiles));
             await projectPage.EditorSavedAsync();
         }
-        catch (OperationCanceledException) { StatusText = "已取消导出"; }
+        catch (OperationCanceledException) { StatusText = AppText.Get("ExportCanceled"); }
         catch (EditorConflictException ex) { ConflictText = ErrorText = ex.Message; }
         catch (Exception ex) { ErrorText = Safe(ex); }
         finally { exporting = false; CommandsChanged(); }

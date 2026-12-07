@@ -153,7 +153,7 @@ public abstract class PreviewPlayer : IPreviewPlayer
             if (State.Connected && !lifetime.IsCancellationRequested)
             {
                 Publish(s => s with { Paused = false });
-                Failed?.Invoke($"未能在字幕末尾暂停：{ex.Message}");
+                Failed?.Invoke(UiCulture.Format(Messages.CouldnTPauseAtTheEndOfThe, ex.Message));
             }
         }
     }

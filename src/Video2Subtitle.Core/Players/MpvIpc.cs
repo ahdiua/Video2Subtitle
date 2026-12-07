@@ -13,7 +13,7 @@ internal sealed record MpvRequest([property: JsonPropertyName("command")] JsonAr
 [JsonSerializable(typeof(MpvRequest))]
 internal partial class MpvJson : JsonSerializerContext;
 
-internal sealed class MpvCommandException(string? reason) : IOException($"mpv 命令失败：{reason}")
+internal sealed class MpvCommandException(string? reason) : IOException(UiCulture.Format(Messages.MpvCommandFailed, reason))
 {
     internal string? Reason { get; } = reason;
 }
@@ -54,8 +54,8 @@ internal sealed class MpvIpc(Stream stream, TimeSpan timeout) : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            if (lifetime.IsCancellationRequested) throw new IOException("mpv 管道已关闭。");
-            throw new TimeoutException("等待 mpv 响应超时。");
+            if (lifetime.IsCancellationRequested) throw new IOException(Messages.TheMpvPipeClosed);
+            throw new TimeoutException(Messages.TimedOutWaitingForMpv);
         }
         finally { pending.TryRemove(id, out _); }
     }

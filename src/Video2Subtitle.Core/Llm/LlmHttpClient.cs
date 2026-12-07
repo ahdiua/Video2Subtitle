@@ -49,7 +49,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         request.Route.ValidateServiceTier();
         Settings.OpenAiCompatible.CheckRoute(request.Route, (request.Budget ?? Budget)?.IsLimited == true);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxOutputTokens);
-        if (!Enum.IsDefined(request.Purpose)) throw new ArgumentException("未知调用用途");
+        if (!Enum.IsDefined(request.Purpose)) throw new ArgumentException(Messages.UnknownRequestPurpose);
         if (request.CorrelationId == null) request = request with { CorrelationId = Guid.NewGuid().ToString("N") };
         var total = Stopwatch.StartNew();
         int preferenceMinutes = request.Route.Provider == LlmProvider.Vertex ? Settings.Vertex.PreferredFallbackMinutes : 0;
@@ -98,7 +98,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         if (budget is { IsLimited: true })
         {
             if (price == null || !compatible && (price.Input <= 0 || price.Output <= 0 || !aiStudio && price.RegionalMultiplier <= 0))
-                throw new LlmBudgetException(compatible ? OpenAiEndpointSettings.MissingPrice : "模型没有可用于预算控制的单价");
+                throw new LlmBudgetException(compatible ? OpenAiEndpointSettings.MissingPrice : Messages.NoModelPriceIsAvailableToEnforceThe);
             reservation = price.Estimate(ExpectedUsage(request, payload), regional, request.Route.ServiceTier);
             await budget.ReserveAsync(reservation, ct);
         }
@@ -131,7 +131,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             if (!response.IsSuccessStatusCode)
             {
                 string detail = LlmCallLog.SafeBody(raw, endpoint.Redactor)?.ToString() ?? "";
-                error = $"LLM 返回 HTTP {status}：" + endpoint.Redactor.Summary(detail);
+                error = UiCulture.Format(Messages.ModelHttpError, status, endpoint.Redactor.Summary(detail));
                 wait = status is 400 or 422 && Adjust(request.Route, sent, raw) ? TimeSpan.Zero :
                     retry.Next(status, raw, response.Headers.RetryAfter);
                 if (wait == null)
@@ -163,12 +163,12 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             outcome = "取消";
-            error = "调用已取消";
+            error = Messages.RequestCanceled;
             throw new OperationCanceledException(ct);
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or HttpRequestException { StatusCode: null })
         {
-            error = ex is OperationCanceledException ? "LLM 请求超时" : "LLM 网络错误";
+            error = ex is OperationCanceledException ? Messages.ModelRequestTimedOut : Messages.ModelNetworkError;
             wait = retry.Next(null);
             if (wait == null) throw new IOException(error);
         }
@@ -196,7 +196,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 RequestedServiceTier: aiStudio ? request.Route.ServiceTier.ToString().ToLowerInvariant() : null,
                 ActualServiceTier: actualTier, StructuredOutput: sent.Format?.ToString(), AdjustedParameters: sent.Adjustments,
                 Endpoint: compatible ? request.Route.Endpoint : null,
-                Warning: sent.Adjustments?.Contains("reasoning_effort") == true ? "端点拒绝 reasoning_effort，本次请求已省略思考强度。" : null),
+                Warning: sent.Adjustments?.Contains("reasoning_effort") == true ? Messages.TheEndpointRejectedReasoningEffortReasoningEffortWas : null),
                 payload, raw, endpoint.Redactor);
         }
         return (null, wait!.Value);
@@ -208,9 +208,9 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         if (completion.PromptBlocked || completion.Finish is "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT"
             or "BLOCKLIST" or "SPII" or "MODEL_ARMOR" or "IMAGE_SAFETY" or "IMAGE_PROHIBITED_CONTENT"
             or "IMAGE_RECITATION" or "content_filter")
-            throw new LlmBlockedException(redactor.Summary(completion.Finish ?? "拒绝生成"));
+            throw new LlmBlockedException(redactor.Summary(completion.Finish ?? Messages.GenerationBlocked));
         if (completion.Finish is not (null or "STOP" or "stop"))
-            throw new InvalidOperationException("模型未正常完成：" + redactor.Summary(completion.Finish));
+            throw new InvalidOperationException(UiCulture.Format(Messages.ModelFinishError, redactor.Summary(completion.Finish)));
     }
 
     // 预留包括思考和正文；发送给模型的硬上限独立于软预算。

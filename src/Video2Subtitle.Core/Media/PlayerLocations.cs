@@ -95,12 +95,12 @@ internal sealed class PlayerLocations(IPlayerEnvironment environment)
     {
         foreach (bool user in new[] { true, false })
         {
-            string scope = user ? "用户" : "系统";
+            string scope = user ? Messages.User : Messages.System;
             foreach (var dir in environment.RegistryValues(user, Uninstall, "InstallLocation"))
-                if (Path.IsPathFullyQualified(dir)) yield return (dir, $"mpv.net（{scope}卸载信息）");
+                if (Path.IsPathFullyQualified(dir)) yield return (dir, UiCulture.Format(Messages.MpvNetUninstallRecord, scope));
             foreach (var exe in environment.RegistryValues(user, AppPaths, null))
                 if (Path.IsPathFullyQualified(exe) && ToolLocator.IsMpvNet(exe) && File.Exists(exe))
-                    yield return (Path.GetDirectoryName(exe)!, $"mpv.net（{scope} App Paths）");
+                    yield return (Path.GetDirectoryName(exe)!, UiCulture.Format(Messages.MpvNetAppPaths, scope));
         }
     }
 }

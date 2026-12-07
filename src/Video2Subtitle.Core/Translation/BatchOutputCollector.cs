@@ -26,15 +26,15 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         GcsPath? directory = job.OutputDirectory == null ? null : GcsPath.Parse(job.OutputDirectory.TrimEnd('/'));
         if (directory != null && (directory.Bucket != prefix.Bucket ||
             directory.Name != prefix.Name && !directory.Name.StartsWith(prefix.Child("").Name, StringComparison.Ordinal)))
-            throw new InvalidDataException("Vertex 返回的输出目录超出本次任务的前缀。");
+            throw new InvalidDataException(Messages.TheOutputDirectoryReturnedByVertexIsOutside);
         string dir = BatchTranslationData.RoundDir(stateFile, round);
         Task Save() => AtomicJson.WriteAsync(stateFile, run, BatchTranslationData.Json.TranslationBatchRun, CancellationToken.None);
         if (!round.Collected)
         {
             if (!job.HasCompletionStats || job.StatsRegressed)
-                throw new BatchOutputGapException("任务完成统计缺失或计数回退，已保留对象并暂停清理和续译。");
+                throw new BatchOutputGapException(Messages.CompletionCountsAreMissingOrDecreasedObjectsWere);
             if (directory == null && (job.Successful || job.Succeeded + job.Failed > 0))
-                throw new BatchOutputGapException("缺少 outputInfo.gcsOutputDirectory，无法核对分片缺口；保留对象，暂停补译。");
+                throw new BatchOutputGapException(Messages.MissingOutputInfoGcsOutputDirectoryCannotCheckForMissingShards);
             var products = directory == null ? [] : (await gcs.ListAsync(directory.Child(""), ct))
                 .Where(o => IsProduct(directory, o)).ToArray();
             List<string> shards = [];
@@ -53,7 +53,7 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         if (round.Cleaned) return;
         foreach (var obj in round.Products ?? [])
         {
-            if (directory == null || !IsProduct(directory, obj)) throw new InvalidDataException("归档对象不属于 Vertex 返回的产物目录。");
+            if (directory == null || !IsProduct(directory, obj)) throw new InvalidDataException(Messages.AnArchiveObjectIsOutsideTheOutputDirectory);
             await gcs.DeleteAsync(new(prefix.Bucket, obj.Name), obj.Generation, ct);
         }
         if (round.InputGeneration != null) await gcs.DeleteAsync(GcsPath.Parse(round.InputUri), round.InputGeneration, ct);
@@ -92,7 +92,7 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
             var named = label == null ? null : byKey.GetValueOrDefault(label);
             var payload = hash == null ? null : byPayload.GetValueOrDefault(hash);
             if (label != null && hash != null && (named == null || payload == null || named != payload))
-                throw new BatchOutputGapException("回显标签与用户载荷不一致，保留对象并暂停收集。");
+                throw new BatchOutputGapException(Messages.TheEchoedLabelAndUserPayloadDisagreeObjects);
             if (hash != null) return payload;
             // 老 v2 标签没有运行标识，单凭标签不能证明分片归属。
             return label?.StartsWith($"r{round.Number}-{run.RunId}-", StringComparison.Ordinal) == true ? named : null;
@@ -117,7 +117,7 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         var job = round.Job!;
         long reported = checked(job.Succeeded + job.Failed);
         if (outputs.Count != reported || unmatched != 0)
-            throw new BatchOutputGapException($"输出分片缺口：云端报告 {reported} 个请求，本地唯一匹配 {outputs.Count} 个，未匹配 {unmatched} 行。保留云端对象及本地副本，暂停补译，请重跑收集。");
+            throw new BatchOutputGapException(UiCulture.Format(Messages.MissingOutputShardsCloudRequestsUniqueLocalMatches, reported, outputs.Count, unmatched));
 
         HashSet<string> logged = [];
         if (File.Exists(paths.Llm))
@@ -134,7 +134,7 @@ internal sealed partial class BatchOutputCollector(GcsClient gcs, ProjectPaths p
         foreach (var o in variants.Values)
         {
             bool conflict = variants.Count > 1;
-            var attempt = conflict ? o.Attempt with { Result = "同一请求的输出冲突" } : o.Attempt;
+            var attempt = conflict ? o.Attempt with { Result = Messages.ConflictingOutputForTheSameRequest } : o.Attempt;
             if (attempt.Cost is decimal cost) known += cost; else unknown++;
             if (logged.Add(attempt.BatchEntry!))
                 await log.AppendAsync(attempt, "", null, HttpRedactor.Empty);

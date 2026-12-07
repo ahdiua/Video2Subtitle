@@ -12,7 +12,7 @@ internal static partial class Dpapi
     {
         byte[] encrypted;
         try { encrypted = Convert.FromBase64String(ciphertext); }
-        catch (FormatException) { throw new InvalidOperationException("DPAPI 密文格式无效，请重新设置密钥。"); }
+        catch (FormatException) { throw new InvalidOperationException(Messages.InvalidDPAPICiphertextSetTheAPIKeyAgain); }
         byte[] clear = Transform(encrypted, protect: false);
         try { return Encoding.UTF8.GetString(clear); }
         finally { CryptographicOperations.ZeroMemory(clear); }
@@ -26,12 +26,12 @@ internal static partial class Dpapi
         Blob output = default;
         try
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("DPAPI 需要 Windows。");
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(Messages.DPAPIRequiresWindows);
             var input = new Blob { Size = bytes.Length, Data = pinned.AddrOfPinnedObject() };
             bool ok = protect
                 ? CryptProtectData(ref input, 0, 0, 0, 0, forbidUi, out output)
                 : CryptUnprotectData(ref input, 0, 0, 0, 0, forbidUi, out output);
-            if (!ok) throw new InvalidOperationException("当前 Windows 用户无法处理 DPAPI 密钥，请重新设置密钥。");
+            if (!ok) throw new InvalidOperationException(Messages.TheCurrentWindowsAccountCannotAccessTheDPAPI);
             byte[] result = new byte[output.Size];
             Marshal.Copy(output.Data, result, 0, result.Length);
             return result;

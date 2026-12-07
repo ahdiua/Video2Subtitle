@@ -80,7 +80,7 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     public string[] ThinkingLevels => SettingsViewModel.ThinkingLevelNames;
 
-    public string[] ServiceTiers { get; } = ["Standard", "Flex（五折）", "Priority"];
+    public string[] ServiceTiers { get; } = [AppText.Get("Standard"), AppText.Get("FlexOff"), AppText.Get("Priority")];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAiStudio))]
@@ -121,10 +121,16 @@ public sealed partial class LlmRouteRow : ObservableObject
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
-    public string[] Themes { get; } = ["深色", "浅色", "跟随系统"];
+    public string[] Themes { get; } = [AppText.Get("Dark"), AppText.Get("Light"), AppText.Get("FollowSystem")];
 
     [ObservableProperty]
     public partial int ThemeIndex { get; set; }
+
+    public string[] InterfaceLanguages { get; } = [AppText.Get("FollowSystem"), AppText.Get("NativeChinese"), AppText.Get("NativeEnglish")];
+    public string[] Sections { get; } = [AppText.Get("Appearance"), AppText.Get("SpeechRecognition"),
+        AppText.Get("LanguageModels"), AppText.Get("SegmentationTiming"), AppText.Get("ExternalTools")];
+    [ObservableProperty]
+    public partial int LanguageIndex { get; set; }
 
     // ---- 语音识别 ----
     [ObservableProperty]
@@ -140,10 +146,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- 大模型 ----
     internal static readonly LlmProvider[] ProviderOrder = [LlmProvider.OpenRouter, LlmProvider.OpenAiCompatible,
         LlmProvider.AiStudio, LlmProvider.Vertex];
-    internal static readonly string[] ProviderNames = ["OpenRouter", "OpenAI 兼容", "AI Studio", "Vertex AI"];
+    internal static readonly string[] ProviderNames = [AppText.Get("OpenRouter"), AppText.Get("OpenAICompatible"), AppText.Get("AiStudio"), AppText.Get("VertexAi")];
     internal static int ProviderIndexFor(LlmProvider provider) => Array.IndexOf(ProviderOrder, provider);
 
-    internal static readonly string[] ThinkingLevelNames = ["MINIMAL", "LOW", "MEDIUM", "HIGH", "不发送"];
+    internal static readonly string[] ThinkingCodes = ["MINIMAL", "LOW", "MEDIUM", "HIGH"];
+    internal static readonly string[] ThinkingLevelNames = [AppText.Get("Minimal"), AppText.Get("Low"), AppText.Get("Medium"), AppText.Get("High"), AppText.Get("Omit")];
 
     public string[] Providers => ProviderNames;
 

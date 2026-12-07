@@ -7,7 +7,7 @@ namespace Video2Subtitle.Core.Translation;
 
 internal static class ChineseTextReview
 {
-    internal const string KanaNote = "译文混入日文假名，请复核";
+    internal static string KanaNote => Messages.CheckTheTranslationForJapaneseKana;
     internal const string KanaRetry = "上次中文译文混入日文假名。请用完整中文重译，去掉平假名、片假名并保留正确的专名译名。";
 
     internal static bool HasKana(string? text) => text != null && text.EnumerateRunes().Any(r =>
@@ -15,14 +15,32 @@ internal static class ChineseTextReview
             >= 0x1aff0 and <= 0x1afff or >= 0x1b000 and <= 0x1b16f) &&
         r.Value is not (0x30fc or 0xff70) && Rune.IsLetter(r));
 
-    internal static string? KanaReviewNote(string? note, bool required)
+    internal static string? NoteWithoutKana(Cue cue)
     {
-        if (note == null) return required ? KanaNote : null;
-        var parts = note.Split('；');
-        if (parts.Contains(KanaNote) == required) return note;
-        string result = required ? (note.Length == 0 ? KanaNote : note + "；" + KanaNote) :
-            string.Join("；", parts.Where(s => s != KanaNote));
-        return result.Length == 0 ? null : result;
+        if (cue.NoteWithoutKana != null || cue.ReviewNote == null) return cue.NoteWithoutKana;
+        // 旧 cues.json 只存中文合并备注。在兼容边界识别旧格式，不改动磁盘快照。
+        const string legacyNote = "译文混入日文假名，请复核";
+        var parts = cue.ReviewNote.Split('；');
+        return Array.IndexOf(parts, legacyNote) < 0 ? null : string.Join("；", parts.Where(s => s != legacyNote));
+    }
+
+    internal static void SetKanaReview(Cue cue, bool required)
+    {
+        var other = NoteWithoutKana(cue);
+        if (required)
+        {
+            if (other == null)
+            {
+                other = cue.ReviewNote ?? "";
+                cue.ReviewNote = other.Length == 0 ? KanaNote : other + Messages.IssueSeparator + KanaNote;
+            }
+            cue.NoteWithoutKana = other;
+        }
+        else if (other != null)
+        {
+            cue.ReviewNote = other.Length == 0 ? null : other;
+            cue.NoteWithoutKana = null;
+        }
     }
     // 只收录较有辨识度的音节，避开 min、long、pin 等同时是单位或常用英文的写法。
     private static readonly FrozenSet<string> Pinyin = (
@@ -77,20 +95,20 @@ internal static class ChineseTextReview
     {
         List<string> fields = [];
         void Check(string field, string? value, string? source = null) { if (Suspicious(value, source)) fields.Add(field); }
-        Check("概要", bible.Synopsis);
-        Check("基调", bible.Tone);
+        Check(Messages.Synopsis2, bible.Synopsis);
+        Check(Messages.Tone, bible.Tone);
         for (int i = 0; i < bible.Characters.Length; i++)
         {
             var c = bible.Characters[i];
-            Check($"人物 {i + 1} 译名", c.Target, c.Source);
-            Check($"人物 {i + 1} 性别", c.Gender);
-            Check($"人物 {i + 1} 备注", c.Notes, c.Source);
+            Check(UiCulture.Format(Messages.CharacterTranslatedName, i + 1), c.Target, c.Source);
+            Check(UiCulture.Format(Messages.ReviewCharacterGender, i + 1), c.Gender);
+            Check(UiCulture.Format(Messages.CharacterNotes, i + 1), c.Notes, c.Source);
         }
         for (int i = 0; i < bible.Terms.Length; i++)
         {
             var t = bible.Terms[i];
-            Check($"术语 {i + 1} 译名", t.Target, t.Source);
-            Check($"术语 {i + 1} 备注", t.Note, t.Source);
+            Check(UiCulture.Format(Messages.TermTranslation, i + 1), t.Target, t.Source);
+            Check(UiCulture.Format(Messages.TermNotes, i + 1), t.Note, t.Source);
         }
         return fields.ToArray();
     }

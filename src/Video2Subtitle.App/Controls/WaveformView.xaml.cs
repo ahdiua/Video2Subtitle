@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.ComponentModel;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -254,7 +255,7 @@ public sealed partial class WaveformView : UserControl
             double labelLeft = Math.Max(left, 0) + 5;
             if (w >= 22)
             {
-                v.Index.Text = c.Index.ToString();
+                v.Index.Text = c.Index.ToString(CultureInfo.CurrentUICulture);
                 v.Index.Foreground = c.IsPrimary ? SwInkPrimary.Fill : SwInkSecondary.Fill;
                 Show(v.Index, labelLeft, 4, z);
             }
@@ -354,8 +355,11 @@ public sealed partial class WaveformView : UserControl
     private static string Clock(long ms, long step, bool hours)
     {
         var t = TimeSpan.FromMilliseconds(ms);
-        string clock = hours ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
-        return step < 1_000 ? $"{clock}.{t.Milliseconds / 100}" : clock;
+        string clock = hours ?
+            string.Create(CultureInfo.CurrentUICulture, $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}") :
+            string.Create(CultureInfo.CurrentUICulture, $"{(int)t.TotalMinutes:00}:{t.Seconds:00}");
+        return step < 1_000 ?
+            string.Create(CultureInfo.CurrentUICulture, $"{clock}.{t.Milliseconds / 100}") : clock;
     }
 
     private void PlacePlayhead()
@@ -412,10 +416,10 @@ public sealed partial class WaveformView : UserControl
 
     private static string SnapName(TimelineSnapKind kind) => kind switch
     {
-        TimelineSnapKind.Neighbor => "相邻条目",
-        TimelineSnapKind.Token => "词边界",
-        TimelineSnapKind.Speech => "人声边界",
-        TimelineSnapKind.Playhead => "播放头",
+        TimelineSnapKind.Neighbor => AppText.Get("AdjacentCue"),
+        TimelineSnapKind.Token => AppText.Get("WordBoundary"),
+        TimelineSnapKind.Speech => AppText.Get("SpeechBoundary"),
+        TimelineSnapKind.Playhead => AppText.Get("Playhead"),
         _ => ""
     };
 

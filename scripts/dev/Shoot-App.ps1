@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory)] [string] $Out,
     [ValidateSet('Dark', 'Light')] [string] $Theme = 'Dark',
+    [ValidateSet('zh-CN', 'en-US')] [string] $Language,
     [ValidateSet('sample', 'empty', 'batch', 'real')] [string] $Demo = 'sample',
     [string] $Open,
     [ValidateSet('project', 'editor', 'bible', 'settings')] [string] $Page = 'project',
@@ -26,7 +27,9 @@ $env:V2S_THEME = $Theme; $env:V2S_PAGE = $Page
 # real：读真实设置和项目（可配合 -Open 直接打开视频）；其余为内存样例
 $env:V2S_DEMO = $Demo -eq 'real' ? $null : $Demo
 $env:V2S_OPEN = $Open
-$p = Start-Process $exe -PassThru
+$launchOptions = @{}
+if ($Language) { $launchOptions.Environment = @{ V2S_LANG = $Language } }
+$p = Start-Process $exe -PassThru @launchOptions
 try {
     $deadline = (Get-Date).AddSeconds(20)
     do {

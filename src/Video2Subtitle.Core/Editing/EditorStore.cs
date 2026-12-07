@@ -10,7 +10,7 @@ using Video2Subtitle.Core.Workspace;
 namespace Video2Subtitle.Core.Editing;
 
 public sealed record EditorDocument(Project Project, Cue[] Cues, Token[] Tokens, string FileHash, ProjectOverview Overview, bool HasBible);
-public sealed class EditorConflictException(string message = "字幕文件已被其他程序修改。自动保存已停止，请重新载入。") : IOException(message);
+public sealed class EditorConflictException(string? message = null) : IOException(message ?? Messages.AnotherProgramChangedTheSubtitlesAutosaveHasStopped);
 
 public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSettings)
 {
@@ -41,19 +41,19 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
         bool hasBible = File.Exists(paths.Bible);
         if (!File.Exists(paths.Cues)) return new(project, [], tokens, "", overview, hasBible);
         var (cues, hash) = await ReadSnapshotAsync(paths.Cues, null, ct);
-        if (cues.DistinctBy(c => c.Id).Count() != cues.Length) throw new InvalidDataException("字幕包含重复 id。");
+        if (cues.DistinctBy(c => c.Id).Count() != cues.Length) throw new InvalidDataException(Messages.TheSubtitlesContainDuplicateIDs);
         return new(project, cues.OrderBy(c => c.StartMs).ToArray(), tokens, hash, overview, hasBible);
     }
 
     internal static async Task<(Cue[] Cues, string FileHash)> ReadSnapshotAsync(string path, string? reviewedHash, CancellationToken ct)
     {
-        const string conflict = "字幕已在别处修改，请重新载入后再选择要重译的条目。";
+        string conflict = Messages.TheSubtitlesWereEditedElsewhereReloadBeforeSelecting;
         byte[] bytes;
         try { bytes = await File.ReadAllBytesAsync(path, ct); }
         catch (FileNotFoundException) when (reviewedHash != null) { throw new EditorConflictException(conflict); }
         string hash = Hash(bytes);
         if (reviewedHash != null && hash != reviewedHash) throw new EditorConflictException(conflict);
-        var cues = JsonSerializer.Deserialize(bytes, V2sJsonContext.Default.CueArray) ?? throw new InvalidDataException("字幕为空。");
+        var cues = JsonSerializer.Deserialize(bytes, V2sJsonContext.Default.CueArray) ?? throw new InvalidDataException(Messages.NoSubtitles);
         return (cues, hash);
     }
 

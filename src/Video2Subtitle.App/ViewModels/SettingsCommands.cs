@@ -14,8 +14,8 @@ public sealed partial class SettingsViewModel
     private readonly ConnectionTester? tester;
     private CancellationTokenSource? checks;
     private int connectionVersion;
-    public string[] PlayerModes { get; } = ["内嵌到校对页", "外部 mpv 窗口"];
-    public string PlayerModeDescription => "内嵌模式会随校对页载入视频。找不到兼容的 libmpv 时，可在外部 mpv 窗口预览。";
+    public string[] PlayerModes { get; } = [AppText.Get("EmbeddedReviewMode"), AppText.Get("ExternalMpvWindow")];
+    public string PlayerModeDescription => AppText.Get("EmbeddedModeLoadsTheVideoInReviewIf");
     [ObservableProperty] public partial int PlayerModeIndex { get; set; }
     [ObservableProperty] public partial string LibMpvPath { get; set; } = "";
     [ObservableProperty] public partial string LibMpvStatus { get; set; } = "";
@@ -42,6 +42,7 @@ public sealed partial class SettingsViewModel
         (this.service, this.tester) = (service, tester);
         var s = service.Current;
         ThemeIndex = s.ThemeIndex;
+        LanguageIndex = (int)s.InterfaceLanguage;
         OpenRouterKeyRef = s.OpenRouterKeyRef.Reference ?? "";
         AiStudioKeyRef = s.AiStudio.ApiKey.Reference ?? "";
         OpenAiBaseUrl = s.OpenAiCompatible.BaseUrl;
@@ -73,15 +74,15 @@ public sealed partial class SettingsViewModel
         MaxDurationSec = a.MaxDurationMs / 1000d;
         CpsWarning = a.CpsWarningThreshold;
         UseFansubPunctuation = a.NormalizeChinesePunctuation;
-        AddRoute("翻译", "逐批翻译台词", s.Translate);
-        AddRoute("全片分析", "生成剧情概要、角色和术语表", s.Analyze);
-        AddRoute("断句", "在候选切点里挑选断句位置", s.Split);
+        AddRoute(AppText.Get("Translate"), AppText.Get("TranslateDialogueInBatches"), s.Translate);
+        AddRoute(AppText.Get("Analyze"), AppText.Get("GenerateTheSynopsisCharactersAndGlossary"), s.Analyze);
+        AddRoute(AppText.Get("Segment"), AppText.Get("ChooseWhereToSplitCues"), s.Split);
         PropertyChanged += FieldChanged;
         void AddRoute(string purpose, string description, LlmRoute route)
         {
             var row = new LlmRouteRow { Purpose = purpose, Description = description, ProviderIndex = ProviderIndexFor(route.Provider),
                 Model = route.Model, ThinkingIndex = route.ThinkingLevel == null ? ThinkingLevelNames.Length - 1 :
-                    Array.FindIndex(ThinkingLevelNames, l => l.Equals(route.ThinkingLevel, StringComparison.OrdinalIgnoreCase)),
+                    Array.FindIndex(ThinkingCodes, l => l.Equals(route.ThinkingLevel, StringComparison.OrdinalIgnoreCase)),
                 ServiceTierIndex = (int)route.ServiceTier };
             LoadPrices(row, s.OpenAiCompatible);
             Routes.Add(row);
@@ -117,7 +118,7 @@ public sealed partial class SettingsViewModel
     {
         try { proposed.ResolveTranslationMode(false, false); TranslationModeError = ""; }
         catch (ArgumentException) { TranslationModeError = proposed.Translate.Provider == LlmProvider.AiStudio ?
-            "批量翻译仅支持 Vertex。请改用实时翻译，并为 AI Studio 选择 Flex 档。" : "批量翻译需要 Vertex 翻译路由。"; }
+            AppText.Get("BatchTranslationRequiresVertexSwitchToRealTime") : AppText.Get("BatchTranslationRequiresAVertexTranslationRoute"); }
     }
 
     private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -134,18 +135,18 @@ public sealed partial class SettingsViewModel
         MaxDurationSecError = limits.MaxDurationSecError;
         CpsWarningError = limits.CpsWarningError;
         MaxCostPerRunError = limits.MaxCostPerRunError;
-        SttModelError = string.IsNullOrWhiteSpace(SttModel) ? "请输入转写模型 ID。" : "";
+        SttModelError = string.IsNullOrWhiteSpace(SttModel) ? AppText.Get("EnterTheSpeechModelID") : "";
         RouteError = "";
         LlmRoute Route(LlmRouteRow row, LlmRoute original)
         {
             if ((uint)row.ProviderIndex >= ProviderNames.Length || (uint)row.ServiceTierIndex >= row.ServiceTiers.Length ||
                 row.ThinkingIndex < -1 || row.ThinkingIndex >= ThinkingLevelNames.Length || string.IsNullOrWhiteSpace(row.Model))
             {
-                RouteError = $"请检查{row.Purpose}路由的提供方、模型和档位。";
+                RouteError = AppText.Format("CheckTheProviderModelAndServiceTierFor", row.Purpose);
                 return original;
             }
             return original with { Provider = ProviderOrder[row.ProviderIndex], Model = row.Model.Trim(),
-                ThinkingLevel = row.ThinkingIndex == -1 || row.ThinkingIndex == ThinkingLevelNames.Length - 1 ? null : ThinkingLevelNames[row.ThinkingIndex],
+                ThinkingLevel = row.ThinkingIndex == -1 || row.ThinkingIndex == ThinkingLevelNames.Length - 1 ? null : ThinkingCodes[row.ThinkingIndex],
                 ServiceTier = row.IsAiStudio ? (ServiceTier)row.ServiceTierIndex : ServiceTier.Standard };
         }
         var anime = s.Anime;
@@ -154,6 +155,7 @@ public sealed partial class SettingsViewModel
         var proposed = s with
         {
             ThemeIndex = ThemeIndex is >= 0 and <= 2 ? ThemeIndex : s.ThemeIndex,
+            InterfaceLanguage = LanguageIndex is >= 0 and <= 2 ? (InterfaceLanguage)LanguageIndex : s.InterfaceLanguage,
             Stt = SttModelError == "" ? s.Stt with { Model = SttModel.Trim() } : s.Stt,
             OpenRouterKeyRef = OpenRouterKeyRef == s.OpenRouterKeyRef.Reference ? s.OpenRouterKeyRef : SettingsChecks.KeyReference(OpenRouterKeyRef),
             AiStudio = s.AiStudio with { ApiKey = AiStudioKeyRef == s.AiStudio.ApiKey.Reference ? s.AiStudio.ApiKey : SettingsChecks.KeyReference(AiStudioKeyRef) },
@@ -186,7 +188,7 @@ public sealed partial class SettingsViewModel
         catch (ArgumentException ex)
         {
             OpenAiEndpointError = ex.Message;
-            service.Update(s, OpenAiEndpointError);
+            service.Update(s with { InterfaceLanguage = proposed.InterfaceLanguage }, OpenAiEndpointError);
             return;
         }
         string[] errors = [TranslationModeError, MaxCostPerRunError, SttModelError, RouteError, SourceSoftLimitError,
@@ -252,8 +254,8 @@ public sealed partial class SettingsViewModel
         if (service == null) return;
         if (string.IsNullOrWhiteSpace(key))
         {
-            if (google) AiStudioKeyStatus = "请在密码框输入密钥。";
-            else OpenRouterKeyStatus = "请在密码框输入密钥。";
+            if (google) AiStudioKeyStatus = AppText.Get("EnterTheAPIKeyInThePasswordBox");
+            else OpenRouterKeyStatus = AppText.Get("EnterTheAPIKeyInThePasswordBox");
             return;
         }
         string reference = SecretRef.Protect(key).Reference!;

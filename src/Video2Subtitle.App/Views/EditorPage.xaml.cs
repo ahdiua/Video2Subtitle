@@ -63,7 +63,7 @@ public sealed partial class EditorPage : Page
         bool large = _largeVideo && ViewModel.IsEmbeddedPlayer;
         InspectorColumn.Width = large ? new GridLength(0.8, GridUnitType.Star) : new GridLength(440);
         EnlargeIcon.Glyph = large ? "" : "";
-        string label = large ? "还原画面" : "放大画面";
+        string label = large ? AppText.Get("RestoreVideoSize") : AppText.Get("EnlargeVideo");
         AutomationProperties.SetName(EnlargeButton, label);
         ToolTipService.SetToolTip(EnlargeButton, label);
     }

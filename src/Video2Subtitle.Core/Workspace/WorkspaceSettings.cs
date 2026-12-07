@@ -1,4 +1,5 @@
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Workspace;
@@ -20,9 +21,12 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
     }
 
     public string RunErrorFor(ProjectOptions options, RunPlan plan) =>
-        RunError.Length > 0 ? RunError : KeyErrorFor(Current, options, plan);
+        CheckRun(options, plan).Message;
 
-    internal static string KeyErrorFor(AppSettings settings, ProjectOptions options, RunPlan plan)
+    internal (string Message, PipelineFailure Failure) CheckRun(ProjectOptions options, RunPlan plan) =>
+        RunError.Length > 0 ? (RunError, PipelineFailure.None) : KeyErrorFor(Current, options, plan);
+
+    internal static (string Message, PipelineFailure Failure) KeyErrorFor(AppSettings settings, ProjectOptions options, RunPlan plan)
     {
         foreach (var stage in plan.Stages)
         {
@@ -33,13 +37,13 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
                 _ => (LlmProvider?)null
             };
             if (provider == LlmProvider.OpenRouter && !SettingsChecks.HasKey(settings.OpenRouterKeyRef))
-                return "OpenRouter 密钥不可用。" + SettingsChecks.Key(settings.OpenRouterKeyRef);
+                return (UiCulture.Format(Messages.OpenRouterKeyUnavailable, SettingsChecks.Key(settings.OpenRouterKeyRef)), PipelineFailure.OpenRouterKey);
             if (provider == LlmProvider.AiStudio && !SettingsChecks.HasKey(settings.AiStudio.ApiKey))
-                return "AI Studio 密钥不可用。" + SettingsChecks.Key(settings.AiStudio.ApiKey);
+                return (UiCulture.Format(Messages.AiStudioKeyUnavailable, SettingsChecks.Key(settings.AiStudio.ApiKey)), PipelineFailure.AiStudioKey);
             if (provider == LlmProvider.OpenAiCompatible && settings.OpenAiCompatible.Identity == null)
-                return settings.OpenAiCompatible.BaseUrlError ?? "请填写 OpenAI 兼容端点的 BaseUrl。";
+                return (settings.OpenAiCompatible.BaseUrlError ?? Messages.EnterTheBaseUrlForTheOpenAICompatibleEndpoint, PipelineFailure.None);
         }
-        return "";
+        return ("", PipelineFailure.None);
     }
     private readonly SemaphoreSlim writer = new(1);
     private CancellationTokenSource? debounce;
@@ -53,8 +57,14 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
     public void Update(AppSettings value, string runError = "")
     {
         if (IsClosing) return;
-        if (Current == value && RunError == runError) return;
+        bool hadError = RunError.Length > 0;
         RunError = runError;
+        if (Current == value)
+        {
+            // 草稿可能只有校验提示变化，通知界面即可。
+            if (hadError || runError.Length > 0) Changed?.Invoke();
+            return;
+        }
         Current = value;
         debounce?.Cancel();
         if (store != null)

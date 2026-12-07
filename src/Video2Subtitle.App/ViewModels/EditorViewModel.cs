@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -51,7 +52,7 @@ public sealed partial class CueRowViewModel : ObservableObject
 
     public string EndText => Timecode.Format(EndMs);
 
-    public string DurationText => $"{(EndMs - StartMs) / 1000.0:0.0} 秒";
+    public string DurationText => AppText.Format("CueDurationSeconds", (EndMs - StartMs) / 1000.0);
 }
 
 public static class Timecode
@@ -62,8 +63,10 @@ public static class Timecode
         var t = TimeSpan.FromMilliseconds(Math.Max(0, ms));
         var cs = t.Milliseconds / 10;
         return t.TotalHours >= 1
-            ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}.{cs:00}"
-            : $"{t.Minutes:00}:{t.Seconds:00}.{cs:00}";
+            ?
+            string.Create(CultureInfo.CurrentUICulture, $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}.{cs:00}")
+            :
+            string.Create(CultureInfo.CurrentUICulture, $"{t.Minutes:00}:{t.Seconds:00}.{cs:00}");
     }
 }
 
@@ -79,7 +82,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     public long PlayheadMs => PlayerPositionMs;
 
-    public string SelectionTitle => HasMultipleSelection ? $"已选 {buffer.Selection.Length} 条" : SelectedCue is { } c ? $"第 {c.Index} 条" : "";
+    public string SelectionTitle => HasMultipleSelection ? AppText.Format("Selected", buffer.Selection.Length) : SelectedCue is { } c ? AppText.Format("Cue", c.Index) : "";
 
     public string SelectionRange => SelectedCue is { } c ? $"{c.StartText}  →  {c.EndText}" : "";
 
@@ -115,7 +118,7 @@ public sealed partial class EditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MpvStatusText))]
-    public partial string PlayerStatusText { get; set; } = "示例数据不载入视频";
+    public partial string PlayerStatusText { get; set; } = AppText.Get("VideoPlaybackIsUnavailableWithSampleData");
     public string MpvStatusText => PlayerStatusText;
 
     [ObservableProperty]

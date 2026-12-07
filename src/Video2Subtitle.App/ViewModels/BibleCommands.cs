@@ -47,7 +47,7 @@ public sealed partial class BibleViewModel
     }
 
     public bool HasBible => session == null ? Characters.Count > 0 || Synopsis.Length > 0 : draft != null;
-    public string EmptyText => HasBible ? "" : session?.Project == null ? "请先在项目页打开视频。" : "请先完成全片分析。";
+    public string EmptyText => HasBible ? "" : session?.Project == null ? AppText.Get("OpenAVideoOnTheProjectPageFirst") : AppText.Get("AnalyzeTheVideoFirst");
     public bool IsEditable => session == null || HasBible && !busy && !loading && !session.IsOpening && settings?.IsClosing != true &&
         host?.Active == null && ConflictText.Length == 0;
     public bool HasPendingSave => autosave?.Pending == true;
@@ -150,13 +150,13 @@ public sealed partial class BibleViewModel
         IsDirty = impact.Dirty;
         AffectedText = impact.Text;
         if (document.Used != null && (document.Used.Bible.Synopsis != draft.Synopsis || document.Used.Bible.Tone != draft.Tone))
-            AffectedText = "概要或基调有改动，" + AffectedText;
+            AffectedText = AppText.Format("ChangedSynopsisOrTone", AffectedText);
         if (IsDirty && !document.BaselineMatches)
-            AffectedText += "。无法核实原译文的全片输入，可选择重译全片并确认费用。";
+            AffectedText = AppText.Format("UnverifiedTranslationHint", AffectedText);
         // 只说明出处：哪个模型生成、是否改过。旧项目没有记录模型时退回调用日志，再退回项目路由。
         string model = document.Project.LastAnalysis?.Model ?? document.LastLoggedAnalysis?.Model ?? document.Project.Options.Analyze.Model;
-        AnalyzedText = $"{model} 生成";
-        if (BibleStore.IsManual(document.Project, draft)) AnalyzedText += " · 已手动修改";
+        AnalyzedText = AppText.Format("GeneratedBy", model);
+        if (BibleStore.IsManual(document.Project, draft)) AnalyzedText = AppText.Format("ManuallyEdited", AnalyzedText);
         NotifyState();
     }
 
@@ -174,7 +174,7 @@ public sealed partial class BibleViewModel
         var service = new BibleStore(loadedStore!, settings!.Current);
         string expected = fileHash;
         fileHash = await Task.Run(() => service.SaveAsync(data, expected, snapshot, ct), ct);
-        StatusText = $"已自动保存 {DateTime.Now:HH:mm}";
+        StatusText = AppText.Format("AutosavedAt", DateTime.Now);
         await projectPage!.EditorSavedAsync();
     }
 
@@ -219,28 +219,28 @@ public sealed partial class BibleViewModel
         {
             var original = loadedStore!;
             await session!.FlushEditor!(CancellationToken.None);
-            if (session.Store != original || session.IsOpening) throw new InvalidOperationException("项目已切换，请重新确认。");
+            if (session.Store != original || session.IsOpening) throw new InvalidOperationException(AppText.Get("TheProjectHasChangedConfirmAgain"));
             var service = new BibleStore(original, settings!.Current);
             var reviewed = await Task.Run(() => service.LoadAsync(session.Project!, source.Token), source.Token);
-            if (reviewed.FileHash != fileHash || reviewed.CuesHash != document!.CuesHash || session.Store != original) throw new EditorConflictException("字幕或全片参考已变化，请重新载入后操作。");
+            if (reviewed.FileHash != fileHash || reviewed.CuesHash != document!.CuesHash || session.Store != original) throw new EditorConflictException(AppText.Get("TheSubtitlesOrReferenceHaveChangedReloadTo"));
             var progress = new Progress<PipelineProgress>(p => projectPage!.EditorProgress(p));
             if (analysis)
             {
-                if (await host!.ReanalyzeAsync(session, settings.Current, reviewed, m => DesktopDialogs.ShowAsync("重新分析全片", m, "重新分析"), progress, source.Token))
-                    StatusText = "全片分析完成";
+                if (await host!.ReanalyzeAsync(session, settings.Current, reviewed, m => DesktopDialogs.ShowAsync(AppText.Get("AnalyzeVideoAgain"), m, AppText.Get("AnalyzeAgain")), progress, source.Token))
+                    StatusText = AppText.Get("AnalysisComplete");
             }
             else
             {
                 var result = await host!.TranslateBibleAsync(session, settings.Current, reviewed, all, RetranslateHint,
-                    m => DesktopDialogs.ShowAsync("重译全片", m, "重译"), progress, source.Token);
+                    m => DesktopDialogs.ShowAsync(AppText.Get("RetranslateAllAction"), m, AppText.Get("RetranslateAction")), progress, source.Token);
                 if (result != null)
                 {
-                    StatusText = $"已重译 {result.Translated} 条，跳过 {result.SkippedEdited} 条人工译文，费用 ${result.Cost:0.0000}";
+                    StatusText = AppText.Format("GlossaryRetranslationSummary", result.Translated, result.SkippedEdited, result.Cost);
                     RetranslateHint = "";
                 }
             }
         }
-        catch (OperationCanceledException) { StatusText = "已取消"; }
+        catch (OperationCanceledException) { StatusText = AppText.Get("Canceled"); }
         catch (Exception ex) { Failed(ex); }
         finally
         {

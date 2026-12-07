@@ -50,7 +50,7 @@ public sealed partial class EditorViewModel
         configuration = next;
         int generation = ++modeGeneration;
         choosingMode = true;
-        SetPlayerStatus("正在检查播放器");
+        SetPlayerStatus(AppText.Get("CheckingPlayer"));
         try
         {
             await ClosePlayerAsync();
@@ -60,7 +60,7 @@ public sealed partial class EditorViewModel
             library = info;
             modeMessage = mode.Message;
             IsEmbeddedPlayer = mode.Mode == PlayerMode.Embedded;
-            SetPlayerStatus(IsEmbeddedPlayer ? "等待载入视频" : modeMessage.Length == 0 ? "mpv 未启动" : "");
+            SetPlayerStatus(IsEmbeddedPlayer ? AppText.Get("WaitingToLoadVideo") : modeMessage.Length == 0 ? AppText.Get("MpvIsNotRunning") : "");
         }
         catch (Exception ex) { if (generation == modeGeneration) SetPlayerStatus(Safe(ex)); }
         finally
@@ -131,7 +131,7 @@ public sealed partial class EditorViewModel
             string video = document.Project.VideoPath;
             if (!File.Exists(video))
             {
-                SetPlayerStatus($"找不到视频文件：{Path.GetFileName(video)}");
+                SetPlayerStatus(AppText.Format("VideoFileNotFound", Path.GetFileName(video)));
                 return;
             }
             PlayerCommandsChanged();
@@ -163,7 +163,7 @@ public sealed partial class EditorViewModel
                 RefreshPreview();
                 await preview.FlushAsync(source.Token);
                 updatedDuringLoad = false;
-                SetPlayerStatus(IsEmbeddedPlayer ? "正在载入视频" : "正在连接 mpv");
+                SetPlayerStatus(IsEmbeddedPlayer ? AppText.Get("LoadingVideo") : AppText.Get("ConnectingToMpv"));
                 string subtitles = preview.Path;
                 long start = SelectedCue?.StartMs ?? 0;
                 await Task.Run(() => opened.StartAsync(video, subtitles, start, source.Token), source.Token);
@@ -330,11 +330,11 @@ public sealed partial class EditorViewModel
             if (active is EmbeddedMpvPlayer embedded &&
                 !await App.Window.Surface.ReleasePlayerAsync(embedded.WindowId, exit, limit ?? VideoSurfaceLifetime.ShutdownTimeout))
             {
-                SetPlayerStatus("上一个视频仍在释放");
+                SetPlayerStatus(AppText.Get("ThePreviousVideoIsStillClosing"));
                 return;
             }
             await exit;
-            if (active != null) SetPlayerStatus(playerFailure ?? "mpv 已关闭");
+            if (active != null) SetPlayerStatus(playerFailure ?? AppText.Get("MpvClosed"));
         }
         finally
         {

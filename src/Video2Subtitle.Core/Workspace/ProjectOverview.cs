@@ -107,17 +107,17 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
                 if (p.PendingBibleEdit != null) await Editing.BibleStore.RecoverAsync(p, new(manifest.DirectoryName!), ct);
                 var first = Enum.GetValues<StageName>().Where(s => p.Stages.GetValueOrDefault(s)?.Status != StageStatus.Done).Cast<StageName?>().FirstOrDefault();
                 string summary;
-                if (await HasBatchAsync(new(manifest.DirectoryName!), p, ct)) summary = "等待云端批量结果";
+                if (await HasBatchAsync(new(manifest.DirectoryName!), p, ct)) summary = Messages.WaitingForCloudBatchResults;
                 else if (first == null)
                 {
                     var cues = await ReadArtifact(new ProjectPaths(manifest.DirectoryName!).Cues, V2sJsonContext.Default.CueArray, ct);
-                    summary = $"已完成 · {cues?.Length ?? 0} 条";
+                    summary = UiCulture.Format(Messages.CompleteCues, cues?.Length ?? 0);
                 }
                 else summary = first == StageName.Extract && p.Stages.Values.All(s => s.Status == StageStatus.Pending)
-                    ? "新项目" : $"停在{WorkspaceProgress.Name(first.Value)}";
+                    ? Messages.NewProject : UiCulture.Format(Messages.StoppedAt, WorkspaceProgress.Name(first.Value));
                 bool missing = !File.Exists(p.VideoPath);
-                result.Add(new(Path.GetFileNameWithoutExtension(p.VideoPath), missing ? summary + " · 视频已移动或删除" : summary,
-                    manifest.LastWriteTime.ToString("MM月dd日 HH:mm"), p.VideoPath, missing));
+                result.Add(new(Path.GetFileNameWithoutExtension(p.VideoPath), missing ? UiCulture.Format(Messages.MissingRecentVideo, summary) : summary,
+                    manifest.LastWriteTime.ToString(Messages.RecentDateFormat, System.Globalization.CultureInfo.CurrentUICulture), p.VideoPath, missing));
                 if (result.Count == 8) break;
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }

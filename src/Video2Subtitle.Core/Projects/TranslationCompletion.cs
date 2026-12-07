@@ -62,7 +62,7 @@ public sealed partial class ProjectTranslation
                 }
             }
             if (runs.Length == 0 && (!Directory.Exists(archive) || !Directory.EnumerateDirectories(archive, "translate-*").Any()))
-                throw new InvalidDataException("缺少核对旧版批量译文所需的本地收据和轮次归档，请恢复项目的 batch 目录。可以用 v2s export 导出现有字幕。");
+                throw new InvalidDataException(Messages.TheLocalReceiptAndRoundArchiveNeededTo);
             return false;
         }
         if (!receipt.Committed) return false;

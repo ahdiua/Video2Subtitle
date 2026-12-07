@@ -15,7 +15,7 @@ public sealed record LlmPricing(decimal Input, decimal Output, decimal? CachedIn
         ServiceTier.Standard => 1m,
         ServiceTier.Flex when FlexMultiplier > 0 => FlexMultiplier,
         ServiceTier.Priority when PriorityMultiplier > 0 => PriorityMultiplier,
-        _ => throw new ArgumentException("服务档位的价格系数必须为正数。")
+        _ => throw new ArgumentException(Messages.ServiceTierPriceMultipliersMustBePositive)
     };
 
     public decimal EstimateBatch(LlmUsage usage, bool regional = false) =>

@@ -81,7 +81,7 @@ public sealed partial class ProjectViewModel : ObservableObject
     public ObservableCollection<StageItemViewModel> Stages { get; } = [];
 
     // ---- 处理选项 ----
-    public string[] Presets { get; } = ["动画电影", "讲座"];
+    public string[] Presets { get; } = [AppText.Get("Anime"), AppText.Get("Lecture")];
 
     [ObservableProperty]
     public partial int PresetIndex { get; set; }
@@ -92,17 +92,17 @@ public sealed partial class ProjectViewModel : ObservableObject
     [ObservableProperty]
     public partial int AudioTrackIndex { get; set; }
 
-    public ObservableCollection<string> SourceLanguages { get; } = ["自动检测", "日语", "英语", "中文"];
+    public ObservableCollection<string> SourceLanguages { get; } = [AppText.Get("DetectAutomatically"), AppText.Get("Japanese"), AppText.Get("English"), AppText.Get("Chinese")];
 
     [ObservableProperty]
     public partial int SourceLanguageIndex { get; set; }
 
-    public ObservableCollection<string> TargetLanguages { get; } = ["简体中文", "繁体中文"];
+    public ObservableCollection<string> TargetLanguages { get; } = [AppText.Get("SimplifiedChinese"), AppText.Get("TraditionalChinese")];
 
     [ObservableProperty]
     public partial int TargetLanguageIndex { get; set; }
 
-    public string[] Layouts { get; } = ["译文在上", "原文在上", "仅译文", "仅原文"];
+    public string[] Layouts { get; } = [AppText.Get("TranslationFirst"), AppText.Get("SourceFirst"), AppText.Get("TranslationOnly"), AppText.Get("SourceOnly")];
 
     [ObservableProperty]
     public partial int LayoutIndex { get; set; }
@@ -131,7 +131,7 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     /// <summary>主按钮文字：「开始处理」或从中断处「继续处理」。</summary>
     [ObservableProperty]
-    public partial string StartText { get; set; } = "开始处理";
+    public partial string StartText { get; set; } = AppText.Get("StartProcessing");
 
     public ObservableCollection<RecentProjectItem> Recent { get; } = [];
 

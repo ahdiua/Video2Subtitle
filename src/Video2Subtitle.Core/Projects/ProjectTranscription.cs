@@ -156,7 +156,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
     {
         var preset = options.Preset ?? project.Options.Preset;
         var style = options.Style ?? (preset == Preset.Anime ? settings.Anime : settings.Lecture).TranscribeStyle;
-        if (style is not ("verbatim" or "clean")) throw new ArgumentException("转写风格必须是 verbatim 或 clean");
+        if (style is not ("verbatim" or "clean")) throw new ArgumentException(Messages.TranscriptionStyleMustBeVerbatimOrClean);
         var language = options.Language ?? project.Options.SourceLanguage;
         var stt = new SttOptions((route ?? project.Options.Stt).Model, language, style,
             options.Keyterms?.Where(k => !string.IsNullOrWhiteSpace(k)).ToArray() ?? []);
@@ -169,7 +169,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
 
     private static string CompletedHash(Project project, StageName stage) =>
         project.Stages.GetValueOrDefault(stage) is { Status: StageStatus.Done, InputHash: { } hash }
-            ? hash : throw new InvalidOperationException($"请先完成 {stage} 阶段。");
+            ? hash : throw new InvalidOperationException(UiCulture.Format(Messages.CompleteTheStageFirst, stage));
 
     private static string Hash<T>(T value, JsonTypeInfo<T> type) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, type)));

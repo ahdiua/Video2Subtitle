@@ -16,7 +16,7 @@ public readonly record struct TimelineCue(int Id, int Index, long StartMs, long 
 public sealed partial class EditorViewModel
 {
     [ObservableProperty] public partial WaveformStatus WaveformStatus { get; private set; }
-    [ObservableProperty] public partial string WaveformStatusText { get; private set; } = "未载入波形";
+    [ObservableProperty] public partial string WaveformStatusText { get; private set; } = AppText.Get("NoWaveformLoaded");
     [ObservableProperty] public partial WaveformData? Waveform { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<TimelineCue> TimelineCues { get; private set; } = Array.Empty<TimelineCue>();
 
@@ -52,7 +52,7 @@ public sealed partial class EditorViewModel
         snapPoints = new([], 0, []);
         Waveform = null;
         WaveformStatus = WaveformStatus.Unloaded;
-        WaveformStatusText = "未载入波形";
+        WaveformStatusText = AppText.Get("NoWaveformLoaded");
         if (StringComparer.OrdinalIgnoreCase.Equals(timelineDirectory, directory)) return;
         timelineDirectory = directory;
         TimelineStartMs = 0;
@@ -66,14 +66,14 @@ public sealed partial class EditorViewModel
         if (settings!.IsClosing) return;
         using var source = waveformLoad = new();
         WaveformStatus = WaveformStatus.Generating;
-        WaveformStatusText = "正在生成波形";
+        WaveformStatusText = AppText.Get("GeneratingWaveform");
         var cache = new WaveformCache(new(settings.Current), new ProcessRunner());
         try
         {
             var data = await Task.Run(() => cache.LoadAsync(paths, project, source.Token), source.Token);
             if (source.IsCancellationRequested) return;
             Waveform = data;
-            WaveformStatusText = "波形就绪";
+            WaveformStatusText = AppText.Get("WaveformReady");
             WaveformStatus = WaveformStatus.Ready;
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }
@@ -239,7 +239,7 @@ public sealed partial class EditorViewModel
         snapPoints = new([], 0, Speech.Select(r => new SpeechInterval(r.StartMs, r.EndMs)));
         TimelineStartMs = SelectedCue.StartMs - TimelineSpanMs / 2;
         Waveform = waveform;
-        WaveformStatusText = "示例波形";
+        WaveformStatusText = AppText.Get("SampleWaveform");
         WaveformStatus = WaveformStatus.Ready;
         PublishTimeline();
     }

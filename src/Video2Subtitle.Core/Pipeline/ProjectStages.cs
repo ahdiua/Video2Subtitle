@@ -28,11 +28,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
     }
 
     public async Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force,
-        Action<int, int, string, decimal> report, CancellationToken ct)
+        StageReporter report, CancellationToken ct)
     {
         string video = run.Video;
         var options = run.Options;
-        void Count(int n, int m) => report(n, m, $"已完成 {n}/{m}", 0);
+        void Count(int n, int m) => report(n, m, UiCulture.Format(Messages.Completed, n, m), 0);
         void Log(string message) => report(0, 0, message, 0);
 
         switch (stage)
@@ -46,7 +46,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 return new(await Transcription().RunVadAsync(video, force, ct));
             case StageName.Transcribe:
                 var stt = await Transcription(run.Budget.Limit != 0).RunSttAsync(video, force,
-                    new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, $"转写 {p.Completed}/{p.Total} 块", p.TotalCost)), ct);
+                    new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, UiCulture.Format(Messages.TranscribingChunks, p.Completed, p.Total), p.TotalCost, PipelineSignal.Transcribing)), ct);
                 return new(stt.Skipped, OtherCost: stt.Cost);
             case StageName.Segment:
                 var split = await new ProjectSegmentation(store, settings, Llm) { BatchProgress = Count }.RunAsync(video,
@@ -65,8 +65,8 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     string prefix = run.Correlation + "/batch";
                     try
                     {
-                        var batch = await service.RunBatchAsync(video, options.NoWait, force, budget: run.Budget,
-                            correlationPrefix: prefix, progress: Log, ct: ct);
+                        var batch = await service.RunBatchCoreAsync(video, options.NoWait, force, false, null, run.Budget,
+                            prefix, Log, m => report(0, 0, m, 0, PipelineSignal.CloudProcessing), ct);
                         if (batch.Cues != null) Translated(batch.Cues, batch.Skipped);
                         return new(batch.Skipped, Waiting: batch.Cues == null);
                     }
@@ -116,8 +116,8 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         {
             var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
             if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
-            if ((Reviewed != null || invalidKey) && WorkspaceSettings.KeyErrorFor(settings, updated, current) is { Length: > 0 } error)
-                throw new InvalidOperationException(error);
+            if ((Reviewed != null || invalidKey) && WorkspaceSettings.KeyErrorFor(settings, updated, current) is { Message.Length: > 0 } error)
+                throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
         }
         bool changed = updated != project.Options;
         project.Options = updated;

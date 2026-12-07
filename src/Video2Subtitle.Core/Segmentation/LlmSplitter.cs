@@ -33,7 +33,7 @@ internal sealed class LlmSplitter(ILlmClient client, LlmRoute route, SplitFormat
     {
         string name = format.ToString().ToLowerInvariant();
         using var stream = typeof(LlmSplitter).Assembly.GetManifestResourceStream($"Video2Subtitle.Core.Segmentation.Prompts.{name}.txt")
-            ?? throw new InvalidDataException($"找不到断句提示词 {name}");
+            ?? throw new InvalidDataException(UiCulture.Format(Messages.SegmentationPromptNotFound, name));
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

@@ -85,7 +85,14 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
   - 只从环境变量、设置里的 `env:` 引用或 DPAPI 密文读取。
   - 不要写进代码、日志、测试夹具或提交内容。
   - 日志中的请求和错误信息由 `Diagnostics/HttpDiagnostics` 脱敏。
-- **文案**：标识符用英文，注释用中文、保持简洁，用户可见的文案用中文。
+- **文案**：标识符用英文，注释用中文、保持简洁。
+- **界面文字**：显示到界面上的文字都有中英两份资源。
+  - App：`src/Video2Subtitle.App/Strings/zh-CN/Resources.resw` 和 `en-US/Resources.resw`。XAML 用 `x:Uid`，C# 用 `AppText.Get`、`AppText.Format`。
+  - Core：`Localization/Messages.resx`（中文）和 `Messages.en.resx`，代码里用强类型的 `Messages.Xxx`。
+  - 新增文字两份都要加。`LocalizationTests` 会核对键和占位符是否一致，并扫描 XAML 和 App 代码里有没有写死的中文。
+  - 程序逻辑不要比较显示文字，用枚举或错误类型。
+  - 发给模型的提示词和字幕内容不翻译。
+  - 命令行固定中文。
 - **测试**：Core 的每个功能都要有 xUnit 测试。保存真实 API 响应作夹具前，确认里面没有密钥。
 - **仓库**：代码、文档和夹具里不要写本机路径，也不要放大段影视台词。
 
@@ -106,7 +113,7 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
 
 | 脚本 | 作用 |
 |---|---|
-| `Shoot-App.ps1` | 构建并按指定主题、样例数据、页面启动 App，截图后关闭 |
+| `Shoot-App.ps1` | 构建并按指定主题、界面语言、样例数据、页面启动 App，截图后关闭 |
 | `Capture-Window.ps1` | 用 PrintWindow 截取指定进程的窗口，窗口被遮挡也能截到 |
 | `Invoke-AppUi.ps1` | 通过 UI Automation 列出、点击控件，填写文本，选择表格行 |
 | `Invoke-AppButton.ps1` | 按名字点击按钮 |
@@ -120,6 +127,7 @@ App 启动时会读取这些开发用的环境变量：
 | `V2S_OPEN` | 启动后直接打开这个视频 |
 | `V2S_PAGE` | 初始页面：`editor`、`bible` 或 `settings` |
 | `V2S_THEME` | `Light` 或 `Dark` |
+| `V2S_LANG` | 界面语言：`zh-CN` 或 `en-US`，优先于设置 |
 | `V2S_SECTION` | 设置页初始滚动到第几个分区 |
 
 用真实项目做实测时，建议把 `LOCALAPPDATA` 指向一个临时目录，并复制一份项目过去，避免改动正在用的数据。注意：从副本导出时，字幕仍会写到原视频旁边。

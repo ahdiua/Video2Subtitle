@@ -119,7 +119,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         if (saved?.Lines.Any(line => line.IsPlaceholder) == true) saved = null;
         var (lines, firstPass) = saved != null ? (saved.Lines, saved.FirstPassValid) :
             await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, null, ct);
-        if (staging != null && lines.Any(line => line.IsPlaceholder)) throw new InvalidOperationException("部分条目没有取得有效译文，术语改动尚未定稿。");
+        if (staging != null && lines.Any(line => line.IsPlaceholder)) throw new InvalidOperationException(Messages.SomeEntriesHaveNoValidTranslationGlossaryChanges);
         int discarded = saved?.DiscardedSourceFixes ?? 0;
         for (int i = 0; i < items.Length; i++)
         {
@@ -282,7 +282,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
         cue.ReleaseForRetranslation();
         cue.Translation = line.Translation;
         cue.SourceFix = line.SourceFix;
-        cue.ReviewNote = ChineseTextReview.KanaReviewNote(cue.ReviewNote, line.KanaReview);
+        ChineseTextReview.SetKanaReview(cue, line.KanaReview);
         if (line.NeedsReview) cue.Flags |= CueFlags.NeedsReview;
         UpdateFlags(cue, options);
     }

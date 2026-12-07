@@ -43,7 +43,7 @@ internal sealed class LlmRetryPlan
         quotaAttempts = settings.RateLimitMaxAttempts;
         budget = vertex ? TimeSpan.FromSeconds(settings.RetryWaitBudgetSeconds) : TimeSpan.MaxValue;
         locations = vertex ? (settings.FallbackLocations ?? []).Prepend(settings.Location)
-            .Select(s => !string.IsNullOrWhiteSpace(s) ? s.Trim().ToLowerInvariant() : throw new ArgumentException("Vertex 区域不能为空"))
+            .Select(s => !string.IsNullOrWhiteSpace(s) ? s.Trim().ToLowerInvariant() : throw new ArgumentException(Messages.AVertexRegionIsRequired))
             .Distinct(StringComparer.Ordinal).ToArray() : [""];
         if (vertex && locations.Length > 1 && preferredLocation != null && locations.Contains(preferredLocation))
         {

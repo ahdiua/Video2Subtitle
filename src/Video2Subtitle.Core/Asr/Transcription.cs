@@ -19,7 +19,7 @@ public sealed record SttResponse
         var response = JsonSerializer.Deserialize(raw, SttJsonContext.Default.SttResponse);
         if (response is not { Words: not null, Segments: not null } || response.Words.Any(w => w?.Word is null) ||
             response.Segments.Any(s => s is null))
-            throw new JsonException("STT 响应缺少词或时间戳");
+            throw new JsonException(Messages.TheSpeechResponseIsMissingWordsOrTimestamps);
         return response;
     }
 }

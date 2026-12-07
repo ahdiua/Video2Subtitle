@@ -1,0 +1,1466 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="ASSAndSRTExported" xml:space="preserve">
+    <value>1:21:47  ASS and SRT exported</value>
+  </data>
+  <data name="ASSExported" xml:space="preserve">
+    <value>24:10  ASS exported</value>
+  </data>
+  <data name="AccessWithoutAnAPIKey" xml:space="preserve">
+    <value>Access without an API key.</value>
+  </data>
+  <data name="PaidRerunHint" xml:space="preserve">
+    <value>{0} {1}. Additional charges may apply.</value>
+  </data>
+  <data name="AdjacentCue" xml:space="preserve">
+    <value>Adjacent cue</value>
+  </data>
+  <data name="AiStudio" xml:space="preserve">
+    <value>AI Studio</value>
+  </data>
+  <data name="AllCuesWereDeletedUseUndoToRestore" xml:space="preserve">
+    <value>All cues were deleted. Use Undo to restore them.</value>
+  </data>
+  <data name="AllCurrentResultsCanBeReused" xml:space="preserve">
+    <value>All current results can be reused.</value>
+  </data>
+  <data name="AnalysisComplete" xml:space="preserve">
+    <value>Analysis complete</value>
+  </data>
+  <data name="Analyze" xml:space="preserve">
+    <value>Analyze</value>
+  </data>
+  <data name="AnalyzeAgain" xml:space="preserve">
+    <value>Analyze again</value>
+  </data>
+  <data name="AnalyzeTheVideoFirst" xml:space="preserve">
+    <value>Analyze the video first.</value>
+  </data>
+  <data name="AnalyzeVideoAgain" xml:space="preserve">
+    <value>Analyze video again</value>
+  </data>
+  <data name="Anime" xml:space="preserve">
+    <value>Anime</value>
+  </data>
+  <data name="AnotherProcessIsWorkingOnThisProjectWait" xml:space="preserve">
+    <value>Another process is working on this project. Wait for it to finish and try again.</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="ApplicationError" xml:space="preserve">
+    <value>Application error</value>
+  </data>
+  <data name="ApplyModels" xml:space="preserve">
+    <value>Apply models</value>
+  </data>
+  <data name="ApplyModelsFromSettings" xml:space="preserve">
+    <value>Apply models from settings</value>
+  </data>
+  <data name="AskVertexToCancelThisProjectSUnfinished" xml:space="preserve">
+    <value>Ask Vertex to cancel this project’s unfinished cloud jobs? Work already processed may still incur charges.</value>
+  </data>
+  <data name="AudioTrackDetails" xml:space="preserve">
+    <value>{0} {1} {2}</value>
+  </data>
+  <data name="Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Autosaved" xml:space="preserve">
+    <value>Autosaved</value>
+  </data>
+  <data name="AutosavedAt" xml:space="preserve">
+    <value>Autosaved at {0:HH:mm}</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="BatchTranslationRequiresAVertexTranslationRoute" xml:space="preserve">
+    <value>Batch translation requires a Vertex translation route.</value>
+  </data>
+  <data name="BatchTranslationRequiresVertexSwitchToRealTime" xml:space="preserve">
+    <value>Batch translation requires Vertex. Switch to real-time translation and select Flex for AI Studio.</value>
+  </data>
+  <data name="Batches" xml:space="preserve">
+    <value>Batches: 10 / 16</value>
+  </data>
+  <data name="BibleAddCharacter.Text" xml:space="preserve">
+    <value>Add character</value>
+  </data>
+  <data name="BibleAddTerm.Text" xml:space="preserve">
+    <value>Add term</value>
+  </data>
+  <data name="BibleAnalyzeVideoAgain.Content" xml:space="preserve">
+    <value>Analyze video again</value>
+  </data>
+  <data name="BibleAnalyzeVideoAgain.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Generate a new synopsis, character list and glossary, replacing your edits</value>
+  </data>
+  <data name="BibleCancel.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BibleChangesPendingTranslation.Text" xml:space="preserve">
+    <value>Changes pending translation</value>
+  </data>
+  <data name="BibleCharacterGender.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Character gender</value>
+  </data>
+  <data name="BibleCharacters.Text" xml:space="preserve">
+    <value>Characters</value>
+  </data>
+  <data name="BibleCharactersTerms.Text" xml:space="preserve">
+    <value>Characters &amp; terms</value>
+  </data>
+  <data name="BibleDeleteThisCharacter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delete this character</value>
+  </data>
+  <data name="BibleDeleteThisCharacter.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Delete this character</value>
+  </data>
+  <data name="BibleDeleteThisTerm.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delete this term</value>
+  </data>
+  <data name="BibleDeleteThisTerm.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Delete this term</value>
+  </data>
+  <data name="BibleEachTranslationBatchIncludesTheSynopsisAndTone.Text" xml:space="preserve">
+    <value>Each translation batch includes the synopsis and tone to guide dialogue and character relationships.</value>
+  </data>
+  <data name="BibleFormsOfAddressSpeechHabitsHonorifics.PlaceholderText" xml:space="preserve">
+    <value>Forms of address, speech habits, honorifics</value>
+  </data>
+  <data name="BibleFormsOfAddressSpeechHabitsHonorifics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Character notes</value>
+  </data>
+  <data name="BibleGender.Text" xml:space="preserve">
+    <value>Gender</value>
+  </data>
+  <data name="BibleGlossary.Text" xml:space="preserve">
+    <value>Glossary</value>
+  </data>
+  <data name="BibleNotes.Text" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="BibleOriginOrUsage.PlaceholderText" xml:space="preserve">
+    <value>Origin or usage</value>
+  </data>
+  <data name="BibleOriginOrUsage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Term notes</value>
+  </data>
+  <data name="BibleOriginalName.PlaceholderText" xml:space="preserve">
+    <value>Original name</value>
+  </data>
+  <data name="BibleOriginalName.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Original character name</value>
+  </data>
+  <data name="BibleOriginalNameLabel.Text" xml:space="preserve">
+    <value>Original name</value>
+  </data>
+  <data name="BibleReload.Content" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="BibleReload.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Load the version on disk and discard unsaved changes</value>
+  </data>
+  <data name="BibleRetranslateAffectedCues.Content" xml:space="preserve">
+    <value>Retranslate affected cues</value>
+  </data>
+  <data name="BibleRetranslateAffectedCues.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Retranslate cues that mention changed characters or terms. Manually edited translations are kept.</value>
+  </data>
+  <data name="BibleRetranslateEntireVideo.Content" xml:space="preserve">
+    <value>Retranslate entire video</value>
+  </data>
+  <data name="BibleRetranslateEntireVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Retranslate all machine translations with the current glossary. You’ll see a cost estimate first.</value>
+  </data>
+  <data name="BibleShowInReview.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show in Review</value>
+  </data>
+  <data name="BibleShowInReview.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show subtitles that mention this character in Review</value>
+  </data>
+  <data name="BibleShowInReviewLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show in Review</value>
+  </data>
+  <data name="BibleShowInReviewLabel.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show subtitles that use this term in Review</value>
+  </data>
+  <data name="BibleSource.PlaceholderText" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="BibleSource.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Source term</value>
+  </data>
+  <data name="BibleSourceLabel.Text" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="BibleSynopsis.Text" xml:space="preserve">
+    <value>Synopsis</value>
+  </data>
+  <data name="BibleSynopsisLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Synopsis</value>
+  </data>
+  <data name="BibleTone.Text" xml:space="preserve">
+    <value>Tone</value>
+  </data>
+  <data name="BibleToneLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tone</value>
+  </data>
+  <data name="BibleTranslatedName.PlaceholderText" xml:space="preserve">
+    <value>Translated name</value>
+  </data>
+  <data name="BibleTranslatedName.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Translated character name</value>
+  </data>
+  <data name="BibleTranslatedNameLabel.PlaceholderText" xml:space="preserve">
+    <value>Translated name</value>
+  </data>
+  <data name="BibleTranslatedNameLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Translated term</value>
+  </data>
+  <data name="BibleTranslatedNameLabelLabel.Text" xml:space="preserve">
+    <value>Translated name</value>
+  </data>
+  <data name="BibleTranslationsUseTheNamesAndTermsListedHere.Text" xml:space="preserve">
+    <value>Translations use the names and terms listed here. Changes are saved automatically and take effect when you retranslate.</value>
+  </data>
+  <data name="CancelCloudBatchJob" xml:space="preserve">
+    <value>Cancel cloud batch job</value>
+  </data>
+  <data name="CancelCloudJob" xml:space="preserve">
+    <value>Cancel cloud job</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Canceled</value>
+  </data>
+  <data name="CancellationIsInProgressWaitForThePending" xml:space="preserve">
+    <value>Cancellation is in progress. Wait for the pending writes to finish before closing the window.</value>
+  </data>
+  <data name="Channels" xml:space="preserve">
+    <value>Channels: {0}</value>
+  </data>
+  <data name="SampleAnalysisCounts" xml:space="preserve">
+    <value>14 characters  ·  23 terms</value>
+  </data>
+  <data name="CheckTheProviderModelAndServiceTierFor" xml:space="preserve">
+    <value>Check the provider, model and service tier for the {0} route.</value>
+  </data>
+  <data name="CheckYourSettingsFirst" xml:space="preserve">
+    <value>Check your settings first. {0}</value>
+  </data>
+  <data name="CheckedCloudCancellationStatus" xml:space="preserve">
+    <value>Checked cloud cancellation status.</value>
+  </data>
+  <data name="CheckingPlayer" xml:space="preserve">
+    <value>Checking player</value>
+  </data>
+  <data name="Chinese" xml:space="preserve">
+    <value>Chinese</value>
+  </data>
+  <data name="ChooseWhereToSplitCues" xml:space="preserve">
+    <value>Choose where to split cues</value>
+  </data>
+  <data name="ChunksSec" xml:space="preserve">
+    <value>5 chunks  ·  17 sec</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="CompletedStagesWillRunAgainAdditionalChargesMay" xml:space="preserve">
+    <value>Completed stages will run again: {0}. Additional charges may apply.</value>
+  </data>
+  <data name="ConfirmRerunMessage" xml:space="preserve">
+    <value>{0}. {1}</value>
+  </data>
+  <data name="ConnectedOneModelAvailable" xml:space="preserve">
+    <value>Connected. One model available.</value>
+  </data>
+  <data name="ConnectingToMpv" xml:space="preserve">
+    <value>Connecting to mpv</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="CouldnTCloseTheWindow" xml:space="preserve">
+    <value>Couldn’t close the window</value>
+  </data>
+  <data name="CouldnTLoadTheWaveformForThisProject" xml:space="preserve">
+    <value>Couldn’t load the waveform for this project</value>
+  </data>
+  <data name="CouldnTOpenFileExplorerCheckTheFile" xml:space="preserve">
+    <value>Couldn’t open File Explorer. Check the file location.</value>
+  </data>
+  <data name="CouldnTReadSettingsJsonTemporarySettingsAre" xml:space="preserve">
+    <value>Couldn’t read settings.json. Temporary settings are in use. Check the file and restart.</value>
+  </data>
+  <data name="Cue" xml:space="preserve">
+    <value>Cue {0}</value>
+  </data>
+  <data name="Cues" xml:space="preserve">
+    <value>412 cues</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Dec" xml:space="preserve">
+    <value>Dec 3</value>
+  </data>
+  <data name="DetectAutomatically" xml:space="preserve">
+    <value>Detect automatically</value>
+  </data>
+  <data name="DetectSpeech" xml:space="preserve">
+    <value>Detect speech</value>
+  </data>
+  <data name="EditorApplyCorrection.Content" xml:space="preserve">
+    <value>Apply correction</value>
+  </data>
+  <data name="EditorCancelRetranslation.Content" xml:space="preserve">
+    <value>Cancel retranslation</value>
+  </data>
+  <data name="EditorDelete.Content" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="EditorDelete.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Delete selected cues (Delete). You can undo this.</value>
+  </data>
+  <data name="EditorEditedTranslation.Text" xml:space="preserve">
+    <value>Edited translation</value>
+  </data>
+  <data name="EditorEndTime.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>End time</value>
+  </data>
+  <data name="EditorEnlargeVideo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Enlarge video</value>
+  </data>
+  <data name="EditorEnlargeVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Enlarge video</value>
+  </data>
+  <data name="EditorExportSubtitles.Content" xml:space="preserve">
+    <value>Export subtitles</value>
+  </data>
+  <data name="EditorFollowPlayback.Content" xml:space="preserve">
+    <value>Follow playback</value>
+  </data>
+  <data name="EditorFollowPlayback.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Select the current cue during playback</value>
+  </data>
+  <data name="EditorGoToProject.Content" xml:space="preserve">
+    <value>Go to Project</value>
+  </data>
+  <data name="EditorIssuesOnly.Content" xml:space="preserve">
+    <value>Issues only</value>
+  </data>
+  <data name="EditorManuallyEditedTranslationKeptWhenRetranslatingTheVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Manually edited translation. Kept when retranslating the video.</value>
+  </data>
+  <data name="EditorMpvPreview.Text" xml:space="preserve">
+    <value>mpv preview</value>
+  </data>
+  <data name="EditorMute.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="EditorMute.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Mute / unmute</value>
+  </data>
+  <data name="EditorNextIssue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Next issue</value>
+  </data>
+  <data name="EditorNextIssue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Next issue (F8)</value>
+  </data>
+  <data name="EditorOptionalInstructionsEGUseAMoreCasual.PlaceholderText" xml:space="preserve">
+    <value>Optional instructions, e.g. “Use a more casual tone” or “This is a rhetorical question”</value>
+  </data>
+  <data name="EditorOptionalInstructionsEGUseAMoreCasual.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Retranslation instructions</value>
+  </data>
+  <data name="EditorPlayCue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Play cue</value>
+  </data>
+  <data name="EditorPlayCue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Play from the start of this cue and pause at the end (F5)</value>
+  </data>
+  <data name="EditorPlayCueLabel.Text" xml:space="preserve">
+    <value>Play cue</value>
+  </data>
+  <data name="EditorPlayOrPause.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="EditorPlayOrPause.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Play / pause (F4)</value>
+  </data>
+  <data name="EditorPlayOrPauseLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="EditorPlayOrPauseLabel.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Play / pause (F4). You can also click the video.</value>
+  </data>
+  <data name="EditorPreviewInMpv.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Preview in mpv</value>
+  </data>
+  <data name="EditorPreviewInMpv.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the video in mpv at the selected cue</value>
+  </data>
+  <data name="EditorPreviousIssue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Previous issue</value>
+  </data>
+  <data name="EditorPreviousIssue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Previous issue (Shift+F8)</value>
+  </data>
+  <data name="EditorRedo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Redo</value>
+  </data>
+  <data name="EditorRedo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Redo (Ctrl+Y)</value>
+  </data>
+  <data name="EditorReload.Content" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="EditorReload.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Load subtitles from disk and discard unsaved changes</value>
+  </data>
+  <data name="EditorRetranslate.Text" xml:space="preserve">
+    <value>Retranslate</value>
+  </data>
+  <data name="EditorRetranslateOrDeleteTheSelectionYouCanAlso.Text" xml:space="preserve">
+    <value>Retranslate or delete the selection. You can also merge adjacent cues.</value>
+  </data>
+  <data name="EditorRetranslateSelectedCuesUsingNearbyDialogueForContext.Text" xml:space="preserve">
+    <value>Retranslate selected cues using nearby dialogue for context. The project’s translation model determines the cost.</value>
+  </data>
+  <data name="EditorSearchSourceOrTranslation.PlaceholderText" xml:space="preserve">
+    <value>Search source or translation</value>
+  </data>
+  <data name="EditorSelectACueOnTheLeftToStart.Text" xml:space="preserve">
+    <value>Select a cue on the left to start reviewing</value>
+  </data>
+  <data name="EditorSetEnd.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Set end</value>
+  </data>
+  <data name="EditorSetEnd.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Use the current playback position as the end of this cue</value>
+  </data>
+  <data name="EditorSetEndLabel.Text" xml:space="preserve">
+    <value>Set end</value>
+  </data>
+  <data name="EditorSetStart.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Set start</value>
+  </data>
+  <data name="EditorSetStart.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Use the current playback position as the start of this cue</value>
+  </data>
+  <data name="EditorSetStartLabel.Text" xml:space="preserve">
+    <value>Set start</value>
+  </data>
+  <data name="EditorSource.Text" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="EditorSourceLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="EditorSplitAtCursor.Content" xml:space="preserve">
+    <value>Split at cursor</value>
+  </data>
+  <data name="EditorSplitAtCursor.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Place the cursor at the split point in the source text first</value>
+  </data>
+  <data name="EditorStartTime.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Start time</value>
+  </data>
+  <data name="EditorSuggestedSourceCorrection.Text" xml:space="preserve">
+    <value>Suggested source correction</value>
+  </data>
+  <data name="EditorTime.Text" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="EditorTranslation.Text" xml:space="preserve">
+    <value>Translation</value>
+  </data>
+  <data name="EditorTranslationLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Translation</value>
+  </data>
+  <data name="EditorUndo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="EditorUndo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Undo (Ctrl+Z)</value>
+  </data>
+  <data name="EditorUntranslated.Text" xml:space="preserve">
+    <value>Untranslated</value>
+  </data>
+  <data name="EmbeddedModeLoadsTheVideoInReviewIf" xml:space="preserve">
+    <value>Embedded mode loads the video in Review. If a compatible libmpv is unavailable, preview in an external mpv window.</value>
+  </data>
+  <data name="EmbeddedReviewMode" xml:space="preserve">
+    <value>Embedded in Review</value>
+  </data>
+  <data name="Endpoint" xml:space="preserve">
+    <value> (endpoint: {0})</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="EnlargeVideo" xml:space="preserve">
+    <value>Enlarge video</value>
+  </data>
+  <data name="EnterANonnegativePriceInDollarsPerMillion" xml:space="preserve">
+    <value>Enter a nonnegative price in dollars per million tokens, or leave blank.</value>
+  </data>
+  <data name="EnterAValidEndpointURLFirst" xml:space="preserve">
+    <value>Enter a valid endpoint URL first.</value>
+  </data>
+  <data name="EnterMmSsFfHhMmSsFf" xml:space="preserve">
+    <value>Enter mm:ss.ff, hh:mm:ss.ff, or a time in seconds.</value>
+  </data>
+  <data name="EnterTheAPIKeyInThePasswordBox" xml:space="preserve">
+    <value>Enter the API key in the password box.</value>
+  </data>
+  <data name="EnterTheSpeechModelID" xml:space="preserve">
+    <value>Enter the speech model ID.</value>
+  </data>
+  <data name="ErrorLogLocation" xml:space="preserve">
+    <value>{0}
+
+Log location: {1}</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ExportCanceled" xml:space="preserve">
+    <value>Export canceled</value>
+  </data>
+  <data name="Exported" xml:space="preserve">
+    <value>Exported {0}</value>
+  </data>
+  <data name="ExternalMpvWindow" xml:space="preserve">
+    <value>External mpv window</value>
+  </data>
+  <data name="ExternalTools" xml:space="preserve">
+    <value>External tools</value>
+  </data>
+  <data name="ExtractAudio" xml:space="preserve">
+    <value>Extract audio</value>
+  </data>
+  <data name="FailedReadyToRetry" xml:space="preserve">
+    <value>Failed. Ready to retry</value>
+  </data>
+  <data name="FetchingModelList" xml:space="preserve">
+    <value>Fetching model list…</value>
+  </data>
+  <data name="FlexOff" xml:space="preserve">
+    <value>Flex (50% off)</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="FoundFfmpegOnPATH" xml:space="preserve">
+    <value>Found ffmpeg 9.0.2 on PATH</value>
+  </data>
+  <data name="FoundFfprobeOnPATH" xml:space="preserve">
+    <value>Found ffprobe 9.0.2 on PATH.</value>
+  </data>
+  <data name="GenerateTheSynopsisCharactersAndGlossary" xml:space="preserve">
+    <value>Generate the synopsis, characters and glossary</value>
+  </data>
+  <data name="GeneratedBy" xml:space="preserve">
+    <value>Generated by {0}</value>
+  </data>
+  <data name="GeneratedByGeminiArgonManuallyEdited" xml:space="preserve">
+    <value>Generated by gemini-4-argon · Manually edited</value>
+  </data>
+  <data name="GeneratingWaveform" xml:space="preserve">
+    <value>Generating waveform</value>
+  </data>
+  <data name="High" xml:space="preserve">
+    <value>HIGH</value>
+  </data>
+  <data name="InReviewCues" xml:space="preserve">
+    <value>24:12  In review  ·  418 cues</value>
+  </data>
+  <data name="Issues" xml:space="preserve">
+    <value>Issues: {0:N0}</value>
+  </data>
+  <data name="IssueCount" xml:space="preserve">
+    <value>7 issues</value>
+  </data>
+  <data name="JSONObject" xml:space="preserve">
+    <value>JSON object</value>
+  </data>
+  <data name="Japanese" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="JapaneseAACStereo" xml:space="preserve">
+    <value>Japanese AAC stereo</value>
+  </data>
+  <data name="JsonSchema" xml:space="preserve">
+    <value>JSON Schema</value>
+  </data>
+  <data name="KeyFailureDetail" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="LanguageModels" xml:space="preserve">
+    <value>Language models</value>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>Lecture</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="LoadingSubtitles" xml:space="preserve">
+    <value>Loading subtitles.</value>
+  </data>
+  <data name="LoadingVideo" xml:space="preserve">
+    <value>Loading video</value>
+  </data>
+  <data name="Low" xml:space="preserve">
+    <value>LOW</value>
+  </data>
+  <data name="MainWindowGlossary.Text" xml:space="preserve">
+    <value>Glossary</value>
+  </data>
+  <data name="MainWindowProject.Text" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="MainWindowReview.Text" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="MainWindowSettings.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="MainWindowSettings.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="MainWindowVideoSubtitle.Text" xml:space="preserve">
+    <value>Video2Subtitle</value>
+  </data>
+  <data name="ManuallyEdited" xml:space="preserve">
+    <value>{0} · Manually edited</value>
+  </data>
+  <data name="MaximumConcurrency" xml:space="preserve">
+    <value>Maximum concurrency: {0}</value>
+  </data>
+  <data name="Medium" xml:space="preserve">
+    <value>MEDIUM</value>
+  </data>
+  <data name="MergeSelected" xml:space="preserve">
+    <value>Merge selected ({0})</value>
+  </data>
+  <data name="MergeWithNext" xml:space="preserve">
+    <value>Merge with next</value>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>MINIMAL</value>
+  </data>
+  <data name="Mono" xml:space="preserve">
+    <value>Mono</value>
+  </data>
+  <data name="MpvClosed" xml:space="preserve">
+    <value>mpv closed</value>
+  </data>
+  <data name="MpvIsNotRunning" xml:space="preserve">
+    <value>mpv is not running</value>
+  </data>
+  <data name="NativeChinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="NativeEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="NeedsRerun" xml:space="preserve">
+    <value>Needs rerun</value>
+  </data>
+  <data name="NoAvailableAudioTracks" xml:space="preserve">
+    <value>No available audio tracks</value>
+  </data>
+  <data name="NoConfirmedCloudJobsFoundCheckBatchStatus" xml:space="preserve">
+    <value>No confirmed cloud jobs found. Check batch status.</value>
+  </data>
+  <data name="NoModelsAvailableSelectFetchModelListBelow" xml:space="preserve">
+    <value>No models available. Select Fetch model list below first.</value>
+  </data>
+  <data name="NoWaveformLoaded" xml:space="preserve">
+    <value>No waveform loaded</value>
+  </data>
+  <data name="NotStarted" xml:space="preserve">
+    <value>Not started</value>
+  </data>
+  <data name="Nov" xml:space="preserve">
+    <value>Nov 28</value>
+  </data>
+  <data name="Omit" xml:space="preserve">
+    <value>Omit</value>
+  </data>
+  <data name="OnlyMissingItemsWillBeProcessedChargesMay" xml:space="preserve">
+    <value>Only missing items will be processed. Charges may apply.</value>
+  </data>
+  <data name="ApplyModelsConfirmation" xml:space="preserve">
+    <value>{0}
+
+{1}
+Only the model selections will be saved.</value>
+  </data>
+  <data name="OpenAICompatible" xml:space="preserve">
+    <value>OpenAI-compatible</value>
+  </data>
+  <data name="OpenAProjectFirst" xml:space="preserve">
+    <value>Open a project first.</value>
+  </data>
+  <data name="OpenAVideoOnTheProjectPageFirst" xml:space="preserve">
+    <value>Open a video on the Project page first.</value>
+  </data>
+  <data name="OpenRouter" xml:space="preserve">
+    <value>OpenRouter</value>
+  </data>
+  <data name="Overwrite" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
+  <data name="OverwriteSubtitles" xml:space="preserve">
+    <value>Overwrite subtitles?</value>
+  </data>
+  <data name="Playhead" xml:space="preserve">
+    <value>Playhead</value>
+  </data>
+  <data name="PossibleTranscriptionError" xml:space="preserve">
+    <value>Possible transcription error</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="ProcessingFailedCheckTheStageLog" xml:space="preserve">
+    <value>Processing failed. Check the stage log.</value>
+  </data>
+  <data name="ProcessingTheProjectSubtitlesAreTemporarilyReadOnly" xml:space="preserve">
+    <value>Processing the project. Subtitles are temporarily read-only.</value>
+  </data>
+  <data name="Project" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="ProjectASS.Content" xml:space="preserve">
+    <value>ASS</value>
+  </data>
+  <data name="ProjectActivityLog.Text" xml:space="preserve">
+    <value>Activity log</value>
+  </data>
+  <data name="ProjectAfterOpeningAVideoCheckTheAudioTrack.Text" xml:space="preserve">
+    <value>After opening a video, check the audio track, languages and preset before processing.</value>
+  </data>
+  <data name="ProjectAudio.Text" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="ProjectAudioTrack.Text" xml:space="preserve">
+    <value>Audio track</value>
+  </data>
+  <data name="ProjectAwaitingTranscription.Text" xml:space="preserve">
+    <value>Awaiting transcription</value>
+  </data>
+  <data name="ProjectCancelCloudBatchJob.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cancel cloud batch job</value>
+  </data>
+  <data name="ProjectCancelCloudBatchJobLabel.Text" xml:space="preserve">
+    <value>Cancel cloud batch job</value>
+  </data>
+  <data name="ProjectChangeVideo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Change video</value>
+  </data>
+  <data name="ProjectChangeVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open another video</value>
+  </data>
+  <data name="ProjectChangeVideoLabel.Text" xml:space="preserve">
+    <value>Change video</value>
+  </data>
+  <data name="ProjectChooseVideo.Content" xml:space="preserve">
+    <value>Choose video</value>
+  </data>
+  <data name="ProjectDragAndDropAVideo.Text" xml:space="preserve">
+    <value>Drag and drop a video</value>
+  </data>
+  <data name="ProjectDropAVideoHere.Text" xml:space="preserve">
+    <value>Drop a video here</value>
+  </data>
+  <data name="ProjectDropToOpen.Text" xml:space="preserve">
+    <value>Drop to open</value>
+  </data>
+  <data name="ProjectDuration.Text" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="ProjectElapsedTime.Text" xml:space="preserve">
+    <value>Elapsed time</value>
+  </data>
+  <data name="ProjectExport.Text" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ProjectModel.Text" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="ProjectPreset.Text" xml:space="preserve">
+    <value>Preset</value>
+  </data>
+  <data name="ProjectProcessingOptions.Text" xml:space="preserve">
+    <value>Processing options</value>
+  </data>
+  <data name="ProjectProgressAndResultsAppearHereWhenProcessingStarts.Text" xml:space="preserve">
+    <value>Progress and results appear here when processing starts.</value>
+  </data>
+  <data name="ProjectProjectFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Project folder</value>
+  </data>
+  <data name="ProjectProjectFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the folder containing audio, transcripts and intermediate files</value>
+  </data>
+  <data name="ProjectProjectFolderLabel.Text" xml:space="preserve">
+    <value>Project folder</value>
+  </data>
+  <data name="ProjectRecentProjects.Text" xml:space="preserve">
+    <value>Recent projects</value>
+  </data>
+  <data name="ProjectSRT.Content" xml:space="preserve">
+    <value>SRT</value>
+  </data>
+  <data name="ProjectShowInFolder.Content" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="ProjectSource.Text" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="ProjectSpeechRecognition.Text" xml:space="preserve">
+    <value>Speech recognition</value>
+  </data>
+  <data name="ProjectStopProcessing.Content" xml:space="preserve">
+    <value>Stop processing</value>
+  </data>
+  <data name="ProjectStopProcessing.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Stop local processing. Submitted cloud batch jobs will continue and you can collect their results later.</value>
+  </data>
+  <data name="ProjectSubtitleFiles.Text" xml:space="preserve">
+    <value>Subtitle files</value>
+  </data>
+  <data name="ProjectSubtitleLayout.Text" xml:space="preserve">
+    <value>Subtitle layout</value>
+  </data>
+  <data name="ProjectTotalCost.Text" xml:space="preserve">
+    <value>Total cost</value>
+  </data>
+  <data name="ProjectTotalCost.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Known costs for this video, including speech recognition and language models</value>
+  </data>
+  <data name="ProjectTranscribed.Text" xml:space="preserve">
+    <value>Transcribed</value>
+  </data>
+  <data name="ProjectTranslate.Text" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="ProjectTranslated.Text" xml:space="preserve">
+    <value>Translated</value>
+  </data>
+  <data name="ProjectTranslation.Text" xml:space="preserve">
+    <value>Translation</value>
+  </data>
+  <data name="ProjectUseModelsFromSettings.Content" xml:space="preserve">
+    <value>Use models from settings</value>
+  </data>
+  <data name="ProjectVideo.Text" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="PromptOnly" xml:space="preserve">
+    <value>Prompt only</value>
+  </data>
+  <data name="ReadFromTheGEMINIAPIKEYEnvironmentVariable" xml:space="preserve">
+    <value>Read from the GEMINI_API_KEY environment variable.</value>
+  </data>
+  <data name="ReadFromTheORAPIEnvironmentVariable" xml:space="preserve">
+    <value>Read from the OR_API environment variable.</value>
+  </data>
+  <data name="ReadingSpeedCharsSecTranslationLengthCharsLimit" xml:space="preserve">
+    <value>Reading speed: 7.1 chars/sec. Translation length: 17 chars (limit 15).</value>
+  </data>
+  <data name="ReplaceEdits" xml:space="preserve">
+    <value>{0} {1}.</value>
+  </data>
+  <data name="RequestTimeout" xml:space="preserve">
+    <value>Request timeout: {0}</value>
+  </data>
+  <data name="RestoreVideoSize" xml:space="preserve">
+    <value>Restore video size</value>
+  </data>
+  <data name="Retranslate" xml:space="preserve">
+    <value>Retranslate</value>
+  </data>
+  <data name="RetranslateAction" xml:space="preserve">
+    <value>Retranslate</value>
+  </data>
+  <data name="RetranslateAllAction" xml:space="preserve">
+    <value>Retranslate entire video</value>
+  </data>
+  <data name="RetranslateSelected" xml:space="preserve">
+    <value>Retranslate selected ({0})</value>
+  </data>
+  <data name="RetranslatedCost" xml:space="preserve">
+    <value>Retranslated: {0}. Cost: ${1:0.0000}</value>
+  </data>
+  <data name="GlossaryRetranslationSummary" xml:space="preserve">
+    <value>Retranslated: {0}. Manually edited cues skipped: {1}. Cost: ${2:0.0000}</value>
+  </data>
+  <data name="RetranslationCanceled" xml:space="preserve">
+    <value>Retranslation canceled</value>
+  </data>
+  <data name="RouteDetails" xml:space="preserve">
+    <value>{0}{1}{2}</value>
+  </data>
+  <data name="RunAgain" xml:space="preserve">
+    <value>Run again?</value>
+  </data>
+  <data name="RunSegmentationOnTheProjectPageFirst" xml:space="preserve">
+    <value>Run segmentation on the Project page first.</value>
+  </data>
+  <data name="SampleWaveform" xml:space="preserve">
+    <value>Sample waveform</value>
+  </data>
+  <data name="CueDurationSeconds" xml:space="preserve">
+    <value>{0:0.0} sec</value>
+  </data>
+  <data name="SampleExtractDuration" xml:space="preserve">
+    <value>0.9 sec</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segment</value>
+  </data>
+  <data name="SegmentationTiming" xml:space="preserve">
+    <value>Segmentation &amp; timing</value>
+  </data>
+  <data name="SegmentsSec" xml:space="preserve">
+    <value>514 segments  ·  4.0 sec</value>
+  </data>
+  <data name="SelectASSOrSRTOnTheProjectPage" xml:space="preserve">
+    <value>Select ASS or SRT on the Project page first.</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>Selected: {0}</value>
+  </data>
+  <data name="SettingsAIStudioAPIKey.Text" xml:space="preserve">
+    <value>AI Studio API key</value>
+  </data>
+  <data name="SettingsAllowMoreTimeForSlowerLocalModelsOne.Text" xml:space="preserve">
+    <value>Allow more time for slower local models. One concurrent request is recommended for local use.</value>
+  </data>
+  <data name="SettingsAnimePreset.Text" xml:space="preserve">
+    <value>Anime preset</value>
+  </data>
+  <data name="SettingsAppearance.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="SettingsAppliesToLanguageModelsEstimatedCostsAreReserved.Text" xml:space="preserve">
+    <value>Applies to language models. Estimated costs are reserved in advance. If the limit is reached, processing stops and can resume later.</value>
+  </data>
+  <data name="SettingsAsksTheModelToShortenLongerTranslations.Text" xml:space="preserve">
+    <value>Asks the model to shorten longer translations</value>
+  </data>
+  <data name="SettingsAutoTriesJSONSchemaJSONObjectThenPrompt.Text" xml:space="preserve">
+    <value>Auto tries JSON Schema, JSON object, then prompt only. It switches only when the endpoint explicitly rejects a format.</value>
+  </data>
+  <data name="SettingsAutomaticallyRetriesInEuIfTheQuotaIs.Text" xml:space="preserve">
+    <value>Automatically retries in eu if the quota is exhausted (429)</value>
+  </data>
+  <data name="SettingsBatch.Text" xml:space="preserve">
+    <value>Batch</value>
+  </data>
+  <data name="SettingsBatchRequiresVertexForTheSameDiscountWith.Text" xml:space="preserve">
+    <value>Batch requires Vertex. For the same 50% discount with AI Studio, select the Flex tier.</value>
+  </data>
+  <data name="SettingsBatchStorageBucket.Text" xml:space="preserve">
+    <value>Batch storage bucket</value>
+  </data>
+  <data name="SettingsBatchesRunInOrderAndIncludeEarlierTranslations.Text" xml:space="preserve">
+    <value>Batches run in order and include earlier translations to keep names, forms of address and tone consistent. Rate-limited requests retry automatically.</value>
+  </data>
+  <data name="SettingsBatchesRunInParallelWithSourceOnlyContext.Text" xml:space="preserve">
+    <value>Batches run in parallel with source-only context. Check names and forms of address near batch boundaries (about every 25 cues) before exporting.</value>
+  </data>
+  <data name="SettingsBrowse.Content" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="SettingsCached.PlaceholderText" xml:space="preserve">
+    <value>Cached</value>
+  </data>
+  <data name="SettingsChars.Text" xml:space="preserve">
+    <value>chars</value>
+  </data>
+  <data name="SettingsCharsMax.Text" xml:space="preserve">
+    <value>chars max</value>
+  </data>
+  <data name="SettingsCharsSec.Text" xml:space="preserve">
+    <value>chars/sec</value>
+  </data>
+  <data name="SettingsChecksTheAPIKeyAndServiceAccountWithout.Text" xml:space="preserve">
+    <value>Checks the API key and service account without generating content or incurring charges</value>
+  </data>
+  <data name="SettingsConcurrentRequests.Text" xml:space="preserve">
+    <value>concurrent requests</value>
+  </data>
+  <data name="SettingsCostLimitPerRun.Text" xml:space="preserve">
+    <value>Cost limit per run</value>
+  </data>
+  <data name="SettingsCueDuration.Text" xml:space="preserve">
+    <value>Cue duration</value>
+  </data>
+  <data name="SettingsDefault.Text" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="SettingsDefaultsToProjectIdFromTheServiceAccount.PlaceholderText" xml:space="preserve">
+    <value>Defaults to project_id from the service account</value>
+  </data>
+  <data name="SettingsDisableExternalUpscaling.Text" xml:space="preserve">
+    <value>Disable external upscaling</value>
+  </data>
+  <data name="SettingsEmbeddedInReview.Text" xml:space="preserve">
+    <value>Embedded in Review</value>
+  </data>
+  <data name="SettingsEmbeddedPlaybackRequiresLibmpvDllInstalledCopiesOf.Text" xml:space="preserve">
+    <value>Embedded playback requires libmpv-2.dll. Installed copies of mpv.net are detected automatically. You can also select the DLL, mpv.net folder or mpvnet.exe.</value>
+  </data>
+  <data name="SettingsEncryptAndSave.Content" xml:space="preserve">
+    <value>Encrypt and save</value>
+  </data>
+  <data name="SettingsEnterEnvNAMEToReadAnEnvironmentVariable.Text" xml:space="preserve">
+    <value>Enter env:NAME to read an environment variable, or paste a key below to encrypt it for your Windows account.</value>
+  </data>
+  <data name="SettingsEnterInputAndOutputPricesToEstimateCosts.Text" xml:space="preserve">
+    <value>Enter input and output prices to estimate costs. Cached input defaults to the input price. Enter 0 for local models. Without prices, costs are unknown and a cost limit prevents processing.</value>
+  </data>
+  <data name="SettingsExternalMpvWindow.Text" xml:space="preserve">
+    <value>External mpv window</value>
+  </data>
+  <data name="SettingsExternalPlayer.Text" xml:space="preserve">
+    <value>External player</value>
+  </data>
+  <data name="SettingsExternalTools.Text" xml:space="preserve">
+    <value>External tools</value>
+  </data>
+  <data name="SettingsFetchModelList.Content" xml:space="preserve">
+    <value>Fetch model list</value>
+  </data>
+  <data name="SettingsFfmpeg.Text" xml:space="preserve">
+    <value>ffmpeg</value>
+  </data>
+  <data name="SettingsFfmpegExe.PlaceholderText" xml:space="preserve">
+    <value>ffmpeg.exe</value>
+  </data>
+  <data name="SettingsFfprobe.Text" xml:space="preserve">
+    <value>ffprobe</value>
+  </data>
+  <data name="SettingsFfprobeExe.PlaceholderText" xml:space="preserve">
+    <value>ffprobe.exe</value>
+  </data>
+  <data name="SettingsFindAutomatically.PlaceholderText" xml:space="preserve">
+    <value>Find automatically</value>
+  </data>
+  <data name="SettingsFlagsCuesInReviewWhenTheTranslationExceeds.Text" xml:space="preserve">
+    <value>Flags cues in Review when the translation exceeds this reading speed</value>
+  </data>
+  <data name="SettingsFlexCostsLessButMayTakeMinutesPer.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Flex costs 50% less but may take 1–15 minutes per request. Priority is faster and costs 75–100% more. AI Studio only.</value>
+  </data>
+  <data name="SettingsForUnlimited.Text" xml:space="preserve">
+    <value>0 for unlimited</value>
+  </data>
+  <data name="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable.Text" xml:space="preserve">
+    <value>Gemini Developer API. Flex and Priority are available only with this provider.</value>
+  </data>
+  <data name="SettingsGsBucketPrefix.PlaceholderText" xml:space="preserve">
+    <value>gs://bucket/prefix</value>
+  </data>
+  <data name="SettingsHttpsApiExampleComV.PlaceholderText" xml:space="preserve">
+    <value>https://api.example.com/v1</value>
+  </data>
+  <data name="SettingsInput.PlaceholderText" xml:space="preserve">
+    <value>Input</value>
+  </data>
+  <data name="SettingsKeysAreSavedSeparatelyForEachEndpointLocal.Text" xml:space="preserve">
+    <value>Keys are saved separately for each endpoint. Local services usually work without a key.</value>
+  </data>
+  <data name="SettingsLanguage.Text" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="SettingsLanguageModels.Text" xml:space="preserve">
+    <value>Language models</value>
+  </data>
+  <data name="SettingsLanguageRestart.Text" xml:space="preserve">
+    <value>Takes effect after restart.</value>
+  </data>
+  <data name="SettingsLeaveBlankToSearchPATH.Text" xml:space="preserve">
+    <value>Leave blank to search PATH</value>
+  </data>
+  <data name="SettingsLeaveBlankToUseGOOGLEAPPLICATIONCREDENTIALS.PlaceholderText" xml:space="preserve">
+    <value>Leave blank to use GOOGLE_APPLICATION_CREDENTIALS</value>
+  </data>
+  <data name="SettingsLibmpv.Text" xml:space="preserve">
+    <value>libmpv</value>
+  </data>
+  <data name="SettingsLimit.Text" xml:space="preserve">
+    <value>Limit</value>
+  </data>
+  <data name="SettingsList.Content" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="SettingsList.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Choose from the endpoint’s model list</value>
+  </data>
+  <data name="SettingsMakesSeekingMoreResponsiveEmbeddedPlaybackUsesIts.Text" xml:space="preserve">
+    <value>Makes seeking more responsive. Embedded playback uses its own mpv configuration.</value>
+  </data>
+  <data name="SettingsMaximum.Text" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="SettingsMinimum.Text" xml:space="preserve">
+    <value>Minimum</value>
+  </data>
+  <data name="SettingsModel.Text" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="SettingsOff.Text" xml:space="preserve">
+    <value>50% off</value>
+  </data>
+  <data name="SettingsOn.OffContent" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="SettingsOn.OnContent" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="SettingsOpenAICompatibleAPIKey.Text" xml:space="preserve">
+    <value>OpenAI-compatible API key</value>
+  </data>
+  <data name="SettingsOpenAICompatibleEndpoint.Text" xml:space="preserve">
+    <value>OpenAI-compatible endpoint</value>
+  </data>
+  <data name="SettingsOpenASeparateWindowWithMpvPreviewSupports.Text" xml:space="preserve">
+    <value>Open a separate window with mpv preview. Supports full screen and your own mpv or mpv.net configuration.</value>
+  </data>
+  <data name="SettingsOpenRouterAPIKey.Text" xml:space="preserve">
+    <value>OpenRouter API key</value>
+  </data>
+  <data name="SettingsOpeningReviewLoadsTheVideoInTheUpper.Text" xml:space="preserve">
+    <value>Opening Review loads the video in the upper right. Requires libmpv, included with mpv.net. Falls back to an external window if unavailable.</value>
+  </data>
+  <data name="SettingsOutput.PlaceholderText" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="SettingsOutputFormat.Text" xml:space="preserve">
+    <value>Output format</value>
+  </data>
+  <data name="SettingsPasteAPIKey.PlaceholderText" xml:space="preserve">
+    <value>Paste API key</value>
+  </data>
+  <data name="SettingsPathToTheServiceAccountJSONFile.Text" xml:space="preserve">
+    <value>Path to the service account JSON file</value>
+  </data>
+  <data name="SettingsPerMillionTokens.Text" xml:space="preserve">
+    <value>Per million tokens</value>
+  </data>
+  <data name="SettingsPresets.Text" xml:space="preserve">
+    <value>Presets</value>
+  </data>
+  <data name="SettingsPreviewMode.Text" xml:space="preserve">
+    <value>Preview mode</value>
+  </data>
+  <data name="SettingsPrice.Text" xml:space="preserve">
+    <value>Price $</value>
+  </data>
+  <data name="SettingsProjectFolder.Text" xml:space="preserve">
+    <value>Project folder</value>
+  </data>
+  <data name="SettingsProjectID.Text" xml:space="preserve">
+    <value>Project ID</value>
+  </data>
+  <data name="SettingsProvider.Text" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="SettingsPurpose.Text" xml:space="preserve">
+    <value>Purpose</value>
+  </data>
+  <data name="SettingsReadingSpeedAlert.Text" xml:space="preserve">
+    <value>Reading speed alert</value>
+  </data>
+  <data name="SettingsReadsDurationResolutionAndAudioTracksLeaveBlank.Text" xml:space="preserve">
+    <value>Reads duration, resolution and audio tracks. Leave blank to search PATH.</value>
+  </data>
+  <data name="SettingsReadsTheEndpointSModelListWithoutGenerating.Text" xml:space="preserve">
+    <value>Reads the endpoint’s model list without generating content or incurring charges</value>
+  </data>
+  <data name="SettingsRealTime.Text" xml:space="preserve">
+    <value>Real-time</value>
+  </data>
+  <data name="SettingsReasoningEffort.Text" xml:space="preserve">
+    <value>Reasoning effort</value>
+  </data>
+  <data name="SettingsRegion.Text" xml:space="preserve">
+    <value>Region</value>
+  </data>
+  <data name="SettingsReplaceMidSentenceCommasAndPeriodsWithSpaces.Text" xml:space="preserve">
+    <value>Replace mid-sentence commas and periods with spaces. Keep question marks, exclamation marks and ellipses.</value>
+  </data>
+  <data name="SettingsRequiresWordLevelTimestamps.Text" xml:space="preserve">
+    <value>Requires word-level timestamps</value>
+  </data>
+  <data name="SettingsSec.Text" xml:space="preserve">
+    <value>sec</value>
+  </data>
+  <data name="SettingsSegmentationTiming.Text" xml:space="preserve">
+    <value>Segmentation &amp; timing</value>
+  </data>
+  <data name="SettingsSelectMpvExeOrMpvnetExeForExternal.Text" xml:space="preserve">
+    <value>Select mpv.exe or mpvnet.exe for external playback. Leave blank to find it automatically.</value>
+  </data>
+  <data name="SettingsServiceTier.Text" xml:space="preserve">
+    <value>Service tier</value>
+  </data>
+  <data name="SettingsSettings.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsSourceLengthPerCue.Text" xml:space="preserve">
+    <value>Source length per cue</value>
+  </data>
+  <data name="SettingsSpeechModel.Text" xml:space="preserve">
+    <value>Speech model</value>
+  </data>
+  <data name="SettingsSpeechRecognition.Text" xml:space="preserve">
+    <value>Speech recognition</value>
+  </data>
+  <data name="SettingsStoresAudioTranscriptsAndIntermediateFilesHereSubtitles.Text" xml:space="preserve">
+    <value>Stores audio, transcripts and intermediate files here. Subtitles are exported next to the video.</value>
+  </data>
+  <data name="SettingsStoresBatchInputAndResultsTemporarilyFilesAre.Text" xml:space="preserve">
+    <value>Stores batch input and results temporarily. Files are deleted after collection.</value>
+  </data>
+  <data name="SettingsSubmitTheEntireVideoToVertexAsOne.Text" xml:space="preserve">
+    <value>Submit the entire video to Vertex as one background job at half price, without real-time rate limits. Results may take several hours.</value>
+  </data>
+  <data name="SettingsSubtitlePunctuation.Text" xml:space="preserve">
+    <value>Subtitle punctuation</value>
+  </data>
+  <data name="SettingsSuggested.Text" xml:space="preserve">
+    <value>Suggested</value>
+  </data>
+  <data name="SettingsTestConnection.Content" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="SettingsTheme.Text" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="SettingsTimeoutAndConcurrency.Text" xml:space="preserve">
+    <value>Timeout and concurrency</value>
+  </data>
+  <data name="SettingsTranslationLengthPerCue.Text" xml:space="preserve">
+    <value>Translation length per cue</value>
+  </data>
+  <data name="SettingsTranslationMode.Text" xml:space="preserve">
+    <value>Translation mode</value>
+  </data>
+  <data name="SettingsTriesToSplitAboveTheSuggestedLengthAlways.Text" xml:space="preserve">
+    <value>Tries to split above the suggested length. Always splits at the hard limit.</value>
+  </data>
+  <data name="SettingsUseEnvGEMINIAPIKEY.Content" xml:space="preserve">
+    <value>Use env:GEMINI_API_KEY</value>
+  </data>
+  <data name="SettingsUseEnvOPENAIAPIKEY.Content" xml:space="preserve">
+    <value>Use env:OPENAI_API_KEY</value>
+  </data>
+  <data name="SettingsUseEnvORAPI.Content" xml:space="preserve">
+    <value>Use env:OR_API</value>
+  </data>
+  <data name="SettingsUseWithoutAKey.PlaceholderText" xml:space="preserve">
+    <value>Use without a key</value>
+  </data>
+  <data name="SettingsUsedForAllRoutesWithTheOpenAICompatible.Text" xml:space="preserve">
+    <value>Used for all routes with the OpenAI-compatible provider</value>
+  </data>
+  <data name="SettingsVertexServiceAccount.Text" xml:space="preserve">
+    <value>Vertex service account</value>
+  </data>
+  <data name="SettingsViewVideoAndSubtitlesWhileReviewingSelectA.Text" xml:space="preserve">
+    <value>View video and subtitles while reviewing. Select a cue to jump to it.</value>
+  </data>
+  <data name="SimplifiedChinese" xml:space="preserve">
+    <value>Simplified Chinese</value>
+  </data>
+  <data name="SourceFirst" xml:space="preserve">
+    <value>Source first</value>
+  </data>
+  <data name="SourceOnly" xml:space="preserve">
+    <value>Source only</value>
+  </data>
+  <data name="SpeechBoundary" xml:space="preserve">
+    <value>Speech boundary</value>
+  </data>
+  <data name="SpeechRecognition" xml:space="preserve">
+    <value>Speech recognition</value>
+  </data>
+  <data name="StagesToRun" xml:space="preserve">
+    <value>Stages to run: {0}.</value>
+  </data>
+  <data name="Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="StartProcessing" xml:space="preserve">
+    <value>Start processing</value>
+  </data>
+  <data name="Stereo" xml:space="preserve">
+    <value>Stereo</value>
+  </data>
+  <data name="StopAndExit" xml:space="preserve">
+    <value>Stop and exit</value>
+  </data>
+  <data name="StopProcessingAndExit" xml:space="preserve">
+    <value>Stop processing and exit</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="StoppedYouCanResumeNextTime" xml:space="preserve">
+    <value>Stopped. You can resume next time.</value>
+  </data>
+  <data name="SubtitleFilesCreated" xml:space="preserve">
+    <value>Subtitle files created: {0}.</value>
+  </data>
+  <data name="SubtitlesAreTemporarilyReadOnly" xml:space="preserve">
+    <value>Subtitles are temporarily read-only.</value>
+  </data>
+  <data name="Temperature" xml:space="preserve">
+    <value> (temperature: {0})</value>
+  </data>
+  <data name="TheAudioTrackOrExtractionStatusHasChanged" xml:space="preserve">
+    <value>The audio track or extraction status has changed. Waiting for data for the current track.</value>
+  </data>
+  <data name="TheCloudJobIsStillRunningCollectIts" xml:space="preserve">
+    <value>The cloud job is still running. Collect its results later.</value>
+  </data>
+  <data name="CostLimitHint" xml:space="preserve">
+    <value>{0} The current limit is {1}. Change it under Cost limit per run in Settings.</value>
+  </data>
+  <data name="UnverifiedTranslationHint" xml:space="preserve">
+    <value>{0}. The original translation inputs could not be verified. You can retranslate the entire video after confirming the cost.</value>
+  </data>
+  <data name="ThePreviousVideoIsStillClosing" xml:space="preserve">
+    <value>The previous video is still closing</value>
+  </data>
+  <data name="TheProjectHasChangedConfirmAgain" xml:space="preserve">
+    <value>The project has changed. Confirm again.</value>
+  </data>
+  <data name="TheProjectHasChangedSelectTheCuesTo" xml:space="preserve">
+    <value>The project has changed. Select the cues to retranslate again.</value>
+  </data>
+  <data name="TheProjectRootFolderIsWritable" xml:space="preserve">
+    <value>The project root folder is writable.</value>
+  </data>
+  <data name="DifferentRoute" xml:space="preserve">
+    <value>The {0} route in settings is {1}. This project uses {2}.</value>
+  </data>
+  <data name="TheSpeechModelInSettingsIsThisProject" xml:space="preserve">
+    <value>The speech model in settings is {0}. This project uses {1}.</value>
+  </data>
+  <data name="TheSubtitlesOrReferenceHaveChangedReloadTo" xml:space="preserve">
+    <value>The subtitles or reference have changed. Reload to continue.</value>
+  </data>
+  <data name="ChangedSynopsisOrTone" xml:space="preserve">
+    <value>The synopsis or tone has changed. {0}</value>
+  </data>
+  <data name="TheVideoWasMovedOrDeletedSelectIts" xml:space="preserve">
+    <value>The video was moved or deleted. Select its current location.</value>
+  </data>
+  <data name="ThisVideoHasNoAvailableAudioTrackChoose" xml:space="preserve">
+    <value>This video has no available audio track. Choose a video with audio.</value>
+  </data>
+  <data name="TraditionalChinese" xml:space="preserve">
+    <value>Traditional Chinese</value>
+  </data>
+  <data name="Transcribe" xml:space="preserve">
+    <value>Transcribe</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="TranslateDialogueInBatches" xml:space="preserve">
+    <value>Translate dialogue in batches</value>
+  </data>
+  <data name="TranslationFirst" xml:space="preserve">
+    <value>Translation first</value>
+  </data>
+  <data name="TranslationOnly" xml:space="preserve">
+    <value>Translation only</value>
+  </data>
+  <data name="UnknownIdentity" xml:space="preserve">
+    <value>unknown identity</value>
+  </data>
+  <data name="UnknownLanguage" xml:space="preserve">
+    <value>Unknown language</value>
+  </data>
+  <data name="Unlimited" xml:space="preserve">
+    <value>unlimited</value>
+  </data>
+  <data name="UnsavedChanges" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="ValidServiceAccount" xml:space="preserve">
+    <value>Valid service account</value>
+  </data>
+  <data name="VertexAi" xml:space="preserve">
+    <value>Vertex AI</value>
+  </data>
+  <data name="VideoFileNotFound" xml:space="preserve">
+    <value>Video file not found: {0}</value>
+  </data>
+  <data name="VideoNotFound" xml:space="preserve">
+    <value>Video not found</value>
+  </data>
+  <data name="VideoPlaybackIsUnavailableWithSampleData" xml:space="preserve">
+    <value>Video playback is unavailable with sample data</value>
+  </data>
+  <data name="VideoTrackDetails" xml:space="preserve">
+    <value>{0} × {1}  {2:0.###} fps</value>
+  </data>
+  <data name="WaitingForCloudBatchResults" xml:space="preserve">
+    <value>Waiting for cloud batch results</value>
+  </data>
+  <data name="WaitingToAutosave" xml:space="preserve">
+    <value>Waiting to autosave</value>
+  </data>
+  <data name="WaitingToLoadVideo" xml:space="preserve">
+    <value>Waiting to load video</value>
+  </data>
+  <data name="WaveformReady" xml:space="preserve">
+    <value>Waveform ready</value>
+  </data>
+  <data name="WaveformViewWaveformTimeline.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Waveform timeline</value>
+  </data>
+  <data name="WordBoundary" xml:space="preserve">
+    <value>Word boundary</value>
+  </data>
+  <data name="WriteFailed" xml:space="preserve">
+    <value>{0} (write failed)</value>
+  </data>
+  <data name="Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="YourProgressIsSavedYouCanResumeNext" xml:space="preserve">
+    <value>Your progress is saved. You can resume next time. Batch jobs will continue in the cloud.</value>
+  </data>
+</root>

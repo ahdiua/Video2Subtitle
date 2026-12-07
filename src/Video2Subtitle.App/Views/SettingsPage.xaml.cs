@@ -64,7 +64,7 @@ public sealed partial class SettingsPage : Page
 
         if (row.ModelCandidates.Length == 0)
         {
-            flyout.Items.Add(new MenuFlyoutItem { Text = "还没有候选：先在下方点「获取模型列表」", IsEnabled = false });
+            flyout.Items.Add(new MenuFlyoutItem { Text = AppText.Get("NoModelsAvailableSelectFetchModelListBelow"), IsEnabled = false });
             return;
         }
 

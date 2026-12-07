@@ -39,9 +39,9 @@ public static class EnvironmentProbe
         string? path;
         try { path = locator.Find(name); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
-        { return new(name, null, null, "工具路径无效"); }
+        { return new(name, null, null, Messages.InvalidToolPath); }
         if (!File.Exists(path))
-            return new(name, path, null, "未找到可执行文件");
+            return new(name, path, null, Messages.ExecutableNotFound);
         try
         {
             if (name == "mpv" && ToolLocator.IsMpvNetConsole(path)) return new(name, path, null, ToolLocator.ConsolePathError);
@@ -49,7 +49,7 @@ public static class EnvironmentProbe
             {
                 // 设置页检查不启动 GUI，也不会把参数转交给已有的 mpv.net 实例。
                 var versionInfo = FileVersionInfo.GetVersionInfo(path).FileVersion;
-                return string.IsNullOrWhiteSpace(versionInfo) ? new(name, path, null, "未识别 mpv.net 文件版本") :
+                return string.IsNullOrWhiteSpace(versionInfo) ? new(name, path, null, Messages.UnrecognizedMpvNetFileVersion) :
                     new(name, path, versionInfo, null);
             }
             var request = new ProcessRequest(path, [name == "mpv" ? "--version" : "-version"])
@@ -58,21 +58,21 @@ public static class EnvironmentProbe
             };
             var result = await runner.RunAsync(request, cancellationToken);
             if (result.ExitCode != 0)
-                return new(name, path, null, $"版本命令退出码 {result.ExitCode}");
+                return new(name, path, null, UiCulture.Format(Messages.VersionCommandReturnedExitCode, result.ExitCode));
             var version = ParseVersion(name, result.StandardOutput) ?? ParseVersion(name, result.StandardError);
-            return new(name, path, version, version is null ? "未识别版本" : null);
+            return new(name, path, version, version is null ? Messages.UnrecognizedVersion : null);
         }
         catch (TimeoutException)
         {
-            return new(name, path, null, "版本检测超时");
+            return new(name, path, null, Messages.VersionCheckTimedOut);
         }
         catch (IOException)
         {
-            return new(name, path, null, "无法读取播放器或工具文件");
+            return new(name, path, null, Messages.CouldnTReadThePlayerOrToolFile);
         }
         catch (Win32Exception)
         {
-            return new(name, path, null, "无法启动可执行文件");
+            return new(name, path, null, Messages.CouldnTStartTheExecutable);
         }
     }
 

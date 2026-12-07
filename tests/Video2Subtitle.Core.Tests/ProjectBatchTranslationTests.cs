@@ -267,7 +267,7 @@ public sealed partial class ProjectTranslationTests
         public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) => stages.PrepareAsync(run, ct);
         public Task SaveCheckpointAsync(PipelineRun run, StageName? next, bool starting, CancellationToken ct) =>
             stages.SaveCheckpointAsync(run, next, starting, ct);
-        public Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, Action<int, int, string, decimal> report, CancellationToken ct) =>
+        public Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, StageReporter report, CancellationToken ct) =>
             stage < StageName.Translate ? Task.FromResult(new StageOutcome(Skipped: true)) : stages.ExecuteAsync(stage, run, force, report, ct);
     }
 

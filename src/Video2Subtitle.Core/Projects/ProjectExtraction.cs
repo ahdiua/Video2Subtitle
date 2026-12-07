@@ -25,7 +25,7 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
     {
         var index = audioIndex ?? project.Options.AudioIndex;
         var track = project.Media.AudioTracks.FirstOrDefault(t => t.AudioIndex == index)
-            ?? throw new ArgumentException($"找不到音轨 {index}");
+            ?? throw new ArgumentException(UiCulture.Format(Messages.AudioTrackNotFound, index));
         var audio = new FileInfo(paths.Audio);
         var hash = InputHash(project, index);
         if (!force && IsCurrent(project, audio, hash))
@@ -41,7 +41,7 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
             await extractor.ExtractAsync(project.VideoPath, index, project.Media, paths.Audio, progress, ct);
             source.Refresh();
             if (!source.Exists || source.Length != project.VideoSize || source.LastWriteTimeUtc != project.VideoMtimeUtc)
-                throw new IOException("抽音期间视频文件已变化，请重新打开项目");
+                throw new IOException(Messages.TheVideoChangedDuringAudioExtractionReopenThe);
             audio.Refresh();
             project.Stages[StageName.Extract] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
             await store.SaveLockedAsync(project, ct);

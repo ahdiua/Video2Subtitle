@@ -11,8 +11,8 @@ namespace Video2Subtitle.Core.Editing;
 
 public sealed record BibleImpact(bool Dirty, bool WholeFilm, int[] Ids, int Edited)
 {
-    public string Text => !Dirty ? "当前参考已用于译文" :
-        (WholeFilm ? "影响全片，" : "") + $"涉及 {Ids.Length} 条字幕，其中 {Edited} 条是人工译文";
+    public string Text => !Dirty ? Messages.TranslationsUseTheCurrentReference :
+        UiCulture.Format(WholeFilm ? Messages.WholeFilmImpact : Messages.AffectedCuesManuallyEdited, Ids.Length, Edited);
 }
 
 public sealed record BibleDocument(Project Project, FilmBible? Bible, BibleReference? Used, Cue[] Cues,
@@ -97,7 +97,7 @@ public sealed class BibleStore(ProjectStore store, AppSettings settings)
         {
             var bytes = await File.ReadAllBytesAsync(paths.Bible, ct);
             hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
-            bible = JsonSerializer.Deserialize(bytes, V2sJsonContext.Default.FilmBible) ?? throw new InvalidDataException("全片参考为空。");
+            bible = JsonSerializer.Deserialize(bytes, V2sJsonContext.Default.FilmBible) ?? throw new InvalidDataException(Messages.TheVideoReferenceIsEmpty);
         }
         var timing = p.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
         var used = p.UsedBible;
@@ -209,13 +209,13 @@ public sealed class BibleStore(ProjectStore store, AppSettings settings)
                 string displaced = backup + "-later";
                 File.Replace(backup, path, displaced, ignoreMetadataErrors: true);
                 if (HashFile(displaced) == installed) File.Delete(displaced);
-                else throw new EditorConflictException($"参考文件连续发生冲突，另一版保存在 {displaced}。");
+                else throw new EditorConflictException(UiCulture.Format(Messages.TheReferenceFileChangedRepeatedlyAnotherVersionWas, displaced));
                 throw Conflict();
             }
-            throw new EditorConflictException($"参考文件连续发生冲突，换下的外部版本保存在 {backup}。");
+            throw new EditorConflictException(UiCulture.Format(Messages.TheReferenceFileChangedRepeatedlyTheDisplacedExternal, backup));
         }, ct);
 
-    internal static EditorConflictException Conflict() => new("全片参考已在别处修改，请重新载入后再操作。");
+    internal static EditorConflictException Conflict() => new(Messages.TheReferenceWasEditedElsewhereReloadToContinue);
 
     internal static async Task<decimal?> EstimateAsync(string log, TranslationLedger? ledger, CancellationToken ct) =>
         (await ReadLedgerAsync(log, ledger, ct)).Cost;
@@ -250,7 +250,7 @@ public sealed class BibleStore(ProjectStore store, AppSettings settings)
                     if (!(ledger.Prefix != null && key.StartsWith(ledger.Prefix, StringComparison.Ordinal)) &&
                         !(job != null && ledger.Jobs.Contains(job))) continue;
                     if (job != null) seenJobs.Add(job);
-                    key = "本次";
+                    key = ledger.Prefix ?? ""; // 已核对的任务一起计入本次全片翻译。
                 }
                 else if (job != null) key = job;
                 else

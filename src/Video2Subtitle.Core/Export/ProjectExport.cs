@@ -68,7 +68,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         string cuesHash = CuesHash(cues);
         if (reviewedCues != null && reviewedCues != cuesHash) throw new InvalidOperationException(RunPlan.ChangedMessage);
         if (ExpectedCuesHash != null && ExpectedCuesHash != cuesHash)
-            throw new InvalidOperationException("翻译完成后字幕已变化，导出已中止。如需导出当前编辑版本，可单独运行 v2s export。");
+            throw new InvalidOperationException(Messages.SubtitlesChangedAfterTranslationExportStoppedRunV);
         var inputs = Inputs(project, settings, options, cuesHash);
         var files = inputs.Paths;
         string hash = InputHash(inputs);
@@ -79,8 +79,8 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             foreach (string file in files)
             {
                 if (options.Overwrite || observed[file] == null) continue;
-                if (!project.ExportedFileHashes.TryGetValue(file, out var prior)) throw Refuse(file, "不是本项目导出的文件");
-                if (prior != observed[file]) throw Refuse(file, "这份字幕导出后被修改过");
+                if (!project.ExportedFileHashes.TryGetValue(file, out var prior)) throw Refuse(file, Messages.ThisFileWasNotExportedByThisProject);
+                if (prior != observed[file]) throw Refuse(file, Messages.ThisSubtitleFileWasEditedAfterExport);
             }
             foreach (string file in files)
                 await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], token);
@@ -125,7 +125,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         string preset = options.Style ?? settings.StylePreset;
         var style = AssStyle.Load(preset);
         var layout = options.Layout ?? settings.Layout;
-        if (!Enum.IsDefined(layout)) throw new ArgumentException("未知字幕布局。");
+        if (!Enum.IsDefined(layout)) throw new ArgumentException(Messages.UnknownSubtitleLayout);
         int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         return new ExportInputs(cuesHash, layout, preset, style, files, project.Media.Width, project.Media.Height,
@@ -143,7 +143,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             await store.SaveLockedAsync(project, CancellationToken.None);
             if (backup == null) return;
             if (await ExistingHashAsync(backup, CancellationToken.None) != observed)
-                throw new InvalidOperationException($"替换“{file}”时发现文件冲突。被换下的版本已保存在“{backup}”。");
+                throw new InvalidOperationException(UiCulture.Format(Messages.AConflictOccurredWhileReplacingThePreviousVersion, file, backup));
             File.Delete(backup);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -157,7 +157,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             if (observed == null)
             {
                 try { File.Move(temp, file, false); }
-                catch (IOException) when (File.Exists(file)) { throw Refuse(file, "检查后出现了其他文件，已保留原件"); }
+                catch (IOException) when (File.Exists(file)) { throw Refuse(file, Messages.AnotherFileAppearedAfterVerificationTheOriginalWas); }
                 return;
             }
             // 备份直接使用冲突文件名，进程即使在核对前终止也能找回原件。
@@ -172,7 +172,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         string[] extensions = options.Format switch
         {
             SubtitleFormat.Ass => [".ass"], SubtitleFormat.Srt => [".srt"], SubtitleFormat.Both => [".ass", ".srt"],
-            _ => throw new ArgumentException("未知字幕格式，可选 ass、srt 或 both。")
+            _ => throw new ArgumentException(Messages.UnknownSubtitleFormatSelectAssSrtOrBoth)
         };
         string path = Path.GetFullPath(video);
         if (options.Out != null)
@@ -182,11 +182,11 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             if (Directory.Exists(output) || Path.EndsInDirectorySeparator(output) || ext.Length == 0 && !File.Exists(output))
                 path = Path.Combine(output, Path.GetFileName(video));
             else if (extensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) path = output;
-            else throw new ArgumentException("--out 的文件扩展名须与 --format 一致，也可以指定目录。");
+            else throw new ArgumentException(Messages.TheOutExtensionMustMatchFormatYouCan);
         }
         string[] files = extensions.Select(ext => Path.ChangeExtension(path, ext)).ToArray();
         if (files.Contains(Path.GetFullPath(video), StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException("输出字幕路径与输入视频相同，请更换 --out。");
+            throw new ArgumentException(Messages.TheOutputSubtitlePathMatchesTheInputVideo);
         return files;
     }
 
@@ -213,12 +213,12 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
 
     private static InvalidOperationException Refuse(string file, string reason)
     {
-        var error = new InvalidOperationException($"“{file}”：{reason}。请加 --overwrite 确认覆盖，或用 --out 选择其他路径。");
+        var error = new InvalidOperationException(UiCulture.Format(Messages.UseOverwriteToConfirmOrChooseAnotherPath, file, reason));
         error.Data[nameof(ExportOptions.Overwrite)] = true;
         return error;
     }
 
     private static IOException OutputError(Exception ex, string? backup = null) =>
-        new($"无法导出字幕，请检查目录权限、文件占用，或用 --out 指定可写目录。{ex.Message}" +
-            (backup != null && File.Exists(backup) ? $" 被换下的文件保存在“{backup}”。" : ""), ex);
+        new(UiCulture.Format(Messages.CouldnTExportSubtitlesCheckFolderPermissionsAnd, ex.Message) +
+            (backup != null && File.Exists(backup) ? UiCulture.Format(Messages.ThePreviousFileWasSavedAt, backup) : ""), ex);
 }

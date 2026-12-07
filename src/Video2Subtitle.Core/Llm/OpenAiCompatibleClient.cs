@@ -21,7 +21,7 @@ internal sealed class OpenAiCompatibleClient(AppSettings settings, LlmCallLog lo
     {
         Endpoint.Validate(true);
         if (route.ThinkingLevel != null && !LlmRoute.IsCompatibleEffort(route.ThinkingLevel))
-            throw new ArgumentException("OpenAI 兼容思考强度应留空，或选 minimal、low、medium、high。");
+            throw new ArgumentException(Messages.ForOpenAICompatibleReasoningEffortLeaveBlankOr);
         var saved = Learned.GetValueOrDefault((route.Endpoint!, route.Model)) ?? new();
         return Endpoint.StructuredOutput == StructuredOutputMode.Auto ? saved : saved with { Format = Endpoint.StructuredOutput };
     }

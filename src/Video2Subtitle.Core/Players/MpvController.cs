@@ -37,7 +37,7 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(closing != null, this);
-            if (opening != null) throw new InvalidOperationException("此播放器会话已启动。");
+            if (opening != null) throw new InvalidOperationException(Messages.ThisPlayerSessionHasAlreadyStarted);
             start = opening = Task.Run(() => OpenAsync(video, preview, startMs, ct), ct);
         }
         try { await start.ConfigureAwait(false); }
@@ -48,7 +48,7 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
             await RequestStop().ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (process?.IsCompletedSuccessfully == true && process.Result.ExitCode != 0) throw ExitError(process.Result);
-            if (ex is OperationCanceledException && !stopped) throw new TimeoutException("连接 mpv 或等待预览字幕轨超时。", ex);
+            if (ex is OperationCanceledException && !stopped) throw new TimeoutException(Messages.TimedOutConnectingToMpvOrWaitingFor, ex);
             throw;
         }
     }
@@ -56,7 +56,7 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
     private async Task OpenAsync(string video, string preview, long startMs, CancellationToken ct)
     {
         var path = new ToolLocator(settings).Find("mpv");
-        if (!File.Exists(path)) throw new FileNotFoundException("找不到播放器，请在设置中指定 mpv.exe 或 mpvnet.exe。");
+        if (!File.Exists(path)) throw new FileNotFoundException(Messages.PlayerNotFoundSelectMpvExeOrMpvnet);
         if (ToolLocator.IsMpvNetConsole(path)) throw new ArgumentException(ToolLocator.ConsolePathError);
         bool mpvNet = ToolLocator.IsMpvNet(path);
         using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token, processLifetime.Token);
@@ -120,12 +120,12 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
                 await Command(new("apply-profile", "upscale-off"), startup.Token);
         }
         await Command(new("set_property", "sid", track), startup.Token);
-        Publish(s => disconnected ? throw new IOException("mpv 在启动期间已关闭。") : s with { Connected = true });
+        Publish(s => disconnected ? throw new IOException(Messages.MpvClosedDuringStartup) : s with { Connected = true });
     }
 
     private IOException ExitError(ProcessResult result)
     {
-        lock (sync) return new($"mpv 已提前退出（{result.ExitCode}）：{(stderrTail.Length == 0 ? result.StandardError : stderrTail).Trim()}");
+        lock (sync) return new(UiCulture.Format(Messages.MpvExitedEarly, result.ExitCode, (stderrTail.Length == 0 ? result.StandardError : stderrTail).Trim()));
     }
 
 
@@ -133,7 +133,7 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
     {
         using var command = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token);
         command.Token.ThrowIfCancellationRequested();
-        return await (ipc ?? throw new IOException("mpv 未连接。")).CommandAsync(args, command.Token).ConfigureAwait(false);
+        return await (ipc ?? throw new IOException(Messages.MpvIsDisconnected)).CommandAsync(args, command.Token).ConfigureAwait(false);
     }
 
     public override Task ReloadAsync(CancellationToken ct) => Command(new("sub-reload", track), ct);

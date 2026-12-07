@@ -1,3 +1,4 @@
+using Video2Subtitle.Core.Pipeline;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
@@ -23,9 +24,9 @@ public sealed class OpenRouterTranscriber : ITranscriber
 
     public async Task<TranscriptionResponse> TranscribeAsync(string chunkAudioPath, SttOptions options, CancellationToken ct)
     {
-        var key = keyRef.ResolveStored();
+        var key = keyRef.ResolveStored(PipelineFailure.OpenRouterKey);
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c <= ' ' || c > '~'))
-            throw new InvalidOperationException("OpenRouter 密钥未设置或格式无效");
+            throw new InvalidOperationException(Messages.InvalidOpenRouterKey).WithFailure(PipelineFailure.OpenRouterKey);
         var audio = await File.ReadAllBytesAsync(chunkAudioPath, ct);
         var request = new SttRequest(options.Model, new(audio), options.Language == "auto" ? null : options.Language,
             options.Keyterms.Length == 0 ? null : options.Keyterms,
@@ -62,13 +63,13 @@ public sealed class OpenRouterTranscriber : ITranscriber
                     var raw = await response.Content.ReadAsStringAsync(timeout.Token);
                     SttResponse parsed;
                     try { parsed = SttResponse.Parse(raw); }
-                    catch (JsonException) { throw new InvalidDataException("STT 响应不是有效的带时间戳的 JSON"); }
+                    catch (JsonException) { throw new InvalidDataException(Messages.TheSpeechServiceReturnedInvalidTimestampedJSON); }
                     usage = parsed.Usage;
                     outcome = "完成";
                     return new(raw, parsed, generation);
                 }
                 if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
-                    throw new ChunkSplitException("STT 返回 413，音频块过大");
+                    throw new ChunkSplitException(Messages.TheSpeechServiceReturnedTheAudioChunkIs);
                 if (response.StatusCode == HttpStatusCode.RequestTimeout)
                     timedOut = true;
                 else if (response.StatusCode == HttpStatusCode.TooManyRequests)
@@ -79,7 +80,7 @@ public sealed class OpenRouterTranscriber : ITranscriber
                 else if (status < 500)
                 {
                     string body = Redact(await response.Content.ReadAsStringAsync(timeout.Token), key);
-                    throw new InvalidOperationException($"STT 返回 HTTP {status}：{body}");
+                    throw new InvalidOperationException(UiCulture.Format(Messages.TheSpeechServiceReturnedHTTP, status, body));
                 }
             }
             catch (OperationCanceledException)
@@ -105,9 +106,9 @@ public sealed class OpenRouterTranscriber : ITranscriber
 
             ct.ThrowIfCancellationRequested();
             timeouts = timedOut ? timeouts + 1 : 0;
-            if (timeouts >= 2) throw new ChunkSplitException("STT 连续两次超时");
+            if (timeouts >= 2) throw new ChunkSplitException(Messages.TheSpeechRequestTimedOutTwiceInA);
             if (!timedOut && retries >= 2)
-                throw new IOException($"STT 重试后仍失败（{status?.ToString() ?? "网络错误"}）");
+                throw new IOException(UiCulture.Format(Messages.TheSpeechRequestFailedAfterRetrying, status?.ToString() ?? Messages.NetworkError));
             wait ??= HttpDiagnostics.RetryDelay(retries);
             if (!timedOut) retries++;
             await delay(wait < TimeSpan.Zero ? TimeSpan.Zero : wait.Value, ct);

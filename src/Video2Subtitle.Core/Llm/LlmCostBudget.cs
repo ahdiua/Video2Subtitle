@@ -38,7 +38,7 @@ public sealed class LlmCostBudget
             lock (sync)
             {
                 if (spent >= Limit || spent + amount > Limit)
-                    throw new LlmBudgetException("剩余预算不足以覆盖下一次模型请求");
+                    throw new LlmBudgetException(Messages.InsufficientBudget);
                 if (spent + reserved + amount <= Limit)
                 {
                     reserved += amount;

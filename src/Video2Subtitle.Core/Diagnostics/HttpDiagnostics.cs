@@ -7,14 +7,14 @@ internal static partial class HttpDiagnostics
 {
     internal static string Redact(string text, string key)
     {
-        if (!string.IsNullOrEmpty(key)) text = text.Replace(key, "[已隐藏]", StringComparison.Ordinal);
-        text = UrlQuery().Replace(text, "$1?[已隐藏]");
-        return SecretFields().Replace(Credentials().Replace(text, "[已隐藏]"), "$1[已隐藏]");
+        if (!string.IsNullOrEmpty(key)) text = text.Replace(key, Messages.Redacted, StringComparison.Ordinal);
+        text = UrlQuery().Replace(text, Messages.RedactedQuery);
+        return SecretFields().Replace(Credentials().Replace(text, Messages.Redacted), Messages.RedactedField);
     }
 
     internal static string Summary(string text, string key)
     {
-        string safe = LongEncodedValue().Replace(Redact(text, key), "[已隐藏]");
+        string safe = LongEncodedValue().Replace(Redact(text, key), Messages.Redacted);
         return safe.Length <= 512 ? safe : safe[..512] + "…";
     }
 

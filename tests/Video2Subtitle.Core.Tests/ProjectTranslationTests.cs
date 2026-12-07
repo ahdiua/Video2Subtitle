@@ -80,12 +80,12 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         await new ProjectTranslation(store, settings, fake).RunAsync(Video, ct: Ct);
         var stages = new ProjectStages(store, settings) { TranslationService = new ProjectTranslation(store, settings, fake) };
         var run = new PipelineRun(Video, new(), TranslationMode.Realtime, new LlmCostBudget(0), "offline");
-        Assert.True((await stages.ExecuteAsync(StageName.Translate, run, false, (_, _, _, _) => { }, Ct)).Skipped);
+        Assert.True((await stages.ExecuteAsync(StageName.Translate, run, false, (_, _, _, _, _) => { }, Ct)).Skipped);
         var changed = await store.ReadCuesAsync(project, Ct);
         changed[0].Translation = "另一版";
         await store.WriteCuesAsync(project, changed, Ct);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            stages.ExecuteAsync(StageName.Export, run, false, (_, _, _, _) => { }, Ct));
+            stages.ExecuteAsync(StageName.Export, run, false, (_, _, _, _, _) => { }, Ct));
         Assert.Contains("字幕", error.Message);
         Assert.False(File.Exists(Path.ChangeExtension(Video, ".ass")));
     }

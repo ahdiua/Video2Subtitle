@@ -21,7 +21,7 @@ public sealed class VideoSurfaceLifetime(Func<nint> create, Action<nint> destroy
 
     public async Task<bool> ReleaseAsync(nint wid, Task exit, TimeSpan limit)
     {
-        if (wid == 0 || wid != Current) throw new InvalidOperationException("播放器宿主不匹配。");
+        if (wid == 0 || wid != Current) throw new InvalidOperationException(Messages.PlayerHostMismatch);
         if (await WaitForExitAsync(exit, limit)) return true;
         Current = 0;
         var release = DestroyAfterExitAsync(wid, exit);

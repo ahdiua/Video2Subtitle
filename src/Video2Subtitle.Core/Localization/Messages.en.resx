@@ -1,0 +1,1287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AConflictOccurredWhileReplacingThePreviousVersion" xml:space="preserve">
+    <value>A conflict occurred while replacing “{0}”. The previous version was saved at “{1}”.</value>
+  </data>
+  <data name="AIStudioSettingsMustBeAJSONObject" xml:space="preserve">
+    <value>AI Studio settings must be a JSON object</value>
+  </data>
+  <data name="ANumber" xml:space="preserve">
+    <value>a number</value>
+  </data>
+  <data name="APIKeyVerified" xml:space="preserve">
+    <value>{0} API key verified.</value>
+  </data>
+  <data name="AVertexRegionIsRequired" xml:space="preserve">
+    <value>A Vertex region is required</value>
+  </data>
+  <data name="AbandonedRunTranslateBatchAgainToResume" xml:space="preserve">
+    <value>Abandoned {0}. Run translate --batch again to resume.</value>
+  </data>
+  <data name="AffectedCuesManuallyEdited" xml:space="preserve">
+    <value>Affected cues: {0}. Manually edited: {1}</value>
+  </data>
+  <data name="AiStudioFlexTimeoutSecondsIsOutOfRange" xml:space="preserve">
+    <value>aiStudio.flexTimeoutSeconds is out of range.</value>
+  </data>
+  <data name="AiStudioKeyUnavailable" xml:space="preserve">
+    <value>AI Studio API key unavailable. {0}</value>
+  </data>
+  <data name="AlibabaCloudModelStudioBeijing" xml:space="preserve">
+    <value>Alibaba Cloud Model Studio (Beijing)</value>
+  </data>
+  <data name="AnArchiveObjectIsOutsideTheOutputDirectory" xml:space="preserve">
+    <value>An archive object is outside the output directory returned by Vertex.</value>
+  </data>
+  <data name="AnInteger" xml:space="preserve">
+    <value>an integer</value>
+  </data>
+  <data name="AnalysisComplete" xml:space="preserve">
+    <value>Analysis complete</value>
+  </data>
+  <data name="AnalysisInputsChangedAnalyzingTheVideoAgain" xml:space="preserve">
+    <value>Analysis inputs changed. Analyzing the video again.</value>
+  </data>
+  <data name="Analyze" xml:space="preserve">
+    <value>Analyze</value>
+  </data>
+  <data name="AnalyzeTheVideoBeforeRetranslatingSelectedCues" xml:space="preserve">
+    <value>Analyze the video before retranslating selected cues.</value>
+  </data>
+  <data name="AnalyzingAgainWillReplaceYourEditsToThe" xml:space="preserve">
+    <value>Analyzing again will replace your edits to the synopsis, characters and terms and incur model charges.</value>
+  </data>
+  <data name="AnalyzingVideoAgain" xml:space="preserve">
+    <value>Analyzing video again</value>
+  </data>
+  <data name="AnotherFileAppearedAfterVerificationTheOriginalWas" xml:space="preserve">
+    <value>Another file appeared after verification. The original was kept</value>
+  </data>
+  <data name="AnotherProgramChangedTheSubtitlesAutosaveHasStopped" xml:space="preserve">
+    <value>Another program changed the subtitles. Autosave has stopped. Reload to continue.</value>
+  </data>
+  <data name="AnotherProjectIsAlreadyBeingProcessed" xml:space="preserve">
+    <value>Another project is already being processed.</value>
+  </data>
+  <data name="AnotherTaskIsUsingThisProject" xml:space="preserve">
+    <value>Another task is using this project</value>
+  </data>
+  <data name="ApplicationFolder" xml:space="preserve">
+    <value>application folder</value>
+  </data>
+  <data name="AudioTrackChanged" xml:space="preserve">
+    <value>Audio track changed</value>
+  </data>
+  <data name="AudioTrackNotFound" xml:space="preserve">
+    <value>Audio track {0} not found</value>
+  </data>
+  <data name="BatchAndRealtimeAreMutuallyExclusive" xml:space="preserve">
+    <value>--batch and --realtime are mutually exclusive.</value>
+  </data>
+  <data name="BatchCreatePermissions" xml:space="preserve">
+    <value>the service account’s aiplatform.batchPredictionJobs.create permission and {0}</value>
+  </data>
+  <data name="BatchPermissionDenied" xml:space="preserve">
+    <value>Insufficient permissions. Check {0}. {1}</value>
+  </data>
+  <data name="BatchPollSummary" xml:space="preserve">
+    <value>{0}  Succeeded: {1}  Failed: {2}  Elapsed: {3:d\.hh\:mm\:ss}  {4}</value>
+  </data>
+  <data name="BatchStateFilenameAndContentDoNotMatch" xml:space="preserve">
+    <value>Batch state filename and content do not match.</value>
+  </data>
+  <data name="BatchTranslationRequiresAVertexRouteChangeThe" xml:space="preserve">
+    <value>Batch translation requires a Vertex route. Change the translation route or specify --realtime.</value>
+  </data>
+  <data name="BatchTranslationRequiresVertexWithAIStudioUse" xml:space="preserve">
+    <value>Batch translation requires Vertex. With AI Studio, use --realtime and the Flex tier for the same 50% discount and access to earlier translations.</value>
+  </data>
+  <data name="BatchProgress" xml:space="preserve">
+    <value>Batches: {0} / {1}</value>
+  </data>
+  <data name="BibleJsonIsMissingAnalyzingTheVideo" xml:space="preserve">
+    <value>bible.json is missing. Analyzing the video.</value>
+  </data>
+  <data name="BuiltInSubtitleStyleIsMissing" xml:space="preserve">
+    <value>Built-in subtitle style {0} is missing.</value>
+  </data>
+  <data name="CanceledReadyToResume" xml:space="preserve">
+    <value>Canceled. Ready to resume</value>
+  </data>
+  <data name="CannotDeleteAGCSObjectWithAnUnknown" xml:space="preserve">
+    <value>Cannot delete a GCS object with an unknown generation.</value>
+  </data>
+  <data name="CannotUseLibmpvSelectACompatibleDLLIn" xml:space="preserve">
+    <value>{0}Cannot use libmpv ({1}): {2} Select a compatible DLL in Settings.</value>
+  </data>
+  <data name="ReviewCharacterGender" xml:space="preserve">
+    <value>Character {0} gender</value>
+  </data>
+  <data name="CharacterNotes" xml:space="preserve">
+    <value>Character {0} notes</value>
+  </data>
+  <data name="CharacterTranslatedName" xml:space="preserve">
+    <value>Character {0} translated name</value>
+  </data>
+  <data name="Check" xml:space="preserve">
+    <value>. Check {0}</value>
+  </data>
+  <data name="CheckFailedCheck" xml:space="preserve">
+    <value>{0} check failed ({1}). Check {2}.</value>
+  </data>
+  <data name="CheckTheOpenAICompatibleEndpointSAPIKey" xml:space="preserve">
+    <value>Check the OpenAI-compatible endpoint’s API key and permissions.</value>
+  </data>
+  <data name="CheckTheTranslationForJapaneseKana" xml:space="preserve">
+    <value>Check the translation for Japanese kana</value>
+  </data>
+  <data name="CheckTheTranslationForKoreanTextOrPinyin" xml:space="preserve">
+    <value>Check the translation for Korean text or pinyin</value>
+  </data>
+  <data name="CheckTheVideoReferenceForUnexpectedCharacters" xml:space="preserve">
+    <value>Check the video reference for unexpected characters: {0}.</value>
+  </data>
+  <data name="ChooseAServiceAccountFileWithTypeService" xml:space="preserve">
+    <value>Choose a service account file with type service_account.</value>
+  </data>
+  <data name="ChunkStillCannotBeTranscribedAtTheMinimum" xml:space="preserve">
+    <value>Chunk {0} still cannot be transcribed at the minimum split size (30 seconds per subchunk)</value>
+  </data>
+  <data name="Chunks" xml:space="preserve">
+    <value>Chunks: {0} / {1}</value>
+  </data>
+  <data name="CloudIdentitiesInTheBatchStateDoNot" xml:space="preserve">
+    <value>Cloud identities in the batch state do not match. Submission blocked.</value>
+  </data>
+  <data name="CloudInputIsMissingOrItsGenerationOr" xml:space="preserve">
+    <value>Cloud input is missing or its generation or size differs from the upload record. Job creation stopped. Cancel the unsubmitted round, then resume explicitly.</value>
+  </data>
+  <data name="CloudServiceReturnedHTTP" xml:space="preserve">
+    <value>Cloud service returned HTTP {0}{1}. {2}</value>
+  </data>
+  <data name="CollectBatchResults" xml:space="preserve">
+    <value>Collect batch results</value>
+  </data>
+  <data name="CollectOrCancelTheExistingBatchJobFirst" xml:space="preserve">
+    <value>Collect or cancel the existing batch job first.</value>
+  </data>
+  <data name="CompatibleRoutePrefix" xml:space="preserve">
+    <value>OpenAI-compatible </value>
+  </data>
+  <data name="StageCompleted" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="CompleteCues" xml:space="preserve">
+    <value>Complete · Cues: {0}</value>
+  </data>
+  <data name="CompleteTheStageFirst" xml:space="preserve">
+    <value>Complete the {0} stage first.</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Completed {0}/{1}</value>
+  </data>
+  <data name="CompletionCountsAreMissingOrDecreasedObjectsWere" xml:space="preserve">
+    <value>Completion counts are missing or decreased. Objects were kept. Cleanup and translation are paused.</value>
+  </data>
+  <data name="ConfiguredExternalPlayer" xml:space="preserve">
+    <value>configured external player</value>
+  </data>
+  <data name="ConfiguredLocation" xml:space="preserve">
+    <value>configured location</value>
+  </data>
+  <data name="ConflictingOutputForTheSameRequest" xml:space="preserve">
+    <value>Conflicting output for the same request</value>
+  </data>
+  <data name="ConnectedModelsAvailable" xml:space="preserve">
+    <value>Connected. Models available: {0}.</value>
+  </data>
+  <data name="CostEstimateUnavailable" xml:space="preserve">
+    <value>Cost estimate unavailable</value>
+  </data>
+  <data name="CouldnTCreateTheLibmpvPlayer" xml:space="preserve">
+    <value>Couldn’t create the libmpv player.</value>
+  </data>
+  <data name="CouldnTDecodeVideoFrames" xml:space="preserve">
+    <value>Couldn’t decode video frames.</value>
+  </data>
+  <data name="CouldnTExportSubtitlesCheckFolderPermissionsAnd" xml:space="preserve">
+    <value>Couldn’t export subtitles. Check folder permissions and open files, or specify a writable folder with --out.{0}</value>
+  </data>
+  <data name="CouldnTFetchTheModelListCheckThe" xml:space="preserve">
+    <value>Couldn’t fetch the model list. Check the URL, network and API key settings.</value>
+  </data>
+  <data name="CouldnTFetchTheModelListHTTP" xml:space="preserve">
+    <value>Couldn’t fetch the model list (HTTP {0}).</value>
+  </data>
+  <data name="CouldnTFindInTheSpecifiedFolder" xml:space="preserve">
+    <value>Couldn’t find {0} in the specified folder ({1}).</value>
+  </data>
+  <data name="CouldnTFindInstallMpvNetOrSelect" xml:space="preserve">
+    <value>{0}Couldn’t find {1}. Install mpv.net or select a DLL, installation folder or mpvnet.exe in Settings.</value>
+  </data>
+  <data name="CouldnTObtainAVertexAccessTokenCheck" xml:space="preserve">
+    <value>Couldn’t obtain a Vertex access token. Check your network, account status and system time.</value>
+  </data>
+  <data name="CouldnTPauseAtTheEndOfThe" xml:space="preserve">
+    <value>Couldn’t pause at the end of the cue: {0}</value>
+  </data>
+  <data name="CouldnTReadBatchStateVersionSubmissionBlocked" xml:space="preserve">
+    <value>Couldn’t read batch state version {0}. Submission blocked.</value>
+  </data>
+  <data name="CouldnTReadThePlayerOrToolFile" xml:space="preserve">
+    <value>Couldn’t read the player or tool file</value>
+  </data>
+  <data name="CouldnTReadTheServiceAccountFileCheck" xml:space="preserve">
+    <value>Couldn’t read the service account file. Check the JSON format and file permissions.</value>
+  </data>
+  <data name="CouldnTReadVStateSubmissionBlocked" xml:space="preserve">
+    <value>Couldn’t read v2 state {0}. Submission blocked.</value>
+  </data>
+  <data name="CouldnTSelectThePreviewASSSubtitleTrack" xml:space="preserve">
+    <value>Couldn’t select the preview ASS subtitle track.</value>
+  </data>
+  <data name="CouldnTStartTheExecutable" xml:space="preserve">
+    <value>Couldn’t start the executable</value>
+  </data>
+  <data name="CouldnTVerifyTheOriginalTranslationInputsSelect" xml:space="preserve">
+    <value>Couldn’t verify the original translation inputs. Select Retranslate entire video and confirm the cost.</value>
+  </data>
+  <data name="CountsDecreasedCollectionPaused" xml:space="preserve">
+    <value>  Counts decreased. Collection paused.</value>
+  </data>
+  <data name="CueCount" xml:space="preserve">
+    <value>Cues: {0:N0}</value>
+  </data>
+  <data name="CuesProcessed" xml:space="preserve">
+    <value>Cues processed: {0}/{1}</value>
+  </data>
+  <data name="CuesToRetranslate" xml:space="preserve">
+    <value>Cues to retranslate: {0}</value>
+  </data>
+  <data name="DPAPIEncrypted" xml:space="preserve">
+    <value>DPAPI (encrypted)</value>
+  </data>
+  <data name="DPAPIRequiresWindows" xml:space="preserve">
+    <value>DPAPI requires Windows.</value>
+  </data>
+  <data name="DurationSecMinimumSec" xml:space="preserve">
+    <value>Duration: {0:0.0} sec (minimum {1:0.0} sec)</value>
+  </data>
+  <data name="EmbeddedPlayerInitializationFailedSelectACompatibleLibmpv" xml:space="preserve">
+    <value>Embedded player initialization failed: {0} Select a compatible libmpv in Settings.</value>
+  </data>
+  <data name="EmbeddedPreviewRequiresAVideoHostWindow" xml:space="preserve">
+    <value>Embedded preview requires a video host window.</value>
+  </data>
+  <data name="EndpointWithKey" xml:space="preserve">
+    <value>Endpoint {0}, API key configured.</value>
+  </data>
+  <data name="EndpointWithoutKey" xml:space="preserve">
+    <value>Endpoint {0}, access without an API key.</value>
+  </data>
+  <data name="EnterANonnegativeDollarAmountUseForUnlimited" xml:space="preserve">
+    <value>Enter a nonnegative dollar amount. Use 0 for unlimited.</value>
+  </data>
+  <data name="EnterAValidEndpointURLFirst" xml:space="preserve">
+    <value>Enter a valid endpoint URL first.</value>
+  </data>
+  <data name="EnterAValidEnvironmentVariableNameEG" xml:space="preserve">
+    <value>Enter a valid environment variable name, e.g. env:OR_API.</value>
+  </data>
+  <data name="EnterAnEnvironmentVariableReferenceOrSaveAn" xml:space="preserve">
+    <value>Enter an environment variable reference or save an API key using the password box.</value>
+  </data>
+  <data name="ValueOutOfRange" xml:space="preserve">
+    <value>Enter {2} from {0} to {1}.</value>
+  </data>
+  <data name="EnterGsBucketPrefixInVertexBatchBucket" xml:space="preserve">
+    <value>Enter gs://bucket/prefix in vertex.batchBucket.</value>
+  </data>
+  <data name="EnterInputAndOutputPricesForThisModel" xml:space="preserve">
+    <value>Enter input and output prices for this model at the current endpoint. Enter 0 for free local models. To disable the cost limit, set it to 0 in Settings and omit --max-cost.</value>
+  </data>
+  <data name="EnterTheBaseUrlForTheOpenAICompatibleEndpoint" xml:space="preserve">
+    <value>Enter the BaseUrl for the OpenAI-compatible endpoint.</value>
+  </data>
+  <data name="EnterTheModelName" xml:space="preserve">
+    <value>Enter the {0}model name. {1}</value>
+  </data>
+  <data name="EstimatedCost" xml:space="preserve">
+    <value>Estimated cost: ${0:0.####}</value>
+  </data>
+  <data name="ExecutableNotFound" xml:space="preserve">
+    <value>Executable not found</value>
+  </data>
+  <data name="ExecutableNotFound2" xml:space="preserve">
+    <value>Executable not found: {0}</value>
+  </data>
+  <data name="ExistingBatchesHaveUnknownCostsAndNoEstimate" xml:space="preserve">
+    <value>Existing batches have unknown costs and no estimate. Cannot verify the remaining budget. Submission stopped.</value>
+  </data>
+  <data name="ExpectedRouteFormat" xml:space="preserve">
+    <value>Expected route format: {0}</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ExportAgain" xml:space="preserve">
+    <value>Export again</value>
+  </data>
+  <data name="ExportCanceled2" xml:space="preserve">
+    <value>Export canceled.</value>
+  </data>
+  <data name="ExternalPreviewFallback" xml:space="preserve">
+    <value>{0} Switched to an external mpv window.</value>
+  </data>
+  <data name="ExternalToolTimedOut" xml:space="preserve">
+    <value>External tool timed out</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Failed: {0}</value>
+  </data>
+  <data name="FfmpegDecodingFailed" xml:space="preserve">
+    <value>ffmpeg decoding failed: {0}</value>
+  </data>
+  <data name="FfmpegExitedWithCode" xml:space="preserve">
+    <value>ffmpeg exited with code {0}: {1}</value>
+  </data>
+  <data name="FfmpegWaveformDecodingFailed" xml:space="preserve">
+    <value>ffmpeg waveform decoding failed ({0}): {1}</value>
+  </data>
+  <data name="FfprobeExitedWithCode" xml:space="preserve">
+    <value>ffprobe exited with code {0}: {1}</value>
+  </data>
+  <data name="FlexMayTakeSeveralMinutes" xml:space="preserve">
+    <value>. Flex may take several minutes</value>
+  </data>
+  <data name="ForOpenAICompatibleReasoningEffortLeaveBlankOr" xml:space="preserve">
+    <value>For OpenAI-compatible reasoning effort, leave blank or select minimal, low, medium or high.</value>
+  </data>
+  <data name="ForOpenRouterReasoningEffortLeaveBlankOrSelect" xml:space="preserve">
+    <value>For OpenRouter reasoning effort, leave blank or select minimal, low, medium or high.</value>
+  </data>
+  <data name="FoundAt" xml:space="preserve">
+    <value>Found {0} {1} at {2}.</value>
+  </data>
+  <data name="GCSReturnedAnObjectOutsideTheOutputPrefix" xml:space="preserve">
+    <value>GCS returned an object outside the output prefix.</value>
+  </data>
+  <data name="GenerationBlocked" xml:space="preserve">
+    <value>Generation blocked</value>
+  </data>
+  <data name="GlossaryChangedHint" xml:space="preserve">
+    <value>The glossary has changed. {0}. You can also retranslate only the affected cues on the Glossary page</value>
+  </data>
+  <data name="ICUCouldNotOpenTheJapaneseDictionary" xml:space="preserve">
+    <value>ICU could not open the Japanese dictionary</value>
+  </data>
+  <data name="ICUWordSegmentationIsUnavailableUsingParticleAnd" xml:space="preserve">
+    <value>ICU word segmentation is unavailable. Using particle and kana/kanji boundary rules.</value>
+  </data>
+  <data name="IncompletePCMData" xml:space="preserve">
+    <value>Incomplete PCM data.</value>
+  </data>
+  <data name="IncompletePCMSample" xml:space="preserve">
+    <value>Incomplete PCM sample</value>
+  </data>
+  <data name="IncompleteTranslationsInThisBatchTheOriginalTranslations" xml:space="preserve">
+    <value>Incomplete translations in this batch: {0}. The original translations were kept.</value>
+  </data>
+  <data name="Initialize" xml:space="preserve">
+    <value>initialize</value>
+  </data>
+  <data name="UpstreamChanged" xml:space="preserve">
+    <value>Inputs or results changed starting at {0}. Later stages need the updated results</value>
+  </data>
+  <data name="InvalidAPIKeyFormatSetItAgain" xml:space="preserve">
+    <value>Invalid {0} API key format. Set it again.</value>
+  </data>
+  <data name="InvalidConfiguredVertexProjectID" xml:space="preserve">
+    <value>Invalid configured Vertex project ID.</value>
+  </data>
+  <data name="InvalidDPAPICiphertextSetTheAPIKeyAgain" xml:space="preserve">
+    <value>Invalid DPAPI ciphertext. Set the API key again.</value>
+  </data>
+  <data name="InvalidGCSBucketOrObjectName" xml:space="preserve">
+    <value>Invalid GCS bucket or object name.</value>
+  </data>
+  <data name="InvalidLocalBatchState" xml:space="preserve">
+    <value>Invalid local batch state.</value>
+  </data>
+  <data name="InvalidOpenAICompatibleAPIKeyFormat" xml:space="preserve">
+    <value>Invalid OpenAI-compatible API key format.</value>
+  </data>
+  <data name="InvalidSegmentationSettings" xml:space="preserve">
+    <value>Invalid segmentation settings.</value>
+  </data>
+  <data name="InvalidServiceAccountProjectIDOrEmail" xml:space="preserve">
+    <value>Invalid service account project ID or email.</value>
+  </data>
+  <data name="InvalidToolPath" xml:space="preserve">
+    <value>Invalid tool path</value>
+  </data>
+  <data name="InvalidVertexBatchLocation" xml:space="preserve">
+    <value>Invalid vertex.batchLocation.</value>
+  </data>
+  <data name="InvalidVertexJobCount" xml:space="preserve">
+    <value>Invalid Vertex job count: {0}.</value>
+  </data>
+  <data name="InvalidVertexJobResourceName" xml:space="preserve">
+    <value>Invalid Vertex job resource name.</value>
+  </data>
+  <data name="InvalidVertexProjectID" xml:space="preserve">
+    <value>Invalid Vertex project ID</value>
+  </data>
+  <data name="InvalidVertexProjectIDOrTokenCheckThe" xml:space="preserve">
+    <value>Invalid Vertex project ID or token. Check the service account settings.</value>
+  </data>
+  <data name="IsAvailableOnlyWithAIStudio" xml:space="preserve">
+    <value>{0} is available only with AI Studio.</value>
+  </data>
+  <data name="IssueSeparator" xml:space="preserve">
+    <value>; </value>
+  </data>
+  <data name="JobHasNotBeenSubmitted" xml:space="preserve">
+    <value>Job {0} has not been submitted.</value>
+  </data>
+  <data name="LibMpvLoadTimeout" xml:space="preserve">
+    <value>Timed out waiting for libmpv to load the video. {0}</value>
+  </data>
+  <data name="Libmpv2" xml:space="preserve">
+    <value>{0}libmpv {1} · {2}: {3}</value>
+  </data>
+  <data name="LibmpvClientAPIVersionIsMajorVersionIs" xml:space="preserve">
+    <value>libmpv client API version is {0}. Major version 2 is required.</value>
+  </data>
+  <data name="LibmpvClosed" xml:space="preserve">
+    <value>libmpv closed.</value>
+  </data>
+  <data name="LibmpvEventQueueOverflow" xml:space="preserve">
+    <value>libmpv event queue overflow.</value>
+  </data>
+  <data name="LibmpvOperationFailed" xml:space="preserve">
+    <value>libmpv operation {0} failed: {1} ({2})</value>
+  </data>
+  <data name="LibmpvPlaybackFailed" xml:space="preserve">
+    <value>libmpv playback failed: {0}{1}</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="LiteralValue" xml:space="preserve">
+    <value>literal value</value>
+  </data>
+  <data name="LoadedServiceAccountForProject" xml:space="preserve">
+    <value>Loaded service account {1} for project {0}.</value>
+  </data>
+  <data name="LocalBatchProcessingCanceledUseBatchResumeMissing" xml:space="preserve">
+    <value>Local batch processing canceled. Use --batch --resume-missing to translate missing items or --force to retranslate everything.</value>
+  </data>
+  <data name="LocalBatchResumptionCanceled" xml:space="preserve">
+    <value>Local batch resumption canceled.</value>
+  </data>
+  <data name="MaximumDurationMustBeAtLeastTheMinimum" xml:space="preserve">
+    <value>Maximum duration must be at least the minimum duration.</value>
+  </data>
+  <data name="MissingAPIKeyReference" xml:space="preserve">
+    <value>Missing API key reference</value>
+  </data>
+  <data name="MissingCuesToTranslate" xml:space="preserve">
+    <value>Missing cues to translate: {0}</value>
+  </data>
+  <data name="MissingOutputInfoGcsOutputDirectoryCannotCheckForMissingShards" xml:space="preserve">
+    <value>Missing outputInfo.gcsOutputDirectory. Cannot check for missing shards. Objects were kept and translation is paused.</value>
+  </data>
+  <data name="MissingOutputShardsCloudRequestsUniqueLocalMatches" xml:space="preserve">
+    <value>Missing output shards. Cloud requests: {0}. Unique local matches: {1}. Unmatched rows: {2}. Cloud objects and local copies were kept. Run collection again to resume.</value>
+  </data>
+  <data name="MissingRecentVideo" xml:space="preserve">
+    <value>{0} · Video moved or deleted</value>
+  </data>
+  <data name="ModelDoesNotSupportReasoningEffortUseLOW" xml:space="preserve">
+    <value>Model {0} does not support reasoning effort {1}. Use LOW, MEDIUM or HIGH.</value>
+  </data>
+  <data name="ModelFinishError" xml:space="preserve">
+    <value>The model did not finish normally: {0}</value>
+  </data>
+  <data name="ModelHttpError" xml:space="preserve">
+    <value>The model returned HTTP {0}: {1}</value>
+  </data>
+  <data name="ModelNetworkError" xml:space="preserve">
+    <value>Model network error</value>
+  </data>
+  <data name="ModelRequestTimedOut" xml:space="preserve">
+    <value>Model request timed out</value>
+  </data>
+  <data name="MpvClosedDuringStartup" xml:space="preserve">
+    <value>mpv closed during startup.</value>
+  </data>
+  <data name="MpvCommandFailed" xml:space="preserve">
+    <value>mpv command failed: {0}</value>
+  </data>
+  <data name="MpvExecutableFolder" xml:space="preserve">
+    <value>mpv executable folder</value>
+  </data>
+  <data name="MpvExitedEarly" xml:space="preserve">
+    <value>mpv exited early ({0}): {1}</value>
+  </data>
+  <data name="MpvIsDisconnected" xml:space="preserve">
+    <value>mpv is disconnected.</value>
+  </data>
+  <data name="MpvNetAppPaths" xml:space="preserve">
+    <value>mpv.net ({0} App Paths)</value>
+  </data>
+  <data name="MpvNetInstallationFolder" xml:space="preserve">
+    <value>mpv.net installation folder</value>
+  </data>
+  <data name="MpvNetSource" xml:space="preserve">
+    <value>mpv.net ({0})</value>
+  </data>
+  <data name="MpvNetUninstallRecord" xml:space="preserve">
+    <value>mpv.net ({0} uninstall record)</value>
+  </data>
+  <data name="MultipleJobsNamedWereFoundRecoveryIsAmbiguous" xml:space="preserve">
+    <value>Multiple jobs named {0} were found. Recovery is ambiguous.</value>
+  </data>
+  <data name="NetworkError" xml:space="preserve">
+    <value>Network error</value>
+  </data>
+  <data name="NewProject" xml:space="preserve">
+    <value>New project</value>
+  </data>
+  <data name="NoAPIKeyConfiguredForThisEndpointLocal" xml:space="preserve">
+    <value>No API key configured for this endpoint. Local services can work without one.</value>
+  </data>
+  <data name="NoAudioAvailableExtractTheAudioFirst" xml:space="preserve">
+    <value>No audio available. Extract the audio first.</value>
+  </data>
+  <data name="NoAudioSamples" xml:space="preserve">
+    <value>No audio samples.</value>
+  </data>
+  <data name="NoModelPriceIsAvailableToEnforceThe" xml:space="preserve">
+    <value>No model price is available to enforce the cost limit</value>
+  </data>
+  <data name="NoSubtitles" xml:space="preserve">
+    <value>No subtitles.</value>
+  </data>
+  <data name="NoVBatchHistoryIsAvailableToResume" xml:space="preserve">
+    <value>No v2 batch history is available to resume missing items.</value>
+  </data>
+  <data name="NoValidBatchPriceIsAvailableToVerify" xml:space="preserve">
+    <value>No valid batch price is available to verify the budget.</value>
+  </data>
+  <data name="NoVerifiableCompletionCounts" xml:space="preserve">
+    <value>  No verifiable completion counts.</value>
+  </data>
+  <data name="NoWaitRequiresBatchTranslation" xml:space="preserve">
+    <value>--no-wait requires batch translation.</value>
+  </data>
+  <data name="NotConfigured" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="NotSet" xml:space="preserve">
+    <value>not set</value>
+  </data>
+  <data name="Observe" xml:space="preserve">
+    <value>observe {0}</value>
+  </data>
+  <data name="ObtainedAVertexAccessTokenAndVerifiedThe" xml:space="preserve">
+    <value>Obtained a Vertex access token and verified the project ID against the service account ({0}).</value>
+  </data>
+  <data name="ObtainedAnAccessTokenTheConfiguredProjectDiffers" xml:space="preserve">
+    <value>Obtained an access token. The configured project {0} differs from the account’s project {1}. Verify cross-project permissions.</value>
+  </data>
+  <data name="OnlyARoundWithTheSpecifiedDisplayName" xml:space="preserve">
+    <value>Only a round with the specified display name and an unconfirmed creation result can be abandoned.</value>
+  </data>
+  <data name="OpenAICompatibleModelPricesMustBeNonnegative" xml:space="preserve">
+    <value>OpenAI-compatible model prices must be nonnegative.</value>
+  </data>
+  <data name="OpenAICompatibleSettingsMustBeAJSONObject" xml:space="preserve">
+    <value>OpenAI-compatible settings must be a JSON object</value>
+  </data>
+  <data name="OpenAVideoFirst" xml:space="preserve">
+    <value>Open a video first.</value>
+  </data>
+  <data name="OpenRouterKeyUnavailable" xml:space="preserve">
+    <value>OpenRouter API key unavailable. {0}</value>
+  </data>
+  <data name="OpenaiModelEffortOpenrouterModelEffortOrProvider" xml:space="preserve">
+    <value>openai:&lt;model&gt;[#&lt;effort&gt;], openrouter:&lt;model&gt;[#&lt;effort&gt;] or provider:model[:level[:tier]]</value>
+  </data>
+  <data name="OverlapsThePreviousCue" xml:space="preserve">
+    <value>Overlaps the previous cue</value>
+  </data>
+  <data name="Path" xml:space="preserve">
+    <value>path {0}</value>
+  </data>
+  <data name="PlaceTheCursorInsideTheSourceTextBoth" xml:space="preserve">
+    <value>Place the cursor inside the source text. Both parts need text and enough display time.</value>
+  </data>
+  <data name="PlayerDisconnected" xml:space="preserve">
+    <value>Player disconnected.</value>
+  </data>
+  <data name="PlayerHostMismatch" xml:space="preserve">
+    <value>Player host mismatch.</value>
+  </data>
+  <data name="PlayerNotFoundSelectMpvExeOrMpvnet" xml:space="preserve">
+    <value>Player not found. Select mpv.exe or mpvnet.exe in Settings.</value>
+  </data>
+  <data name="PollingCountsDecreasedPreviousCountsWereKeptCleanup" xml:space="preserve">
+    <value>Polling counts decreased. Previous counts were kept. Cleanup and translation are paused.</value>
+  </data>
+  <data name="PossibleTranscriptionErrorReviewTheSource" xml:space="preserve">
+    <value>Possible transcription error. Review the source</value>
+  </data>
+  <data name="PresetChanged" xml:space="preserve">
+    <value>Preset changed</value>
+  </data>
+  <data name="PriceAndAPIKeyGroupsMustUseNormalized" xml:space="preserve">
+    <value>Price and API key groups must use normalized endpoint URLs.</value>
+  </data>
+  <data name="ProcessingInTheCloud" xml:space="preserve">
+    <value>Processing in the cloud</value>
+  </data>
+  <data name="ProcessingInTheCloudMinutesElapsed" xml:space="preserve">
+    <value>Processing in the cloud · Minutes elapsed: {0}</value>
+  </data>
+  <data name="ProjectContentChangedConfirmTheProcessingStepsAgain" xml:space="preserve">
+    <value>Project content changed. Confirm the processing steps again.</value>
+  </data>
+  <data name="ProjectContentChangedDuringRetranslationGlossaryChangesAre" xml:space="preserve">
+    <value>Project content changed during retranslation. Glossary changes are pending. Reload to continue.</value>
+  </data>
+  <data name="ProjectOptionsOrTheVideoReferenceChangedDuring" xml:space="preserve">
+    <value>Project options or the video reference changed during retranslation. Confirm again.</value>
+  </data>
+  <data name="PromptNotFound" xml:space="preserve">
+    <value>Prompt {0} not found</value>
+  </data>
+  <data name="Read" xml:space="preserve">
+    <value>read {0}</value>
+  </data>
+  <data name="ReadFromTheEnvironmentVariable" xml:space="preserve">
+    <value>Read from the {0} environment variable.</value>
+  </data>
+  <data name="ReadingSpeedCharsSecLimit" xml:space="preserve">
+    <value>Reading speed: {0:0.0} chars/sec (limit {1})</value>
+  </data>
+  <data name="RecentDateFormat" xml:space="preserve">
+    <value>MMM dd HH:mm</value>
+  </data>
+  <data name="Redacted" xml:space="preserve">
+    <value>[redacted]</value>
+  </data>
+  <data name="RedactedField" xml:space="preserve">
+    <value>$1[redacted]</value>
+  </data>
+  <data name="RedactedQuery" xml:space="preserve">
+    <value>$1?[redacted]</value>
+  </data>
+  <data name="RequestCanceled" xml:space="preserve">
+    <value>Request canceled</value>
+  </data>
+  <data name="RequestTimeoutMustBeSecondsConcurrencyMustBe" xml:space="preserve">
+    <value>Request timeout must be 1–86400 seconds. Concurrency must be 1–64.</value>
+  </data>
+  <data name="ResumeAt" xml:space="preserve">
+    <value>Resume at {0}</value>
+  </data>
+  <data name="ResumeAudioExtraction" xml:space="preserve">
+    <value>Resume audio extraction</value>
+  </data>
+  <data name="RetranslateTheEntireVideoAndKeepManuallyEdited" xml:space="preserve">
+    <value>Retranslate the entire video and keep manually edited translations. {0}.</value>
+  </data>
+  <data name="RetranslatedKeptEditsMadeDuringProcessing" xml:space="preserve">
+    <value>Retranslated: {0}. Kept edits made during processing: {1}</value>
+  </data>
+  <data name="RetranslationCanceled" xml:space="preserve">
+    <value>Retranslation canceled</value>
+  </data>
+  <data name="RetranslationFailed" xml:space="preserve">
+    <value>Retranslation failed: {0}</value>
+  </data>
+  <data name="ReusedExistingResults" xml:space="preserve">
+    <value>Reused existing results</value>
+  </data>
+  <data name="ReviewTheTranslation" xml:space="preserve">
+    <value>Review the translation</value>
+  </data>
+  <data name="RoundJobEstimatedCost" xml:space="preserve">
+    <value>Round {0}, job {1}. Estimated cost: {2}.</value>
+  </data>
+  <data name="RoundWasAbandoned" xml:space="preserve">
+    <value>Round {0} was abandoned.</value>
+  </data>
+  <data name="BatchBudgetExceeded" xml:space="preserve">
+    <value>Round {0} would cost an estimated ${1:F6}. Including previous costs, this exceeds the ${2} budget. Submission stopped.</value>
+  </data>
+  <data name="RouteUsesEndpointTheCurrentEndpointIsApply" xml:space="preserve">
+    <value>Route {0} uses endpoint {1}. The current endpoint is {2}. Apply the models from Settings on the Project page or switch back to the original endpoint.</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>run {0}</value>
+  </data>
+  <data name="RunSegmentationForTheCurrentVideoFirst" xml:space="preserve">
+    <value>Run segmentation for the current video first.</value>
+  </data>
+  <data name="RunningSegmentationAgainWillReplaceManualEditsIn" xml:space="preserve">
+    <value>{0}. Running segmentation again will replace manual edits in Review: {1}</value>
+  </data>
+  <data name="SaveKeysUsingEnvironmentVariableReferencesOrDPAPI" xml:space="preserve">
+    <value>Save keys using environment variable references or DPAPI ciphertext</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segment</value>
+  </data>
+  <data name="SegmentationPromptNotFound" xml:space="preserve">
+    <value>Segmentation prompt {0} not found</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>Segments: {0} / {1}</value>
+  </data>
+  <data name="SelectAValidStructuredOutputFormat" xml:space="preserve">
+    <value>Select a valid structured output format.</value>
+  </data>
+  <data name="SelectAdjacentCuesThatCanBeMerged" xml:space="preserve">
+    <value>Select adjacent cues that can be merged.</value>
+  </data>
+  <data name="SelectExistingCueIDs" xml:space="preserve">
+    <value>Select existing cue IDs.</value>
+  </data>
+  <data name="SelectMpvnetExeForExternalPreviewMpvnetCom" xml:space="preserve">
+    <value>Select mpvnet.exe for external preview. mpvnet.com is a console launcher.</value>
+  </data>
+  <data name="ServiceAccountFileNotFoundChooseAJSON" xml:space="preserve">
+    <value>Service account file not found. Choose a JSON file or set GOOGLE_APPLICATION_CREDENTIALS.</value>
+  </data>
+  <data name="ServiceTierMustBeStandardFlexOrPriority" xml:space="preserve">
+    <value>Service tier must be Standard, Flex or Priority.</value>
+  </data>
+  <data name="ServiceTierPriceMultipliersMustBePositive" xml:space="preserve">
+    <value>Service tier price multipliers must be positive.</value>
+  </data>
+  <data name="Set" xml:space="preserve">
+    <value>set {0}</value>
+  </data>
+  <data name="KeySet" xml:space="preserve">
+    <value>set</value>
+  </data>
+  <data name="SetOption" xml:space="preserve">
+    <value>set option {0}</value>
+  </data>
+  <data name="SettingsMustBeAJSONObject" xml:space="preserve">
+    <value>Settings must be a JSON object</value>
+  </data>
+  <data name="ShowingOfCues" xml:space="preserve">
+    <value>Cues shown: {0:N0} of {1:N0}</value>
+  </data>
+  <data name="SiliconFlow" xml:space="preserve">
+    <value>SiliconFlow</value>
+  </data>
+  <data name="SomeCuesFailedValidationAndRetainSourcePlaceholders" xml:space="preserve">
+    <value>Some cues failed validation and retain source placeholders. Use --batch --resume-missing to retry only missing items.</value>
+  </data>
+  <data name="SomeEntriesHaveNoValidTranslationGlossaryChanges" xml:space="preserve">
+    <value>Some entries have no valid translation. Glossary changes are still pending.</value>
+  </data>
+  <data name="SomeGlossaryRetranslationsAreStillMissing" xml:space="preserve">
+    <value>Some glossary retranslations are still missing.</value>
+  </data>
+  <data name="SomeMergedCuesWereUntranslatedTheTranslationIs" xml:space="preserve">
+    <value>Some merged cues were untranslated. The translation is incomplete</value>
+  </data>
+  <data name="SourceLanguageChanged" xml:space="preserve">
+    <value>Source language changed</value>
+  </data>
+  <data name="StageExtract" xml:space="preserve">
+    <value>Extract audio</value>
+  </data>
+  <data name="StageTranscribe" xml:space="preserve">
+    <value>Transcribe</value>
+  </data>
+  <data name="StageVad" xml:space="preserve">
+    <value>Detect speech</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="StartMustBeAtOrAfterZeroAnd" xml:space="preserve">
+    <value>Start must be at or after zero and before the end. End must be within the video duration.</value>
+  </data>
+  <data name="StartProcessing" xml:space="preserve">
+    <value>Start processing</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="StoppedAt" xml:space="preserve">
+    <value>Stopped at {0}</value>
+  </data>
+  <data name="SubmissionIsUnconfirmedInTheVertexConsoleVerify" xml:space="preserve">
+    <value>Submission is unconfirmed. In the Vertex console, verify that no job named {0} exists before running v2s batch abandon &lt;video&gt; --job {1} --confirmed-absent.</value>
+  </data>
+  <data name="SubscribeToLogs" xml:space="preserve">
+    <value>subscribe to logs</value>
+  </data>
+  <data name="SubtitleColorsMustUseRRGGBB" xml:space="preserve">
+    <value>Subtitle colors must use #RRGGBB: {0}</value>
+  </data>
+  <data name="SubtitleInputsChangedDuringCollectionTheSupplementalRound" xml:space="preserve">
+    <value>Subtitle inputs changed during collection. The supplemental round was not submitted.</value>
+  </data>
+  <data name="SubtitleInputsChangedRunBatchTranslationAgain" xml:space="preserve">
+    <value>Subtitle inputs changed. Run batch translation again.</value>
+  </data>
+  <data name="SubtitlesChangedAfterTranslationExportStoppedRunV" xml:space="preserve">
+    <value>Subtitles changed after translation. Export stopped. Run v2s export separately to export the edited subtitles.</value>
+  </data>
+  <data name="SucceededFailed" xml:space="preserve">
+    <value>{0}  {1}  Succeeded: {2}  Failed: {3}</value>
+  </data>
+  <data name="Synopsis2" xml:space="preserve">
+    <value>Synopsis</value>
+  </data>
+  <data name="System" xml:space="preserve">
+    <value>system</value>
+  </data>
+  <data name="TargetLanguageChanged" xml:space="preserve">
+    <value>Target language changed</value>
+  </data>
+  <data name="TermNotes" xml:space="preserve">
+    <value>Term {0} notes</value>
+  </data>
+  <data name="TermTranslation" xml:space="preserve">
+    <value>Term {0} translation</value>
+  </data>
+  <data name="InvalidAiStudioKey" xml:space="preserve">
+    <value>The AI Studio API key is missing or invalid. Set GEMINI_API_KEY or configure a valid key reference in aiStudio.apiKey.</value>
+  </data>
+  <data name="TheAIStudioModelIDIsMissingOr" xml:space="preserve">
+    <value>The AI Studio model ID is missing or contains invalid characters.</value>
+  </data>
+  <data name="TheAudioChangedWhileGeneratingTheWaveformReload" xml:space="preserve">
+    <value>The audio changed while generating the waveform. Reload to continue.</value>
+  </data>
+  <data name="TheAudioHasNotBeenExtractedForThe" xml:space="preserve">
+    <value>The audio has not been extracted for the current track. Extract it and reload.</value>
+  </data>
+  <data name="TheCostLimitIsZeroModelRequestsAre" xml:space="preserve">
+    <value>The cost limit is zero. Model requests are disabled.</value>
+  </data>
+  <data name="TheCostLimitIsZeroPaidTranscriptionRequests" xml:space="preserve">
+    <value>The cost limit is zero. Paid transcription requests are disabled.</value>
+  </data>
+  <data name="TheCurrentWindowsAccountCanDecryptTheSaved" xml:space="preserve">
+    <value>The current Windows account can decrypt the saved API key.</value>
+  </data>
+  <data name="TheCurrentWindowsAccountCannotAccessTheDPAPI" xml:space="preserve">
+    <value>The current Windows account cannot access the DPAPI key. Set the API key again.</value>
+  </data>
+  <data name="TheCurrentWindowsAccountCannotDecryptTheAPI" xml:space="preserve">
+    <value>The current Windows account cannot decrypt the API key. Save it again.</value>
+  </data>
+  <data name="TheEJobNeedsManualHandlingInspectIt" xml:space="preserve">
+    <value>The 1e.3 job needs manual handling. Inspect it with v2s batch status &lt;video&gt; --job &lt;name&gt; or cancel it with v2s batch cancel &lt;video&gt; --job &lt;name&gt;. Once verified, run translate --batch --force to retranslate everything.</value>
+  </data>
+  <data name="TheEchoedLabelAndUserPayloadDisagreeObjects" xml:space="preserve">
+    <value>The echoed label and user payload disagree. Objects were kept and collection is paused.</value>
+  </data>
+  <data name="TheEndpointRejectedReasoningEffortReasoningEffortWas" xml:space="preserve">
+    <value>The endpoint rejected reasoning_effort. Reasoning effort was omitted for this request.</value>
+  </data>
+  <data name="TheEndpointURLCannotContainQueryParametersEnter" xml:space="preserve">
+    <value>The endpoint URL cannot contain query parameters (?…). Enter the API key in the key field.</value>
+  </data>
+  <data name="TheEnvironmentVariableIsNotSetSetIt" xml:space="preserve">
+    <value>The {0} environment variable is not set. Set it and restart the app.</value>
+  </data>
+  <data name="TheGCSObjectHasNoValidGenerationProcessing" xml:space="preserve">
+    <value>The GCS object has no valid generation. Processing stopped.</value>
+  </data>
+  <data name="TheGCSPathInTheBatchStateDoes" xml:space="preserve">
+    <value>The GCS path in the batch state does not belong to this job.</value>
+  </data>
+  <data name="TheHardLimitMustBeAtLeastThe" xml:space="preserve">
+    <value>The hard limit must be at least the soft limit.</value>
+  </data>
+  <data name="TheJSONContentIsEmpty" xml:space="preserve">
+    <value>The JSON content is empty</value>
+  </data>
+  <data name="TheLibmpvPathMustPointToADLL" xml:space="preserve">
+    <value>The libmpv path must point to a DLL, installation folder or mpvnet.exe ({0}).</value>
+  </data>
+  <data name="TheLocalBatchInputSizeChangedSubmissionStopped" xml:space="preserve">
+    <value>The local batch input size changed. Submission stopped.</value>
+  </data>
+  <data name="TheLocalReceiptAndRoundArchiveNeededTo" xml:space="preserve">
+    <value>The local receipt and round archive needed to verify the old batch translation are missing. Restore the project’s batch folder. Use v2s export to export existing subtitles.</value>
+  </data>
+  <data name="TheLocalServiceUsesAccessWithoutAnAPI" xml:space="preserve">
+    <value>The local service uses access without an API key.</value>
+  </data>
+  <data name="TheMediaIsTooShortForAllRequired" xml:space="preserve">
+    <value>The media is too short for all required groups and minimum frame gaps.</value>
+  </data>
+  <data name="TheModelDeclinedToGenerateContent" xml:space="preserve">
+    <value>The model declined to generate content ({0})</value>
+  </data>
+  <data name="TheModelListIsMissingTheDataArray" xml:space="preserve">
+    <value>The model list is missing the data array.</value>
+  </data>
+  <data name="TheModelOutputDoesNotMatchTheRequested" xml:space="preserve">
+    <value>The model output does not match the requested JSON structure</value>
+  </data>
+  <data name="TheModelReachedTheOutputTokenLimit" xml:space="preserve">
+    <value>The model reached the output token limit</value>
+  </data>
+  <data name="TheMpvPipeClosed" xml:space="preserve">
+    <value>The mpv pipe closed.</value>
+  </data>
+  <data name="TheOldInputLacksAnUploadGenerationThe" xml:space="preserve">
+    <value>The old input lacks an upload generation. The cloud object was kept.</value>
+  </data>
+  <data name="TheOldManifestLacksAConfirmedJobName" xml:space="preserve">
+    <value>The old manifest lacks a confirmed job name. Check the console manually.</value>
+  </data>
+  <data name="TheOpenAICompatibleEndpointBaseUrlIsEmpty" xml:space="preserve">
+    <value>The OpenAI-compatible endpoint BaseUrl is empty.</value>
+  </data>
+  <data name="TheOpenAICompatibleEndpointRequiresAnHTTPOr" xml:space="preserve">
+    <value>The OpenAI-compatible endpoint requires an HTTP or HTTPS URL without a username, password or fragment.</value>
+  </data>
+  <data name="InvalidOpenRouterKey" xml:space="preserve">
+    <value>The OpenRouter API key is missing or invalid</value>
+  </data>
+  <data name="TheOutExtensionMustMatchFormatYouCan" xml:space="preserve">
+    <value>The --out extension must match --format. You can also specify a directory.</value>
+  </data>
+  <data name="TheOutputDirectoryReturnedByVertexIsOutside" xml:space="preserve">
+    <value>The output directory returned by Vertex is outside this job’s prefix.</value>
+  </data>
+  <data name="TheOutputSubtitlePathMatchesTheInputVideo" xml:space="preserve">
+    <value>The output subtitle path matches the input video. Choose a different --out path.</value>
+  </data>
+  <data name="ThePreviousFileWasSavedAt" xml:space="preserve">
+    <value> The previous file was saved at “{0}”.</value>
+  </data>
+  <data name="ThePreviousJobSInputsChangedItsResults" xml:space="preserve">
+    <value>The previous job’s inputs changed. Its results are obsolete. To cancel it separately, run v2s batch cancel &lt;video&gt; --job {0}</value>
+  </data>
+  <data name="TheProjectInThisFolderBelongsToAnother" xml:space="preserve">
+    <value>The project in this folder belongs to another video</value>
+  </data>
+  <data name="TheProjectRootFolderIsNotWritableChoose" xml:space="preserve">
+    <value>The project root folder is not writable. Choose a folder with write access.</value>
+  </data>
+  <data name="TheProjectRootFolderIsWritable" xml:space="preserve">
+    <value>The project root folder is writable.</value>
+  </data>
+  <data name="TheQueryReturnedADifferentVertexJobName" xml:space="preserve">
+    <value>The query returned a different Vertex job name.</value>
+  </data>
+  <data name="TheReferenceFileChangedRepeatedlyAnotherVersionWas" xml:space="preserve">
+    <value>The reference file changed repeatedly. Another version was saved at {0}.</value>
+  </data>
+  <data name="TheReferenceFileChangedRepeatedlyTheDisplacedExternal" xml:space="preserve">
+    <value>The reference file changed repeatedly. The displaced external version was saved at {0}.</value>
+  </data>
+  <data name="TheReferenceRequiredToVerifyJobIdentityIs" xml:space="preserve">
+    <value>The reference required to verify job identity is missing. Cannot resume.</value>
+  </data>
+  <data name="TheReferenceWasEditedElsewhereReloadToContinue" xml:space="preserve">
+    <value>The reference was edited elsewhere. Reload to continue.</value>
+  </data>
+  <data name="InsufficientBudget" xml:space="preserve">
+    <value>The remaining budget cannot cover the next model request</value>
+  </data>
+  <data name="TheRouteFormatIsModelEffortSelectMINIMAL" xml:space="preserve">
+    <value>The {0}route format is {1}:&lt;model&gt;[#&lt;effort&gt;]. Select MINIMAL, LOW, MEDIUM or HIGH for reasoning effort.</value>
+  </data>
+  <data name="TheServiceAccountLacksAProjectIDEmail" xml:space="preserve">
+    <value>The service account lacks a project ID, email or private key. Choose another credentials file.</value>
+  </data>
+  <data name="TheServiceAccountSAiplatformBatchPredictionJobsCancelPermission" xml:space="preserve">
+    <value>the service account’s aiplatform.batchPredictionJobs.cancel permission</value>
+  </data>
+  <data name="TheServiceAccountSAiplatformBatchPredictionJobsGetPermission" xml:space="preserve">
+    <value>the service account’s aiplatform.batchPredictionJobs.get permission</value>
+  </data>
+  <data name="TheServiceAccountSAiplatformBatchPredictionJobsListPermission" xml:space="preserve">
+    <value>the service account’s aiplatform.batchPredictionJobs.list permission. {0}</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsCreatePermission" xml:space="preserve">
+    <value>the service account’s storage.objects.create permission for input objects</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsDeletePermission" xml:space="preserve">
+    <value>the service account’s storage.objects.delete permission for this job’s objects</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsGetPermission" xml:space="preserve">
+    <value>the service account’s storage.objects.get permission for input metadata</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsGetPermission2" xml:space="preserve">
+    <value>the service account’s storage.objects.get permission for output objects</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsListPermission" xml:space="preserve">
+    <value>the service account’s storage.objects.list permission for the bucket</value>
+  </data>
+  <data name="TheSpecifiedLibmpvDoesNotExist" xml:space="preserve">
+    <value>The specified libmpv does not exist ({0}).</value>
+  </data>
+  <data name="TheSpeechModelNameIsEmptyOrInvalid" xml:space="preserve">
+    <value>The speech model name is empty or invalid</value>
+  </data>
+  <data name="TheSpeechRequestFailedAfterRetrying" xml:space="preserve">
+    <value>The speech request failed after retrying ({0})</value>
+  </data>
+  <data name="TheSpeechRequestTimedOutTwiceInA" xml:space="preserve">
+    <value>The speech request timed out twice in a row</value>
+  </data>
+  <data name="TheSpeechResponseIsMissingWordsOrTimestamps" xml:space="preserve">
+    <value>The speech response is missing words or timestamps</value>
+  </data>
+  <data name="TheSpeechServiceReturnedHTTP" xml:space="preserve">
+    <value>The speech service returned HTTP {0}: {1}</value>
+  </data>
+  <data name="TheSpeechServiceReturnedInvalidTimestampedJSON" xml:space="preserve">
+    <value>The speech service returned invalid timestamped JSON</value>
+  </data>
+  <data name="TheSpeechServiceReturnedTheAudioChunkIs" xml:space="preserve">
+    <value>The speech service returned 413. The audio chunk is too large.</value>
+  </data>
+  <data name="TheSubtitlesChangedDuringTranslationAndSomeEntries" xml:space="preserve">
+    <value>The subtitles changed during translation and some entries are still missing. Check the processing plan again.</value>
+  </data>
+  <data name="TheSubtitlesContainDuplicateIDs" xml:space="preserve">
+    <value>The subtitles contain duplicate IDs.</value>
+  </data>
+  <data name="TheSubtitlesGlossaryOrProjectOptionsChangedReload" xml:space="preserve">
+    <value>The subtitles, glossary or project options changed. Reload and confirm again.</value>
+  </data>
+  <data name="TheSubtitlesWereEditedElsewhereReloadBeforeSelecting" xml:space="preserve">
+    <value>The subtitles were edited elsewhere. Reload before selecting cues to retranslate.</value>
+  </data>
+  <data name="TheUploadPathAlreadyContainsAnObjectIt" xml:space="preserve">
+    <value>The upload path already contains an object. It was kept and submission stopped. Cancel the unsubmitted round, then use --resume-missing to resume with a new path.</value>
+  </data>
+  <data name="TheVADCacheIsIncomplete" xml:space="preserve">
+    <value>The VAD cache is incomplete.</value>
+  </data>
+  <data name="TheVertexProjectRegionOrModelIDIs" xml:space="preserve">
+    <value>The Vertex project, region or model ID is missing or contains invalid characters</value>
+  </data>
+  <data name="TheVertexResponseIsMissingTheJobName" xml:space="preserve">
+    <value>The Vertex response is missing the job name.</value>
+  </data>
+  <data name="TheVertexServiceAccountCredentialsAreUnreadableOr" xml:space="preserve">
+    <value>The Vertex service account credentials are unreadable or invalid</value>
+  </data>
+  <data name="TheVertexServiceAgentSPermissionsToRead" xml:space="preserve">
+    <value>the Vertex service agent’s permissions to read input objects and list and write to the output bucket</value>
+  </data>
+  <data name="TheVideoChangedDuringAudioExtractionReopenThe" xml:space="preserve">
+    <value>The video changed during audio extraction. Reopen the project.</value>
+  </data>
+  <data name="TheVideoReferenceIsEmpty" xml:space="preserve">
+    <value>The video reference is empty.</value>
+  </data>
+  <data name="TheWindowIsClosing" xml:space="preserve">
+    <value>The window is closing.</value>
+  </data>
+  <data name="ThereIsNoResumableBatchJobForThe" xml:space="preserve">
+    <value>There is no resumable batch job for the current inputs.</value>
+  </data>
+  <data name="ThisEndpointHasNoModelListEnterThe" xml:space="preserve">
+    <value>This endpoint has no model list. Enter the model name manually.</value>
+  </data>
+  <data name="ThisFileWasNotExportedByThisProject" xml:space="preserve">
+    <value>this file was not exported by this project</value>
+  </data>
+  <data name="ThisPlayerSessionHasAlreadyStarted" xml:space="preserve">
+    <value>This player session has already started.</value>
+  </data>
+  <data name="ThisProjectHasAnUnfinishedJobInspectCollect" xml:space="preserve">
+    <value>This project has an unfinished job: {0}. Inspect, collect or cancel it before starting another job.</value>
+  </data>
+  <data name="RunCost" xml:space="preserve">
+    <value>This run: {0}</value>
+  </data>
+  <data name="ThisSubtitleFileWasEditedAfterExport" xml:space="preserve">
+    <value>this subtitle file was edited after export</value>
+  </data>
+  <data name="TimedOutConnectingToMpvOrWaitingFor" xml:space="preserve">
+    <value>Timed out connecting to mpv or waiting for the preview subtitle track.</value>
+  </data>
+  <data name="TimedOutWaitingForMpv" xml:space="preserve">
+    <value>Timed out waiting for mpv.</value>
+  </data>
+  <data name="TokenExceedsTheHardCueLengthLimitAnd" xml:space="preserve">
+    <value>Token {0} exceeds the hard cue length limit and cannot be kept intact.</value>
+  </data>
+  <data name="Tone" xml:space="preserve">
+    <value>Tone</value>
+  </data>
+  <data name="TranscribeTheVideoFirst" xml:space="preserve">
+    <value>Transcribe the video first.</value>
+  </data>
+  <data name="TranscribingChunks" xml:space="preserve">
+    <value>Transcribing chunks: {0}/{1}</value>
+  </data>
+  <data name="TranscriptionStyleMustBeVerbatimOrClean" xml:space="preserve">
+    <value>Transcription style must be verbatim or clean</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>Translate</value>
+  </data>
+  <data name="TranslationInputsChangedWhileWaitingThePreviousResults" xml:space="preserve">
+    <value>Translation inputs changed while waiting. The previous results are obsolete. Inspect the job with batch status or cancel it with batch cancel.</value>
+  </data>
+  <data name="TranslationLengthAndReadingSpeedLimitsMustBe" xml:space="preserve">
+    <value>Translation length and reading speed limits must be positive.</value>
+  </data>
+  <data name="TranslationLengthCharsLimit" xml:space="preserve">
+    <value>Translation length (characters): {0} (limit {1})</value>
+  </data>
+  <data name="TranslationModeMustBeRealtimeOrBatch" xml:space="preserve">
+    <value>translationMode must be Realtime or Batch.</value>
+  </data>
+  <data name="TranslationSplitProportionallyCheckBothParts" xml:space="preserve">
+    <value>Translation split proportionally. Check both parts.</value>
+  </data>
+  <data name="TranslationsSaved" xml:space="preserve">
+    <value>Translations saved: {0}</value>
+  </data>
+  <data name="TranslationsUseTheCurrentReference" xml:space="preserve">
+    <value>Translations use the current reference</value>
+  </data>
+  <data name="UnencryptedEndpointWarning" xml:space="preserve">
+    <value>{0} Warning: This remote endpoint uses unencrypted HTTP and could expose your API key.</value>
+  </data>
+  <data name="UnfinishedBatchesRunAgainToResumeTranslation" xml:space="preserve">
+    <value>Unfinished batches: {0}. Run again to resume translation.</value>
+  </data>
+  <data name="UnfinishedEvaluationBatches" xml:space="preserve">
+    <value>Unfinished evaluation batches: {0}.</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="UnknownIdentity" xml:space="preserve">
+    <value>unknown identity</value>
+  </data>
+  <data name="UnknownLanguageModelProvider" xml:space="preserve">
+    <value>Unknown language model provider</value>
+  </data>
+  <data name="UnknownPipelineStage" xml:space="preserve">
+    <value>Unknown pipeline stage.</value>
+  </data>
+  <data name="UnknownRequestPurpose" xml:space="preserve">
+    <value>Unknown request purpose</value>
+  </data>
+  <data name="UnknownSubtitleFormatSelectAssSrtOrBoth" xml:space="preserve">
+    <value>Unknown subtitle format. Select ass, srt or both.</value>
+  </data>
+  <data name="UnknownSubtitleLayout" xml:space="preserve">
+    <value>Unknown subtitle layout.</value>
+  </data>
+  <data name="UnknownSubtitleStyleSelectAssAnimeOrAss" xml:space="preserve">
+    <value>Unknown subtitle style “{0}”. Select ass-anime or ass-default.</value>
+  </data>
+  <data name="UnknownTool" xml:space="preserve">
+    <value>Unknown tool</value>
+  </data>
+  <data name="UnrecognizedMpvNetFileVersion" xml:space="preserve">
+    <value>Unrecognized mpv.net file version</value>
+  </data>
+  <data name="UnrecognizedVersion" xml:space="preserve">
+    <value>Unrecognized version</value>
+  </data>
+  <data name="Untranslated" xml:space="preserve">
+    <value>Untranslated</value>
+  </data>
+  <data name="UseBeforeOpenRouterReasoningEffortEGOpenrouter" xml:space="preserve">
+    <value>Use # before OpenRouter reasoning effort, e.g. openrouter:google/gemini-4-argon#medium. Only AI Studio supports service tiers. {0}</value>
+  </data>
+  <data name="UseOverwriteToConfirmOrChooseAnotherPath" xml:space="preserve">
+    <value>“{0}”: {1}. Use --overwrite to confirm or choose another path with --out.</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>user</value>
+  </data>
+  <data name="UsingTheAutomaticallyDetectedDLL" xml:space="preserve">
+    <value>{0}Using the automatically detected DLL: {1}.</value>
+  </data>
+  <data name="VerificationFailedCheckTheNetworkAndAPIKey" xml:space="preserve">
+    <value>{0} verification failed. Check the network and API key settings.</value>
+  </data>
+  <data name="VerificationFailedHTTPCheckTheAPIKeyAnd" xml:space="preserve">
+    <value>{0} verification failed (HTTP {1}). Check the API key and permissions.</value>
+  </data>
+  <data name="VerifiedTheCompletedEResultsAgainstTheLocal" xml:space="preserve">
+    <value>Verified the completed 1e.3 results against the local archive. Reusing them read-only.</value>
+  </data>
+  <data name="VerifyInTheVertexConsoleThatNoJob" xml:space="preserve">
+    <value>Verify in the Vertex console that no job with the same name exists, then specify --job &lt;display name&gt; --confirmed-absent.</value>
+  </data>
+  <data name="VersionCheckTimedOut" xml:space="preserve">
+    <value>Version check timed out</value>
+  </data>
+  <data name="VersionCommandReturnedExitCode" xml:space="preserve">
+    <value>Version command returned exit code {0}</value>
+  </data>
+  <data name="VertexBatchInputExceedsRowsOrGB" xml:space="preserve">
+    <value>Vertex batch input exceeds 200,000 rows or 1 GB.</value>
+  </data>
+  <data name="VertexBatchJobEndedUseBatchResumeMissing" xml:space="preserve">
+    <value>Vertex batch job {0} ended ({1}). {2} Use --batch --resume-missing for missing items or --force to retranslate everything.</value>
+  </data>
+  <data name="VertexBatchPollSecondsMustBePositive" xml:space="preserve">
+    <value>vertex.batchPollSeconds must be positive.</value>
+  </data>
+  <data name="VertexRequiresCredentialsWithTypeServiceAccount" xml:space="preserve">
+    <value>Vertex requires credentials with type service_account</value>
+  </data>
+  <data name="VertexServiceAccountCredentialsAreMissing" xml:space="preserve">
+    <value>Vertex service account credentials are missing</value>
+  </data>
+  <data name="VertexSettingsMustBeAJSONObject" xml:space="preserve">
+    <value>Vertex settings must be a JSON object</value>
+  </data>
+  <data name="VertexVerificationFailedCheckTheNetworkServiceAccount" xml:space="preserve">
+    <value>Vertex verification failed. Check the network, service account and system time.</value>
+  </data>
+  <data name="VideoEnded" xml:space="preserve">
+    <value>Video ended</value>
+  </data>
+  <data name="VideoFileNotFound" xml:space="preserve">
+    <value>Video file not found: {0}</value>
+  </data>
+  <data name="MissingVideoFile" xml:space="preserve">
+    <value>Video file not found</value>
+  </data>
+  <data name="VideoLoadFailed" xml:space="preserve">
+    <value>Failed to load or decode video: {0}</value>
+  </data>
+  <data name="WaitingForCloudBatchResults" xml:space="preserve">
+    <value>Waiting for cloud batch results</value>
+  </data>
+  <data name="WaitingForCloudJob" xml:space="preserve">
+    <value>Waiting for cloud job</value>
+  </data>
+  <data name="WholeFilmImpact" xml:space="preserve">
+    <value>Affects the entire video. Affected cues: {0}. Manually edited: {1}</value>
+  </data>
+</root>

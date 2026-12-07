@@ -79,11 +79,11 @@ public sealed partial class MainWindow : Window
             var host = App.Get<PipelineHost>();
             if (host.Active is { } active)
             {
-                if (!await DesktopDialogs.ShowAsync("停止处理并退出", "进度已保存，下次打开可从中断处继续。批量任务会继续在云端运行。", "停止并退出")) return;
+                if (!await DesktopDialogs.ShowAsync(AppText.Get("StopProcessingAndExit"), AppText.Get("YourProgressIsSavedYouCanResumeNext"), AppText.Get("StopAndExit"))) return;
                 host.Cancel();
                 try { await active.WaitAsync(TimeSpan.FromSeconds(5)); }
                 catch (OperationCanceledException) { }
-                catch (TimeoutException) { throw new InvalidOperationException("任务正在取消，请等待写入结束后再关闭窗口。"); }
+                catch (TimeoutException) { throw new InvalidOperationException(AppText.Get("CancellationIsInProgressWaitForThePending")); }
             }
             await CommitFocusedInputAsync();
             await App.Get<WorkspaceSettings>().FlushAsync(CancellationToken.None);
@@ -107,7 +107,7 @@ public sealed partial class MainWindow : Window
         {
             var settings = App.Get<WorkspaceSettings>();
             settings.SetClosing(false);
-            await DesktopDialogs.ShowAsync("未能关闭窗口", SettingsChecks.Redact(ex.Message, settings.Current));
+            await DesktopDialogs.ShowAsync(AppText.Get("CouldnTCloseTheWindow"), SettingsChecks.Redact(ex.Message, settings.Current));
         }
         finally
         {

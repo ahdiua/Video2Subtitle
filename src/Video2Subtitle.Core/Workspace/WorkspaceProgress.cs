@@ -10,41 +10,41 @@ public static class WorkspaceProgress
 {
     public static string Name(StageName stage) => stage switch
     {
-        StageName.Extract => "抽音", StageName.Vad => "人声检测", StageName.Transcribe => "转写",
-        StageName.Segment => "断句", StageName.Analyze => "全片分析", StageName.Translate => "翻译",
-        StageName.Export => "导出", _ => throw new ArgumentOutOfRangeException(nameof(stage))
+        StageName.Extract => Messages.StageExtract, StageName.Vad => Messages.StageVad, StageName.Transcribe => Messages.StageTranscribe,
+        StageName.Segment => Messages.Segment, StageName.Analyze => Messages.Analyze, StageName.Translate => Messages.Translate,
+        StageName.Export => Messages.Export, _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
     public static string Cost(decimal amount) => amount is > 0 and < .01m ?
         FormattableString.Invariant($"${amount:0.00##}") : FormattableString.Invariant($"${amount:F2}");
 
-    public static string RunCost(decimal amount) => $"本次 {Cost(amount)}";
+    public static string RunCost(decimal amount) => UiCulture.Format(Messages.RunCost, Cost(amount));
 
     public static StageDisplay Map(PipelineProgress value, TimeSpan? cloudWait = null)
     {
-        var state = value.Event != PipelineEvent.Ended ? WorkspaceStageState.Running : value.Message switch
+        var state = value.Event != PipelineEvent.Ended ? WorkspaceStageState.Running : value.Signal switch
         {
-            "已取消，可续跑" => WorkspaceStageState.Stopped,
-            "等待云端任务" => WorkspaceStageState.Running,
-            _ when value.Message.StartsWith("失败") => WorkspaceStageState.Failed,
+            PipelineSignal.Canceled => WorkspaceStageState.Stopped,
+            PipelineSignal.WaitingForCloud => WorkspaceStageState.Running,
+            PipelineSignal.Failed => WorkspaceStageState.Failed,
             _ => WorkspaceStageState.Done
         };
         string text = value.Message;
         double fraction = double.NaN;
         if (state == WorkspaceStageState.Done) fraction = 1;
-        else if (state == WorkspaceStageState.Stopped) text = "已停止";
+        else if (state == WorkspaceStageState.Stopped) text = Messages.Stopped;
         else if (cloudWait.HasValue && state == WorkspaceStageState.Running)
-            text = $"云端处理中 · 已等待 {(int)cloudWait.Value.TotalMinutes} 分钟";
+            text = UiCulture.Format(Messages.ProcessingInTheCloudMinutesElapsed, (int)cloudWait.Value.TotalMinutes);
         else if (value.Event == PipelineEvent.Progress && value.Total > 0 &&
-            (value.Completed > 0 || value.Message.StartsWith("转写 ")))
+            (value.Completed > 0 || value.Signal == PipelineSignal.Transcribing))
         {
             fraction = Math.Clamp((double)value.Completed / value.Total, 0, 1);
             text = value.Stage switch
             {
-                StageName.Transcribe => $"{value.Completed} / {value.Total} 块",
-                StageName.Translate or StageName.Segment => $"{value.Completed} / {value.Total} 批",
-                StageName.Analyze => $"{value.Completed} / {value.Total} 段",
-                StageName.Extract => $"{fraction:P0}",
+                StageName.Transcribe => UiCulture.Format(Messages.Chunks, value.Completed, value.Total),
+                StageName.Translate or StageName.Segment => UiCulture.Format(Messages.BatchProgress, value.Completed, value.Total),
+                StageName.Analyze => UiCulture.Format(Messages.Segments, value.Completed, value.Total),
+                StageName.Extract => fraction.ToString("P0", System.Globalization.CultureInfo.CurrentUICulture),
                 _ => text
             };
         }

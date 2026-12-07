@@ -33,8 +33,8 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
         await RunExclusiveAsync(async token =>
         {
             var timer = Stopwatch.StartNew();
-            string estimate = reviewed.Estimate is decimal amount ? $"预计费用 ${amount:0.####}" : "无法估算";
-            if (!all || await confirm($"将重译全片并保留人工译文。{estimate}。"))
+            string estimate = reviewed.Estimate is decimal amount ? UiCulture.Format(Messages.EstimatedCost, amount) : Messages.CostEstimateUnavailable;
+            if (!all || await confirm(UiCulture.Format(Messages.RetranslateTheEntireVideoAndKeepManuallyEdited, estimate)))
                 result = await Task.Run(() => service.TranslateBibleAsync(reviewed, all, hint, progress, token), token);
             return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus>(), result?.Cost ?? 0, 0, timer.Elapsed, []);
         }, ct);
@@ -50,7 +50,7 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
         {
             var timer = Stopwatch.StartNew();
             var budget = LlmCostBudget.FromLimits(null, settings.MaxCostPerRun);
-            if (await confirm("重新分析会覆盖当前概要、人物和术语的手工改动，并产生模型费用。"))
+            if (await confirm(Messages.AnalyzingAgainWillReplaceYourEditsToThe))
                 await Task.Run(async () =>
                 {
                     var file = ProjectStore.SourceFile(reviewed.Project.VideoPath);
@@ -62,11 +62,11 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
                     string hash = File.Exists(paths.Bible) ? await EditorStore.FileHashAsync(paths.Bible, token) : "";
                     if (p.Id != reviewed.Project.Id || p.Options != reviewed.Project.Options || hash != reviewed.FileHash ||
                         ProjectExport.CuesHash(cues) != reviewed.CuesHash) throw BibleStore.Conflict();
-                    progress.Report(new(StageName.Analyze, PipelineEvent.Started, 0, 1, 0, "正在重新分析全片"));
+                    progress.Report(new(StageName.Analyze, PipelineEvent.Started, 0, 1, 0, Messages.AnalyzingVideoAgain));
                     if (p.UsedBible == null && reviewed.Used != null) p.UsedBible = reviewed.Used;
                     await CreateAnalysis(store, settings).RunLockedAsync(p, paths, cues, true, false, null, budget,
                         Guid.NewGuid().ToString("N"), null, reviewed.FileHash, token);
-                    progress.Report(new(StageName.Analyze, PipelineEvent.Ended, 1, 1, budget.KnownCost, "全片分析完成"));
+                    progress.Report(new(StageName.Analyze, PipelineEvent.Ended, 1, 1, budget.KnownCost, Messages.AnalysisComplete));
                     ran = true;
                 }, token);
             return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus>(), budget.KnownCost, 0, timer.Elapsed, []);
@@ -77,7 +77,7 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
     public async Task<RetranslationResult> RetranslateAsync(ProjectSession session, AppSettings settings, int[] ids,
         string? hint, IProgress<PipelineProgress> progress, string reviewedHash, CancellationToken ct)
     {
-        var video = session.Video ?? throw new InvalidOperationException("请先打开视频。");
+        var video = session.Video ?? throw new InvalidOperationException(Messages.OpenAVideoFirst);
         var service = CreateTranslation(session.Store!, settings);
         RetranslationResult? result = null;
         await RunAsync(async token =>
@@ -92,18 +92,18 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
     public Task<PipelineResult> RunAsync(ProjectSession session, AppSettings settings, PipelineOptions options,
         RunPlan reviewed, IProgress<PipelineProgress> progress, CancellationToken ct)
     {
-        var error = workspace?.RunErrorFor(session.Project?.Options ?? new(), reviewed);
-        if (!string.IsNullOrEmpty(error)) throw new InvalidOperationException(error);
-        var video = session.Video ?? throw new InvalidOperationException("请先打开视频。");
+        if (workspace?.CheckRun(session.Project?.Options ?? new(), reviewed) is { Message.Length: > 0 } error)
+            throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
+        var video = session.Video ?? throw new InvalidOperationException(Messages.OpenAVideoFirst);
         if (reviewed.First is null or StageName.Export)
         {
             var exporter = new ProjectExport(session.Store!, settings);
             return RunAsync(async token =>
             {
                 var timer = Stopwatch.StartNew();
-                progress.Report(new(StageName.Export, PipelineEvent.Started, 0, 1, 0, "开始"));
+                progress.Report(new(StageName.Export, PipelineEvent.Started, 0, 1, 0, Messages.Start));
                 var result = await exporter.ReexportAsync(video, options, reviewed, token);
-                progress.Report(new(StageName.Export, PipelineEvent.Ended, 1, 1, 0, "完成"));
+                progress.Report(new(StageName.Export, PipelineEvent.Ended, 1, 1, 0, Messages.StageCompleted));
                 return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus> { [StageName.Export] = StageStatus.Done },
                     0, 0, timer.Elapsed, result.Files);
             }, ct);
@@ -115,7 +115,7 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
     public Task<PipelineResult> ExportEditorAsync(ProjectSession session, AppSettings settings, ExportOptions options,
         string fileHash, Func<string, Task<bool>> confirmOverwrite, CancellationToken ct)
     {
-        string video = session.Video ?? throw new InvalidOperationException("请先打开视频。");
+        string video = session.Video ?? throw new InvalidOperationException(Messages.OpenAVideoFirst);
         var exporter = new ProjectExport(session.Store!, settings);
         return RunExclusiveAsync(async token =>
         {
@@ -126,7 +126,7 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
             try { result = await Export(options); }
             catch (InvalidOperationException ex) when (!options.Overwrite && ProjectExport.RequiresOverwrite(ex))
             {
-                if (!await confirmOverwrite(ex.Message)) throw new OperationCanceledException("已取消导出。");
+                if (!await confirmOverwrite(ex.Message)) throw new OperationCanceledException(Messages.ExportCanceled2);
                 result = await Export(options with { Overwrite = true });
             }
             return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus> { [StageName.Export] = StageStatus.Done },
@@ -143,8 +143,8 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
         using var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
         lock (gate)
         {
-            if (workspace?.IsClosing == true) throw new InvalidOperationException("窗口正在关闭。");
-            if (active != null) throw new InvalidOperationException("已有项目正在处理。");
+            if (workspace?.IsClosing == true) throw new InvalidOperationException(Messages.TheWindowIsClosing);
+            if (active != null) throw new InvalidOperationException(Messages.AnotherProjectIsAlreadyBeingProcessed);
             cancellation = source;
             active = completion.Task;
         }

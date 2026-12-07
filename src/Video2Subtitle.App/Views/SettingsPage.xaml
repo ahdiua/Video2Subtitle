@@ -71,11 +71,9 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind Model, Mode=TwoWay}" />
-                    <DropDownButton
+                    <DropDownButton x:Uid="SettingsList"
                         Grid.Column="1"
-                        Content="列表"
                         Padding="10,5"
-                        ToolTipService.ToolTip="从端点的模型列表里选"
                         Visibility="{x:Bind app:Ui.Show(IsOpenAiCompatible), Mode=OneWay}">
                         <DropDownButton.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="ModelList_Opening" />
@@ -84,14 +82,13 @@
                 </Grid>
                 <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels, Mode=OneTime}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
                 <!-- 档位只有 AI Studio 能选，其他服务商固定为标准 -->
-                <ComboBox
+                <ComboBox x:Uid="SettingsFlexCostsLessButMayTakeMinutesPer"
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     ItemsSource="{x:Bind ServiceTiers, Mode=OneTime}"
                     SelectedIndex="{x:Bind ServiceTierIndex, Mode=TwoWay}"
-                    IsEnabled="{x:Bind IsAiStudio, Mode=OneWay}"
-                    ToolTipService.ToolTip="Flex 五折但单次可能要等 1～15 分钟；Priority 更快但贵 75%～100%。只有 AI Studio 提供" />
+                    IsEnabled="{x:Bind IsAiStudio, Mode=OneWay}" />
 
                 <!-- OpenAI 兼容的模型没有内置单价：可选填写，留空时费用记为未知 -->
                 <StackPanel
@@ -102,15 +99,15 @@
                     Spacing="4"
                     Visibility="{x:Bind app:Ui.Show(IsOpenAiCompatible), Mode=OneWay}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="单价 $" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
-                        <TextBox Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="输入" Text="{x:Bind InputPrice, Mode=TwoWay}" />
+                        <TextBlock x:Uid="SettingsPrice" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
+                        <TextBox x:Uid="SettingsInput" Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind InputPrice, Mode=TwoWay}" />
                         <TextBlock Text="/" Style="{StaticResource UnitStyle}" Margin="6,0" />
-                        <TextBox Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="输出" Text="{x:Bind OutputPrice, Mode=TwoWay}" />
+                        <TextBox x:Uid="SettingsOutput" Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind OutputPrice, Mode=TwoWay}" />
                         <TextBlock Text="/" Style="{StaticResource UnitStyle}" Margin="6,0" />
-                        <TextBox Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="缓存" Text="{x:Bind CachedInputPrice, Mode=TwoWay}" />
-                        <TextBlock Text="每百万 token" Style="{StaticResource UnitStyle}" />
+                        <TextBox x:Uid="SettingsCached" Width="76" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind CachedInputPrice, Mode=TwoWay}" />
+                        <TextBlock x:Uid="SettingsPerMillionTokens" Style="{StaticResource UnitStyle}" />
                     </StackPanel>
-                    <TextBlock Style="{StaticResource RowHintStyle}" Margin="0" Text="输入、输出必填才能算费用；缓存命中可空，按输入价算。本地模型填 0。留空时费用显示未知，设了费用上限就不能开始。" />
+                    <TextBlock x:Uid="SettingsEnterInputAndOutputPricesToEstimateCosts" Style="{StaticResource RowHintStyle}" Margin="0" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -124,14 +121,8 @@
 
         <!-- ============ 左：标题 + 分节索引 ============ -->
         <StackPanel Padding="28,32,20,0">
-            <TextBlock Margin="12,0,0,28" Style="{StaticResource V2sDisplayTextStyle}" Text="设置" />
-            <ListView x:Name="SectionIndex" SelectionMode="Single" SelectionChanged="SectionIndex_SelectionChanged">
-                <x:String>外观</x:String>
-                <x:String>语音识别</x:String>
-                <x:String>大模型</x:String>
-                <x:String>断句与时间轴</x:String>
-                <x:String>外部工具</x:String>
-            </ListView>
+            <TextBlock x:Uid="SettingsSettings" Margin="12,0,0,28" Style="{StaticResource V2sDisplayTextStyle}" />
+            <ListView x:Name="SectionIndex" SelectionMode="Single" SelectionChanged="SectionIndex_SelectionChanged" ItemsSource="{x:Bind ViewModel.Sections, Mode=OneTime}" />
         </StackPanel>
 
         <!-- ============ 右：表单 ============ -->
@@ -140,28 +131,39 @@
 
                 <!-- 外观 -->
                 <StackPanel x:Name="SectionAppearance">
-                    <TextBlock Text="外观" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock x:Uid="SettingsAppearance" Style="{StaticResource SectionTitleStyle}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="主题" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,13,0,0" />
+                        <TextBlock x:Uid="SettingsTheme" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,13,0,0" />
                         <RadioButtons Grid.Column="1" MaxColumns="3" ItemsSource="{x:Bind ViewModel.Themes, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="SettingsLanguage" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,13,0,0" />
+                        <StackPanel Grid.Column="1">
+                            <RadioButtons MaxColumns="3" ItemsSource="{x:Bind ViewModel.InterfaceLanguages, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.LanguageIndex, Mode=TwoWay}" />
+                            <TextBlock x:Uid="SettingsLanguageRestart" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
                     </Grid>
                 </StackPanel>
 
                 <!-- 语音识别 -->
                 <StackPanel x:Name="SectionStt" Spacing="22">
-                    <TextBlock Text="语音识别" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock x:Uid="SettingsSpeechRecognition" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="OpenRouter 密钥" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="填 env:变量名 从环境变量读取；也可以在下面粘贴密钥，用本机账户加密保存" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsOpenRouterAPIKey" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsEnterEnvNAMEToReadAnEnvironmentVariable" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="8">
                             <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenRouterKeyRef, Mode=TwoWay}" />
@@ -172,9 +174,9 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <PasswordBox x:Name="OpenRouterKeyBox" PlaceholderText="粘贴密钥" />
-                                <Button Grid.Column="1" Content="加密保存" Click="SaveOpenRouterKey_Click" />
-                                <Button Grid.Column="2" Content="改回 env:OR_API" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenRouterKeyCommand}" />
+                                <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="OpenRouterKeyBox" />
+                                <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveOpenRouterKey_Click" />
+                                <Button x:Uid="SettingsUseEnvORAPI" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenRouterKeyCommand}" />
                             </Grid>
                         </StackPanel>
                     </Grid>
@@ -184,8 +186,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="识别模型" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="需要支持词级时间戳" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsSpeechModel" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsRequiresWordLevelTimestamps" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <TextBox VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.SttModel, Mode=TwoWay}" />
@@ -196,7 +198,7 @@
 
                 <!-- 大模型 -->
                 <StackPanel x:Name="SectionLlm" Spacing="22">
-                    <TextBlock Text="大模型" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock x:Uid="SettingsLanguageModels" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <StackPanel>
                         <Grid ColumnSpacing="12" Padding="0,0,0,8" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1">
                             <Grid.ColumnDefinitions>
@@ -206,11 +208,11 @@
                                 <ColumnDefinition Width="{StaticResource ThinkingColumn}" />
                                 <ColumnDefinition Width="{StaticResource TierColumn}" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="用途" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="1" Text="服务商" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="2" Text="模型" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="3" Text="思考强度" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                            <TextBlock Grid.Column="4" Text="档位" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="SettingsPurpose" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="SettingsProvider" Grid.Column="1" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="SettingsModel" Grid.Column="2" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="SettingsReasoningEffort" Grid.Column="3" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBlock x:Uid="SettingsServiceTier" Grid.Column="4" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </Grid>
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Routes, Mode=OneTime}" ItemTemplate="{StaticResource RouteTemplate}" />
                         <TextBlock Margin="0,10,0,0" Text="{x:Bind ViewModel.RouteError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.RouteError), Mode=OneWay}" />
@@ -223,25 +225,25 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,12,0,0">
-                            <TextBlock Text="翻译方式" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="批量只支持 Vertex。用 AI Studio 时可在档位里选 Flex，同样五折" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsTranslationMode" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsBatchRequiresVertexForTheSameDiscountWith" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                         <RadioButtons MaxColumns="1" SelectedIndex="{x:Bind ViewModel.TranslationModeIndex, Mode=TwoWay}">
                             <StackPanel Margin="0,0,0,4" Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <TextBlock Text="实时" Style="{StaticResource RowLabelStyle}" />
-                                    <TextBlock Text="默认" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Uid="SettingsRealTime" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsDefault" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="按顺序分批翻译，每批都参考前文已经译好的中文，人名、称呼和语气前后更连贯。高峰期可能被限流，会自动重试。" />
+                                <TextBlock x:Uid="SettingsBatchesRunInOrderAndIncludeEarlierTranslations" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
                             </StackPanel>
                             <StackPanel Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <TextBlock Text="批量" Style="{StaticResource RowLabelStyle}" />
-                                    <TextBlock Text="五折" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sAmberTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Uid="SettingsBatch" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsOff" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sAmberTextBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="全片一次提交到 Vertex 后台，价格五折，不受限流。完成时间不固定，可能要等几个小时。" />
-                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Foreground="{ThemeResource V2sInkSecondaryBrush}" Text="各批同时翻译，只能参考前文原文、看不到已译中文。批次交界处（约每 25 句）的人名和称呼可能前后不一致，导出前建议检查。" />
+                                <TextBlock x:Uid="SettingsSubmitTheEntireVideoToVertexAsOne" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
+                                <TextBlock x:Uid="SettingsBatchesRunInParallelWithSourceOnlyContext" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                             </StackPanel>
                         </RadioButtons>
                         <TextBlock Margin="32,0,24,0" Text="{x:Bind ViewModel.TranslationModeError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.TranslationModeError), Mode=OneWay}" />
@@ -253,10 +255,10 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="批量存储桶" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="临时存放批量任务的输入和结果，收集完自动删除" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsBatchStorageBucket" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsStoresBatchInputAndResultsTemporarilyFilesAre" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
-                        <TextBox Grid.Column="1" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="gs://桶名/前缀" Text="{x:Bind ViewModel.VertexBatchBucket, Mode=TwoWay}" />
+                        <TextBox x:Uid="SettingsGsBucketPrefix" Grid.Column="1" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexBatchBucket, Mode=TwoWay}" />
                     </Grid>
 
                     <Grid>
@@ -265,14 +267,14 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="每次运行费用上限" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="只算大模型；按预计用量预留，超出时停在当前阶段，下次可续跑" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsCostLimitPerRun" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAppliesToLanguageModelsEstimatedCostsAreReserved" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="$" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
                                 <NumberBox Width="120" Minimum="0" SmallChange="0.5" LargeChange="1" Value="{x:Bind ViewModel.MaxCostPerRun, Mode=TwoWay}" />
-                                <TextBlock Text="0 表示不限" Style="{StaticResource UnitStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                <TextBlock x:Uid="SettingsForUnlimited" Style="{StaticResource UnitStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.MaxCostPerRunError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.MaxCostPerRunError), Mode=OneWay}" />
                         </StackPanel>
@@ -285,13 +287,13 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="OpenAI 兼容端点" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="服务商选「OpenAI 兼容」的用途都发到这个地址" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsOpenAICompatibleEndpoint" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsUsedForAllRoutesWithTheOpenAICompatible" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="https://api.example.com/v1" Text="{x:Bind ViewModel.OpenAiBaseUrl, Mode=TwoWay}" />
+                            <TextBox x:Uid="SettingsHttpsApiExampleComV" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenAiBaseUrl, Mode=TwoWay}" />
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <TextBlock Text="常用" Style="{StaticResource UnitStyle}" Margin="0,0,6,0" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                <TextBlock x:Uid="SettingsPresets" Style="{StaticResource UnitStyle}" Margin="0,0,6,0" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.OpenAiPresets, Mode=OneTime}">
                                     <ItemsRepeater.Layout>
                                         <StackLayout Orientation="Horizontal" Spacing="2" />
@@ -313,11 +315,11 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="OpenAI 兼容密钥" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="每个地址各存一份，换地址不会带上别家的密钥。本机服务一般不需要" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsOpenAICompatibleAPIKey" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsKeysAreSavedSeparatelyForEachEndpointLocal" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="不使用密钥" Text="{x:Bind ViewModel.OpenAiKeyRef, Mode=TwoWay}" />
+                            <TextBox x:Uid="SettingsUseWithoutAKey" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenAiKeyRef, Mode=TwoWay}" />
                             <TextBlock Text="{x:Bind ViewModel.OpenAiKeyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
@@ -325,9 +327,9 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <PasswordBox x:Name="OpenAiKeyBox" PlaceholderText="粘贴密钥" />
-                                <Button Grid.Column="1" Content="加密保存" Click="SaveOpenAiKey_Click" />
-                                <Button Grid.Column="2" Content="使用 env:OPENAI_API_KEY" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenAiKeyCommand}" />
+                                <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="OpenAiKeyBox" />
+                                <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveOpenAiKey_Click" />
+                                <Button x:Uid="SettingsUseEnvOPENAIAPIKEY" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenAiKeyCommand}" />
                             </Grid>
                         </StackPanel>
                     </Grid>
@@ -337,8 +339,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="输出格式" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="自动：依次试 JSON Schema、JSON 对象、仅提示词，端点明确不支持才退一级" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsOutputFormat" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAutoTriesJSONSchemaJSONObjectThenPrompt" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.OpenAiFormats, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.OpenAiFormatIndex, Mode=TwoWay}" />
                     </Grid>
@@ -348,15 +350,15 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="超时与并发" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="本机模型慢，可以调长超时；同时发出的请求数，本机建议 1" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsTimeoutAndConcurrency" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAllowMoreTimeForSlowerLocalModelsOne" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
                             <StackPanel Orientation="Horizontal">
                                 <NumberBox Minimum="1" Maximum="86400" SmallChange="30" LargeChange="300" Value="{x:Bind ViewModel.OpenAiTimeoutSeconds, Mode=TwoWay}" />
-                                <TextBlock Text="秒" Style="{StaticResource UnitStyle}" />
+                                <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
                                 <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.OpenAiMaxConcurrency, Mode=TwoWay}" />
-                                <TextBlock Text="个并发" Style="{StaticResource UnitStyle}" />
+                                <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.OpenAiTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiTimeoutError), Mode=OneWay}" />
                             <TextBlock Text="{x:Bind ViewModel.OpenAiConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConcurrencyError), Mode=OneWay}" />
@@ -369,8 +371,8 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <StackPanel Orientation="Horizontal" Spacing="14">
-                                <Button Content="获取模型列表" Command="{x:Bind ViewModel.FetchOpenAiModelsCommand}" />
-                                <TextBlock Text="只读取端点的模型列表，不发生成请求，不产生费用" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
+                                <Button x:Uid="SettingsFetchModelList" Command="{x:Bind ViewModel.FetchOpenAiModelsCommand}" />
+                                <TextBlock x:Uid="SettingsReadsTheEndpointSModelListWithoutGenerating" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.OpenAiConnectionStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConnectionStatus), Mode=OneWay}" />
                         </StackPanel>
@@ -382,8 +384,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Vertex 服务账号" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="服务账号 JSON 文件的路径" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsVertexServiceAccount" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsPathToTheServiceAccountJSONFile" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8">
@@ -391,8 +393,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="留空则读环境变量 GOOGLE_APPLICATION_CREDENTIALS" Text="{x:Bind ViewModel.VertexCredentialsPath, Mode=TwoWay}" />
-                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseCredentialsCommand}" />
+                                <TextBox x:Uid="SettingsLeaveBlankToUseGOOGLEAPPLICATIONCREDENTIALS" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexCredentialsPath, Mode=TwoWay}" />
+                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseCredentialsCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.VertexCredentialsStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -402,8 +404,8 @@
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="项目 ID" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="1" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="默认取服务账号里的 project_id" Text="{x:Bind ViewModel.VertexProjectId, Mode=TwoWay}" />
+                        <TextBlock x:Uid="SettingsProjectID" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Center" />
+                        <TextBox x:Uid="SettingsDefaultsToProjectIdFromTheServiceAccount" Grid.Column="1" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexProjectId, Mode=TwoWay}" />
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -411,8 +413,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="区域" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="配额用尽（429）时自动换到 eu 重试" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsRegion" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAutomaticallyRetriesInEuIfTheQuotaIs" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <TextBox Grid.Column="1" Width="200" HorizontalAlignment="Left" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexLocation, Mode=TwoWay}" />
                     </Grid>
@@ -422,8 +424,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="AI Studio 密钥" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="Gemini Developer API。Flex 和 Priority 档位只在这里提供" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsAIStudioAPIKey" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="8">
                             <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.AiStudioKeyRef, Mode=TwoWay}" />
@@ -434,9 +436,9 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <PasswordBox x:Name="AiStudioKeyBox" PlaceholderText="粘贴密钥" />
-                                <Button Grid.Column="1" Content="加密保存" Click="SaveAiStudioKey_Click" />
-                                <Button Grid.Column="2" Content="改回 env:GEMINI_API_KEY" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvAiStudioKeyCommand}" />
+                                <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="AiStudioKeyBox" />
+                                <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveAiStudioKey_Click" />
+                                <Button x:Uid="SettingsUseEnvGEMINIAPIKEY" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvAiStudioKeyCommand}" />
                             </Grid>
                         </StackPanel>
                     </Grid>
@@ -446,9 +448,9 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
-                            <Button Content="测试连接" Command="{x:Bind ViewModel.TestConnectionsCommand}" />
+                            <Button x:Uid="SettingsTestConnection" Command="{x:Bind ViewModel.TestConnectionsCommand}" />
                             <ProgressRing Width="18" Height="18" IsActive="{x:Bind ViewModel.IsTesting, Mode=OneWay}" />
-                            <TextBlock Text="只检查密钥和服务账号能否使用，不发生成请求，不产生费用" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Uid="SettingsChecksTheAPIKeyAndServiceAccountWithout" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
                 </StackPanel>
@@ -456,8 +458,8 @@
                 <!-- 断句与时间轴 -->
                 <StackPanel x:Name="SectionTiming" Spacing="22">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBlock Text="断句与时间轴" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                        <TextBlock Text="动画预设" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                        <TextBlock x:Uid="SettingsSegmentationTiming" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                        <TextBlock x:Uid="SettingsAnimePreset" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
                     </StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -465,17 +467,17 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="原文每条" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="超过建议值会尽量切开，硬上限必切" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsSourceLengthPerCue" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsTriesToSplitAboveTheSuggestedLengthAlways" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                            <TextBlock Text="建议" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
+                            <TextBlock x:Uid="SettingsSuggested" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
                             <NumberBox Minimum="4" Maximum="60" Value="{x:Bind ViewModel.SourceSoftLimit, Mode=TwoWay}" />
-                            <TextBlock Text="字" Style="{StaticResource UnitStyle}" />
-                            <TextBlock Text="上限" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
+                            <TextBlock x:Uid="SettingsChars" Style="{StaticResource UnitStyle}" />
+                            <TextBlock x:Uid="SettingsLimit" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
                             <NumberBox Minimum="4" Maximum="80" Value="{x:Bind ViewModel.SourceHardLimit, Mode=TwoWay}" />
-                            <TextBlock Text="字" Style="{StaticResource UnitStyle}" />
+                            <TextBlock x:Uid="SettingsChars" Style="{StaticResource UnitStyle}" />
                         </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.SourceSoftLimitError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.SourceSoftLimitError), Mode=OneWay}" />
                             <TextBlock Text="{x:Bind ViewModel.SourceHardLimitError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.SourceHardLimitError), Mode=OneWay}" />
@@ -488,13 +490,13 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="译文每条" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="超出时让模型精简" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsTranslationLengthPerCue" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAsksTheModelToShortenLongerTranslations" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                             <NumberBox Minimum="6" Maximum="60" Value="{x:Bind ViewModel.TranslationLimit, Mode=TwoWay}" />
-                            <TextBlock Text="字以内" Style="{StaticResource UnitStyle}" />
+                            <TextBlock x:Uid="SettingsCharsMax" Style="{StaticResource UnitStyle}" />
                         </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.TranslationLimitError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.TranslationLimitError), Mode=OneWay}" />
                         </StackPanel>
@@ -505,15 +507,15 @@
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="每条显示时长" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                        <TextBlock x:Uid="SettingsCueDuration" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,6,0,0" />
                         <StackPanel Grid.Column="1" Spacing="6">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="最短" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
+                            <TextBlock x:Uid="SettingsMinimum" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
                             <NumberBox Minimum="0.3" Maximum="5" SmallChange="0.1" LargeChange="0.5" Value="{x:Bind ViewModel.MinDurationSec, Mode=TwoWay}" />
-                            <TextBlock Text="秒" Style="{StaticResource UnitStyle}" />
-                            <TextBlock Text="最长" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
+                            <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
+                            <TextBlock x:Uid="SettingsMaximum" Style="{StaticResource UnitStyle}" Margin="0,0,8,0" />
                             <NumberBox Minimum="2" Maximum="15" SmallChange="0.5" LargeChange="1" Value="{x:Bind ViewModel.MaxDurationSec, Mode=TwoWay}" />
-                            <TextBlock Text="秒" Style="{StaticResource UnitStyle}" />
+                            <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
                         </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.MinDurationSecError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.MinDurationSecError), Mode=OneWay}" />
                             <TextBlock Text="{x:Bind ViewModel.MaxDurationSecError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.MaxDurationSecError), Mode=OneWay}" />
@@ -526,13 +528,13 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="读速提醒" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="译文读速超过这个值时，在校对页标出来" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsReadingSpeedAlert" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsFlagsCuesInReviewWhenTheTranslationExceeds" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                             <NumberBox Minimum="3" Maximum="30" Value="{x:Bind ViewModel.CpsWarning, Mode=TwoWay}" />
-                            <TextBlock Text="字/秒" Style="{StaticResource UnitStyle}" />
+                            <TextBlock x:Uid="SettingsCharsSec" Style="{StaticResource UnitStyle}" />
                         </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.CpsWarningError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.CpsWarningError), Mode=OneWay}" />
                         </StackPanel>
@@ -544,24 +546,24 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="字幕组标点" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="句中逗号、句号换成空格，保留问号、叹号和省略号" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsSubtitlePunctuation" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsReplaceMidSentenceCommasAndPeriodsWithSpaces" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
-                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Top" OnContent="开" OffContent="关" IsOn="{x:Bind ViewModel.UseFansubPunctuation, Mode=TwoWay}" />
+                        <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.UseFansubPunctuation, Mode=TwoWay}" />
                     </Grid>
                 </StackPanel>
 
                 <!-- 外部工具 -->
                 <StackPanel x:Name="SectionTools" Spacing="22">
-                    <TextBlock Text="外部工具" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock x:Uid="SettingsExternalTools" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="ffmpeg" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="留空时从 PATH 查找" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsFfmpeg" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsLeaveBlankToSearchPATH" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8">
@@ -569,8 +571,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="ffmpeg.exe" Text="{x:Bind ViewModel.FfmpegPath, Mode=TwoWay}" />
-                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseFfmpegCommand}" />
+                                <TextBox x:Uid="SettingsFfmpegExe" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.FfmpegPath, Mode=TwoWay}" />
+                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseFfmpegCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.FfmpegStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -581,8 +583,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="ffprobe" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="读取时长、分辨率和音轨；留空时从 PATH 查找" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsFfprobe" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsReadsDurationResolutionAndAudioTracksLeaveBlank" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8">
@@ -590,8 +592,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="ffprobe.exe" Text="{x:Bind ViewModel.FfprobePath, Mode=TwoWay}" />
-                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseFfprobeCommand}" />
+                                <TextBox x:Uid="SettingsFfprobeExe" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.FfprobePath, Mode=TwoWay}" />
+                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseFfprobeCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.FfprobeStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -602,20 +604,20 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,12,0,0">
-                            <TextBlock Text="预览方式" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="校对时看画面和字幕，点一条字幕就跳到对应位置" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsPreviewMode" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsViewVideoAndSubtitlesWhileReviewingSelectA" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <RadioButtons Grid.Column="1" MaxColumns="1" SelectedIndex="{x:Bind ViewModel.PlayerModeIndex, Mode=TwoWay}">
                             <StackPanel Margin="0,0,0,4" Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <TextBlock Text="嵌在校对页" Style="{StaticResource RowLabelStyle}" />
-                                    <TextBlock Text="默认" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Uid="SettingsEmbeddedInReview" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsDefault" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="打开校对页就载入视频，画面在右上角。需要 libmpv，装了 mpv.net 就有；找不到时自动改用外部窗口。" />
+                                <TextBlock x:Uid="SettingsOpeningReviewLoadsTheVideoInTheUpper" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
                             </StackPanel>
                             <StackPanel Spacing="3">
-                                <TextBlock Text="外部 mpv 窗口" Style="{StaticResource RowLabelStyle}" />
-                                <TextBlock Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" Text="点「mpv 预览」时另开窗口，可以全屏，沿用你自己的播放器配置。mpv 和 mpv.net 都可以。" />
+                                <TextBlock x:Uid="SettingsExternalMpvWindow" Style="{StaticResource RowLabelStyle}" />
+                                <TextBlock x:Uid="SettingsOpenASeparateWindowWithMpvPreviewSupports" Style="{StaticResource RowHintStyle}" Margin="0,0,24,0" />
                             </StackPanel>
                         </RadioButtons>
                     </Grid>
@@ -625,8 +627,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="外部播放器" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="外部窗口用它播放，可以选 mpv.exe 或 mpvnet.exe；留空时自动查找" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsExternalPlayer" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsSelectMpvExeOrMpvnetExeForExternal" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8">
@@ -634,8 +636,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="自动查找" Text="{x:Bind ViewModel.MpvPath, Mode=TwoWay}" />
-                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseMpvCommand}" />
+                                <TextBox x:Uid="SettingsFindAutomatically" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.MpvPath, Mode=TwoWay}" />
+                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseMpvCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.MpvStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -646,8 +648,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="libmpv" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="内嵌播放用的 libmpv-2.dll。装了 mpv.net 会自动找到；也可以选 DLL、mpv.net 的目录或 mpvnet.exe" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsLibmpv" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsEmbeddedPlaybackRequiresLibmpvDllInstalledCopiesOf" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8">
@@ -655,8 +657,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" PlaceholderText="自动查找" Text="{x:Bind ViewModel.LibMpvPath, Mode=TwoWay}" />
-                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseLibMpvCommand}" />
+                                <TextBox x:Uid="SettingsFindAutomatically" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.LibMpvPath, Mode=TwoWay}" />
+                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseLibMpvCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.LibMpvStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -667,10 +669,10 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="外部窗口关闭超分" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="跳转更跟手。内嵌播放不读你的 mpv 配置，不受影响" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsDisableExternalUpscaling" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsMakesSeekingMoreResponsiveEmbeddedPlaybackUsesIts" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
-                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Top" OnContent="开" OffContent="关" IsOn="{x:Bind ViewModel.MpvDisableUpscale, Mode=TwoWay}" />
+                        <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.MpvDisableUpscale, Mode=TwoWay}" />
                     </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -678,8 +680,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="项目目录" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock Text="音频、识别结果和中间文件存在这里；字幕导出到视频旁边" Style="{StaticResource RowHintStyle}" />
+                            <TextBlock x:Uid="SettingsProjectFolder" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsStoresAudioTranscriptsAndIntermediateFilesHereSubtitles" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="6">
                             <Grid ColumnSpacing="8" VerticalAlignment="Top">
@@ -688,7 +690,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.ProjectsRoot, Mode=TwoWay}" />
-                                <Button Grid.Column="1" Content="浏览" Command="{x:Bind ViewModel.BrowseProjectsRootCommand}" />
+                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseProjectsRootCommand}" />
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.ProjectsRootStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
                         </StackPanel>

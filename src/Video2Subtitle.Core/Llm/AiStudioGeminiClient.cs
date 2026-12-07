@@ -1,3 +1,4 @@
+using Video2Subtitle.Core.Pipeline;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Video2Subtitle.Core.Settings;
@@ -9,11 +10,11 @@ internal sealed class AiStudioGeminiClient(AppSettings settings, LlmCallLog log,
 {
     protected override Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct)
     {
-        string? key = Settings.AiStudio.ApiKey?.ResolveStored();
+        string? key = Settings.AiStudio.ApiKey?.ResolveStored(PipelineFailure.AiStudioKey);
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c <= ' ' || c > '~'))
-            throw new InvalidOperationException("AI Studio 密钥未设置或格式无效。请设置环境变量 GEMINI_API_KEY，或在 aiStudio.apiKey 配置有效的密钥引用。");
+            throw new InvalidOperationException(Messages.InvalidAiStudioKey).WithFailure(PipelineFailure.AiStudioKey);
         if (string.IsNullOrEmpty(route.Model) || !Identifier().IsMatch(route.Model))
-            throw new ArgumentException("AI Studio 模型 ID 缺失或含无效字符。");
+            throw new ArgumentException(Messages.TheAIStudioModelIDIsMissingOr);
         return Task.FromResult(new LlmEndpoint(new($"https://generativelanguage.googleapis.com/v1beta/models/{route.Model}:generateContent"), key));
     }
 
@@ -38,7 +39,7 @@ internal sealed class AiStudioGeminiClient(AppSettings settings, LlmCallLog log,
         int seconds = Settings.AiStudio.FlexTimeoutSeconds;
         // 留 30 秒接收响应。CancelAfter 支持的最大毫秒数为 uint.MaxValue - 1。
         if (seconds <= 0 || seconds > (uint.MaxValue - 1) / 1000 - 30)
-            throw new ArgumentException("aiStudio.flexTimeoutSeconds 超出有效范围。");
+            throw new ArgumentException(Messages.AiStudioFlexTimeoutSecondsIsOutOfRange);
         return TimeSpan.FromSeconds(seconds + 30);
     }
 }

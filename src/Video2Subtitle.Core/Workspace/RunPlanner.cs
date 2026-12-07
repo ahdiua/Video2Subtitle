@@ -8,14 +8,19 @@ using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Workspace;
 
+internal enum InputChange { Upstream, TargetLanguage, SourceLanguage, AudioTrack, Preset }
+
 public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool ResumeExtract = false)
 {
-    internal const string ChangedMessage = "项目内容已变化，请重新确认处理步骤。";
+    internal static string ChangedMessage => Messages.ProjectContentChangedConfirmTheProcessingStepsAgain;
     internal bool SameWork(RunPlan other) => Stages.SequenceEqual(other.Stages) && PaidReruns.SequenceEqual(other.PaidReruns) &&
-        WaitingForBatch == other.WaitingForBatch && PlannedOptions == other.PlannedOptions && RerunReason == other.RerunReason &&
+        WaitingForBatch == other.WaitingForBatch && PlannedOptions == other.PlannedOptions && Change == other.Change && GlossaryChanged == other.GlossaryChanged &&
+        ReplacedEditCount == other.ReplacedEditCount &&
         MissingIds.SequenceEqual(other.MissingIds);
 
     internal ProjectOptions? PlannedOptions { get; init; }
+    internal InputChange Change { get; init; }
+    internal bool GlossaryChanged { get; init; }
     public string RerunReason { get; init; } = "";
     internal string? CuesHash { get; init; }
     public StageName[] PaidReruns { get; init; } = [];
@@ -24,11 +29,11 @@ public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool Resu
     public StageName? First => Stages.Length == 0 ? null : Stages[0];
     public string StartText => First switch
     {
-        StageName.Extract => ResumeExtract ? "从抽音继续" : "开始处理",
-        StageName.Export or null => "重新导出",
-        StageName.Translate when WaitingForBatch => "收取批量结果",
-        StageName.Translate when MissingIds.Length > 0 => $"补译 {MissingIds.Length} 条",
-        { } stage => $"从{WorkspaceProgress.Name(stage)}继续"
+        StageName.Extract => ResumeExtract ? Messages.ResumeAudioExtraction : Messages.StartProcessing,
+        StageName.Export or null => Messages.ExportAgain,
+        StageName.Translate when WaitingForBatch => Messages.CollectBatchResults,
+        StageName.Translate when MissingIds.Length > 0 => UiCulture.Format(Messages.MissingCuesToTranslate, MissingIds.Length),
+        { } stage => UiCulture.Format(Messages.ResumeAt, WorkspaceProgress.Name(stage))
     };
 }
 
@@ -61,7 +66,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         try { changed.UnionWith((await store.ReadCuesAsync(project, ct)).Where(c => c.Flags.HasFlag(CueFlags.Edited)).Select(c => c.Id)); }
         catch (System.Text.Json.JsonException) { /* 损坏的产物仍允许重新断句。 */ }
         return changed.Count == 0 ? plan : plan with { ReplacedEditCount = changed.Count,
-            RerunReason = $"{plan.RerunReason}。重新断句会替换校对页的 {changed.Count} 处人工修改" };
+            RerunReason = UiCulture.Format(Messages.RunningSegmentationAgainWillReplaceManualEditsIn, plan.RerunReason, changed.Count) };
     }
 
     private async Task<RunPlan> PlanStagesAsync(string video, PipelineOptions options, CancellationToken ct)
@@ -115,7 +120,8 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
         RunPlan BibleHint(RunPlan result) => changedBible ? result with
         {
-            RerunReason = "术语表已修改。" + result.RerunReason + "。也可以在术语页只重译受影响的条目",
+            GlossaryChanged = true,
+            RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
             PaidReruns = p.UsedBible != null ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns
         } : result;
         if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
@@ -131,7 +137,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
 
         int[] missing = cues.Where(ProjectTranslation.IsMissing).Select(c => c.Id).ToArray();
         if (missing.Length > 0)
-            return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = $"补译 {missing.Length} 条" };
+            return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = UiCulture.Format(Messages.MissingCuesToTranslate, missing.Length) };
 
         var export = ProjectExport.Inputs(p, settings, options.Export ?? new(), ProjectExport.CuesHash(cues));
         if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), ct)).Current)
@@ -153,14 +159,22 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                 };
                 settings.OpenAiCompatible.CheckRoute(plannedRoute, budget.IsLimited);
             }
+            var change = saved?.TargetLanguage != updated?.TargetLanguage ? InputChange.TargetLanguage :
+                saved?.SourceLanguage != updated?.SourceLanguage ? InputChange.SourceLanguage :
+                saved?.AudioIndex != updated?.AudioIndex ? InputChange.AudioTrack :
+                saved?.Preset != updated?.Preset ? InputChange.Preset : InputChange.Upstream;
             return new(stages, waiting, resumeExtract)
             {
                 PlannedOptions = updated,
-                RerunReason = saved?.TargetLanguage != updated?.TargetLanguage ? "目标语言已改变" :
-                    saved?.SourceLanguage != updated?.SourceLanguage ? "源语言已改变" :
-                    saved?.AudioIndex != updated?.AudioIndex ? "音轨已改变" :
-                    saved?.Preset != updated?.Preset ? "预设已改变" :
-                    $"从{WorkspaceProgress.Name(first)}开始的输入或产物已变化，后续阶段需要使用新的上游结果",
+                Change = change,
+                RerunReason = change switch
+                {
+                    InputChange.TargetLanguage => Messages.TargetLanguageChanged,
+                    InputChange.SourceLanguage => Messages.SourceLanguageChanged,
+                    InputChange.AudioTrack => Messages.AudioTrackChanged,
+                    InputChange.Preset => Messages.PresetChanged,
+                    _ => UiCulture.Format(Messages.UpstreamChanged, WorkspaceProgress.Name(first))
+                },
                 PaidReruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Translate &&
                     p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray()
             };

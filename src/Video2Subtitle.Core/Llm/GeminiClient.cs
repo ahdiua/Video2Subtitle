@@ -18,7 +18,7 @@ internal abstract partial class GeminiClient(AppSettings settings, LlmCallLog lo
         if (level != null && !(level is "LOW" or "MEDIUM" or "HIGH"
             || level == "XHIGH" && model.StartsWith("gemini-4-hydrogen", StringComparison.Ordinal)
             || level == "MINIMAL" && model.StartsWith("gemini-3.5-", StringComparison.Ordinal)))
-            throw new ArgumentException($"模型 {model} 不支持思考档位 {level}，可使用 LOW、MEDIUM 或 HIGH");
+            throw new ArgumentException(UiCulture.Format(Messages.ModelDoesNotSupportReasoningEffortUseLOW, model, level));
 
         var config = new JsonObject { ["responseMimeType"] = "application/json", ["responseSchema"] = schema.ToVertex(),
             ["maxOutputTokens"] = request.MaxOutputTokens };

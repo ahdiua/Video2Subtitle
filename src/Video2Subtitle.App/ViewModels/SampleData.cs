@@ -12,9 +12,9 @@ internal static class SampleData
     public static ProjectViewModel Project()
     {
         var vm = new ProjectViewModel();
-        vm.Recent.Add(new("星屑郵便局 第 3 話", "24:10  已导出 ASS", "昨天", ""));
-        vm.Recent.Add(new("星屑郵便局 第 2 話", "24:12  校对中  418 条", "12 月 3 日", ""));
-        vm.Recent.Add(new("机器学习系统 第 7 讲 并行训练", "1:21:47  已导出 ASS、SRT", "11 月 28 日", ""));
+        vm.Recent.Add(new("星屑郵便局 第 3 話", AppText.Get("ASSExported"), AppText.Get("Yesterday"), ""));
+        vm.Recent.Add(new("星屑郵便局 第 2 話", AppText.Get("InReviewCues"), AppText.Get("Dec"), ""));
+        vm.Recent.Add(new("机器学习系统 第 7 讲 并行训练", AppText.Get("ASSAndSRTExported"), AppText.Get("Nov"), ""));
         if (Environment.GetEnvironmentVariable("V2S_DEMO") == "empty")
         {
             return vm;
@@ -26,7 +26,7 @@ internal static class SampleData
         vm.FilePath = @"D:\Videos\星屑郵便局 第 4 話.mkv";
         vm.DurationText = "23:40";
         vm.VideoText = "1920 × 1080  23.976 fps";
-        vm.AudioText = "日语 AAC 立体声";
+        vm.AudioText = AppText.Get("JapaneseAACStereo");
         vm.DurationMs = duration;
         vm.Speech = [.. Speech(duration)];
         vm.Transcribed = [new(0, duration)];
@@ -39,15 +39,15 @@ internal static class SampleData
             new(1_065_000, 1_236_000),
         ];
 
-        vm.Stages.Add(new() { Index = 1, Name = "抽取音频", State = StageVisualState.Done, Progress = 1, Detail = "0.9 秒" });
-        vm.Stages.Add(new() { Index = 2, Name = "检测人声", State = StageVisualState.Done, Progress = 1, Detail = "514 段  4.0 秒" });
-        vm.Stages.Add(new() { Index = 3, Name = "语音转文字", State = StageVisualState.Done, Progress = 1, Detail = "5 块  17 秒" });
-        vm.Stages.Add(new() { Index = 4, Name = "断句", State = StageVisualState.Done, Progress = 1, Detail = "412 条" });
-        vm.Stages.Add(new() { Index = 5, Name = "全片分析", State = StageVisualState.Done, Progress = 1, Detail = "角色 14  术语 23" });
-        vm.Stages.Add(new() { Index = 6, Name = "翻译", State = StageVisualState.Running, Progress = 0.62, Detail = "10 / 16 批" });
-        vm.Stages.Add(new() { Index = 7, Name = "导出", State = StageVisualState.Pending, Progress = 0, Detail = "" });
+        vm.Stages.Add(new() { Index = 1, Name = AppText.Get("ExtractAudio"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleExtractDuration") });
+        vm.Stages.Add(new() { Index = 2, Name = AppText.Get("DetectSpeech"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SegmentsSec") });
+        vm.Stages.Add(new() { Index = 3, Name = AppText.Get("Transcribe"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("ChunksSec") });
+        vm.Stages.Add(new() { Index = 4, Name = AppText.Get("Segment"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("Cues") });
+        vm.Stages.Add(new() { Index = 5, Name = AppText.Get("Analyze"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleAnalysisCounts") });
+        vm.Stages.Add(new() { Index = 6, Name = AppText.Get("Translate"), State = StageVisualState.Running, Progress = 0.62, Detail = AppText.Get("Batches") });
+        vm.Stages.Add(new() { Index = 7, Name = AppText.Get("Export"), State = StageVisualState.Pending, Progress = 0, Detail = "" });
 
-        vm.AudioTracks = ["日语 AAC 立体声"];
+        vm.AudioTracks = [AppText.Get("JapaneseAACStereo")];
         vm.SttModelText = "MAI-Transcribe 2.5";
         vm.LlmModelText = "Gemini 4 Argon";
         vm.IsRunning = true;
@@ -102,17 +102,17 @@ internal static class SampleData
             vm.Cues.Add(new CueRowViewModel { Id = index, Index = index++, StartMs = ParseClock(start), EndMs = ParseClock(end), Source = ja, Translation = zh });
         }
 
-        vm.Cues[19].Issue = "原文疑似识别错误";
+        vm.Cues[19].Issue = AppText.Get("PossibleTranscriptionError");
         vm.Cues[19].SourceFix = "三年分の遅れは 一晩じゃ取り戻せんぞ";
-        vm.Cues[22].Issue = "读速 7.1 字/秒，译文 17 字超过 15 字";
-        vm.Cues[5].Issue = "原文疑似识别错误";
+        vm.Cues[22].Issue = AppText.Get("ReadingSpeedCharsSecTranslationLengthCharsLimit");
+        vm.Cues[5].Issue = AppText.Get("PossibleTranscriptionError");
         vm.Cues[5].SourceFix = "じゃあ 開けて確かめるしかないな";
         vm.SelectedCue = vm.Cues[19];
         vm.EditStartText = vm.SelectedCue.StartText;
         vm.EditEndText = vm.SelectedCue.EndText;
-        vm.CountText = "412 条";
-        vm.IssueCountText = "7 条待处理";
-        vm.SavedText = "已自动保存";
+        vm.CountText = AppText.Get("Cues");
+        vm.IssueCountText = AppText.Get("IssueCount");
+        vm.SavedText = AppText.Get("Autosaved");
         vm.InitializeDemoTimeline(WaveformData.FromCells(DemoCells(vm), new() { DurationMs = vm.DurationMs }));
         return vm;
     }
@@ -137,7 +137,7 @@ internal static class SampleData
         {
             Synopsis = "星屑邮局的新人邮差灯里在架子深处发现一封三年前的信，既没写收件人也没写寄件人。她凭信上的海潮味断定它来自北边的灯塔镇，决定搭夜班邮车亲自送去。前辈湊嘴上反对，最后还是陪她出发，桐生局长也默许了。",
             Tone = "温和的日常奇幻。灯里认真固执，说话礼貌；湊嘴硬心软，语气随便；桐生局长慢条斯理；猫头鹰波波句尾带「ホー」。",
-            AnalyzedText = "gemini-4-argon 生成 · 已手动修改",
+            AnalyzedText = AppText.Get("GeneratedByGeminiArgonManuallyEdited"),
             IsDirty = true,
         };
         (string, string, string, string)[] characters =
@@ -173,24 +173,24 @@ internal static class SampleData
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var vm = new SettingsViewModel
         {
-            OpenRouterKeyStatus = "已从环境变量 OR_API 读取。",
-            OpenAiBaseUrl = "http://localhost:11434/v1", OpenAiKeyRef = "", OpenAiKeyStatus = "无密钥访问。",
-            OpenAiConnectionStatus = "已连接，获取到 1 个模型。",
-            AiStudioKeyStatus = "已从环境变量 GEMINI_API_KEY 读取。",
-            FfprobeStatus = "从 PATH 找到 ffprobe 9.0.2。",
-            ProjectsRootStatus = "项目根目录可以写入。",
+            OpenRouterKeyStatus = AppText.Get("ReadFromTheORAPIEnvironmentVariable"),
+            OpenAiBaseUrl = "http://localhost:11434/v1", OpenAiKeyRef = "", OpenAiKeyStatus = AppText.Get("AccessWithoutAnAPIKey"),
+            OpenAiConnectionStatus = AppText.Get("ConnectedOneModelAvailable"),
+            AiStudioKeyStatus = AppText.Get("ReadFromTheGEMINIAPIKEYEnvironmentVariable"),
+            FfprobeStatus = AppText.Get("FoundFfprobeOnPATH"),
+            ProjectsRootStatus = AppText.Get("TheProjectRootFolderIsWritable"),
             VertexCredentialsPath = @"D:\Keys\vertex-service-account.json",
-            VertexCredentialsStatus = "服务账号有效",
-            FfmpegStatus = "从 PATH 找到 ffmpeg 9.0.2",
+            VertexCredentialsStatus = AppText.Get("ValidServiceAccount"),
+            FfmpegStatus = AppText.Get("FoundFfmpegOnPATH"),
             MpvPath = Path.Combine(local, "Programs", "mpv", "mpv.exe"),
             MpvStatus = "mpv v0.42.0-dev",
             ProjectsRoot = Path.Combine(local, "Video2Subtitle", "projects"),
         };
-        vm.Routes.Add(new LlmRouteRow { Purpose = "翻译", Description = "逐批翻译台词", Model = "google/gemini-4-argon", ThinkingIndex = 2 });
-        vm.Routes.Add(new LlmRouteRow { Purpose = "全片分析", Description = "生成剧情概要、角色和术语表",
+        vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("Translate"), Description = AppText.Get("TranslateDialogueInBatches"), Model = "google/gemini-4-argon", ThinkingIndex = 2 });
+        vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("Analyze"), Description = AppText.Get("GenerateTheSynopsisCharactersAndGlossary"),
             ProviderIndex = SettingsViewModel.ProviderIndexFor(Video2Subtitle.Core.Settings.LlmProvider.OpenAiCompatible),
             Model = "qwen3:14b", EndpointModels = ["qwen3:14b"], ThinkingIndex = 4, InputPrice = "0", OutputPrice = "0" });
-        vm.Routes.Add(new LlmRouteRow { Purpose = "断句", Description = "在候选切点里挑选断句位置", Model = "google/gemini-3.5-flash-lite", ThinkingIndex = 0 });
+        vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("Segment"), Description = AppText.Get("ChooseWhereToSplitCues"), Model = "google/gemini-3.5-flash-lite", ThinkingIndex = 0 });
         return vm;
     }
 

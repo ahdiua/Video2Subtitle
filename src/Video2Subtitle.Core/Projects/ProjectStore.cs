@@ -1,3 +1,4 @@
+using Video2Subtitle.Core.Pipeline;
 using System.Security.Cryptography;
 using System.Text;
 using Video2Subtitle.Core.Media;
@@ -44,7 +45,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     {
         var source = new FileInfo(path);
         if (!source.Exists)
-            throw new FileNotFoundException("找不到视频文件", source.FullName);
+            throw new FileNotFoundException(Messages.MissingVideoFile, source.FullName);
         return source;
     }
 
@@ -58,7 +59,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         }
         catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33)
         {
-            throw new IOException("此项目正在被其他任务使用", ex);
+            throw new IOException(Messages.AnotherTaskIsUsingThisProject, ex).WithFailure(PipelineFailure.ProjectBusy);
         }
     }
 
@@ -119,7 +120,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     {
         var project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
         if (!string.Equals(video, project.VideoPath, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("目录中的项目属于其他视频");
+            throw new IOException(Messages.TheProjectInThisFolderBelongsToAnother);
         await Editing.EditorStore.RecoverAsync(project, paths, ct);
         await Editing.BibleStore.RecoverAsync(project, paths, ct);
         var original = project.Options;
@@ -143,7 +144,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     {
         var file = SourceFile(video);
         var paths = GetPaths(file.FullName, file.Length);
-        if (!File.Exists(paths.Manifest)) throw new InvalidOperationException("请先为当前视频完成断句。");
+        if (!File.Exists(paths.Manifest)) throw new InvalidOperationException(Messages.RunSegmentationForTheCurrentVideoFirst);
         using var lease = Lock(paths);
         return await ReadSegmentedAsync(file, paths, ct);
     }
@@ -158,7 +159,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
                 project.Stages.GetValueOrDefault(StageName.Segment)?.Status == StageStatus.Done)
                 return project;
         }
-        throw new InvalidOperationException("请先为当前视频完成断句。");
+        throw new InvalidOperationException(Messages.RunSegmentationForTheCurrentVideoFirst);
     }
 
     internal async Task<T> RunStageAsync<T>(Project project, StageName stage, string inputHash,

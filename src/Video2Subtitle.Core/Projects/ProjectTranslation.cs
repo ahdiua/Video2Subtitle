@@ -11,7 +11,7 @@ namespace Video2Subtitle.Core.Projects;
 public sealed record TranslationResult(Cue[] Cues, TranslationBatchResult[] Batches, bool Skipped);
 
 public sealed class TranslationIncompleteException(int unfinished, TranslationBatchResult[] completed, bool evaluation, Exception? cause)
-    : Exception(evaluation ? $"评测有 {unfinished} 批未完成。" : $"{unfinished} 批未完成，重跑会续译。", cause)
+    : Exception(evaluation ? UiCulture.Format(Messages.UnfinishedEvaluationBatches, unfinished) : UiCulture.Format(Messages.UnfinishedBatchesRunAgainToResumeTranslation, unfinished), cause)
 {
     public int UnfinishedBatches { get; } = unfinished;
     public TranslationBatchResult[] CompletedBatches { get; } = completed;
@@ -50,7 +50,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         settings.OpenAiCompatible.CheckIdentity(route);
         var cues = await store.ReadCuesAsync(project, ct);
         if (cues.Select(c => c.Id).Distinct().Count() != cues.Length)
-            throw new InvalidDataException("字幕包含重复 id。");
+            throw new InvalidDataException(Messages.TheSubtitlesContainDuplicateIDs);
         var original = evaluation ? null : cues.ToDictionary(c => c.Id, c => c with { });
         if (evaluation)
         {
@@ -64,7 +64,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         }
         var options = project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
         if (options.TranslationLimit <= 0 || !double.IsFinite(options.CpsWarningThreshold) || options.CpsWarningThreshold <= 0)
-            throw new ArgumentException("译文字数上限和读速阈值必须为正数。");
+            throw new ArgumentException(Messages.TranslationLengthAndReadingSpeedLimitsMustBe);
         correlationPrefix ??= Guid.NewGuid().ToString("N");
         var llm = client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths);
         // 评测使用固定 bible。缺失时只在内存里分析，预算与翻译共享。
@@ -75,7 +75,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
                 null, budget, correlationPrefix, progress, null, ct)).Bible;
         bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
         if (chinese && progress != null && ChineseTextReview.BibleFields(bible) is { Length: > 0 } fields)
-            progress($"全片参考疑有异常字符，请复核：{string.Join("、", fields)}。");
+            progress(UiCulture.Format(Messages.CheckTheVideoReferenceForUnexpectedCharacters, string.Join(Messages.ListSeparator, fields)));
         bool normalize = options.NormalizeChinesePunctuation && chinese;
         string template = TranslationText.Prompt(project.Options.Preset == Preset.Anime ? "anime" : "lecture");
         string Render(string prompt) => RenderPrompt(prompt, project.Options.TargetLanguage, bible, options.TranslationLimit, normalize);

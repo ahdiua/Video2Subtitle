@@ -30,7 +30,7 @@ internal sealed class DpSplitter(Token[] tokens, SplitGroup group, SegmentationO
                 previous[end] = start;
             }
             if (!double.IsFinite(costs[end]))
-                throw new InvalidDataException($"第 {span.Start + end} 个 token 超出单条硬字数上限，无法保持 token 完整。");
+                throw new InvalidDataException(UiCulture.Format(Messages.TokenExceedsTheHardCueLengthLimitAnd, span.Start + end));
         }
         List<TokenSpan> result = [];
         for (int end = count; end > 0; end = previous[end]) result.Add(new(span.Start + previous[end], span.Start + end));

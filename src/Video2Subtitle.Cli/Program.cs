@@ -5,6 +5,8 @@ using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Diagnostics;
 
+Video2Subtitle.Core.Localization.UiCulture.Set("zh-CN");
+
 var mpv = new Option<string?>("--mpv") { Description = "指定 mpv 可执行文件路径" };
 var doctor = new Command("doctor", "检查外部工具的路径、版本和 OR_API 状态") { mpv };
 doctor.SetAction(async (result, cancellationToken) =>

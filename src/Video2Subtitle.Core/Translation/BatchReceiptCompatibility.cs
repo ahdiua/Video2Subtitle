@@ -7,7 +7,7 @@ namespace Video2Subtitle.Core.Translation;
 // 旧清单只读。唯一可用的数据是已写回字幕的完整结果，身份必须由原输入重新计算。
 internal static class BatchReceiptCompatibility
 {
-    internal const string Hint = "1e.3 旧任务需要手动处理。可用 v2s batch status <video> --job <任务名> 查看，或用 v2s batch cancel <video> --job <任务名> 取消；确认后用 translate --batch --force 显式全量重译。";
+    internal static string Hint => Messages.TheEJobNeedsManualHandlingInspectIt;
     internal static string[] Files(string folder) => Directory.Exists(folder)
         ? Directory.GetFiles(folder, "translate-*.json").Order(StringComparer.Ordinal).ToArray() : [];
 

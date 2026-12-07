@@ -10,13 +10,13 @@ namespace Video2Subtitle.Core.Editing;
 
 public static class CueEditing
 {
-    public const string SplitReview = "拆分后译文按比例切开，请核对";
+    public static string SplitReview => Messages.TranslationSplitProportionallyCheckBothParts;
 
     public static Cue Translation(Cue cue, string? text)
     {
         var copy = cue with { Translation = string.IsNullOrWhiteSpace(text) ? null : text };
         copy.Flags &= ~(CueFlags.Edited | CueFlags.NeedsReview | CueFlags.IncompleteTranslation);
-        copy.ReviewNote = ChineseTextReview.KanaReviewNote(copy.ReviewNote, false);
+        ChineseTextReview.SetKanaReview(copy, false);
         if (copy.Translation != null) copy.Flags |= CueFlags.Edited;
         return copy;
     }
@@ -29,7 +29,7 @@ public static class CueEditing
     public static Cue Timing(Cue cue, long start, long end, long duration)
     {
         if (start < 0 || start >= end || end > duration)
-            throw new ArgumentException("开始须在零或之后，早于结束，且结束不能超过片长。");
+            throw new ArgumentException(Messages.StartMustBeAtOrAfterZeroAnd);
         return cue with { StartMs = start, EndMs = end };
     }
 
@@ -55,20 +55,23 @@ public static class CueEditing
 
     public static Cue[] Merge(Cue[] cues, IReadOnlySet<int> ids)
     {
-        if (!CanMerge(cues, ids)) throw new ArgumentException("请选择相邻且可合并的条目。");
+        if (!CanMerge(cues, ids)) throw new ArgumentException(Messages.SelectAdjacentCuesThatCanBeMerged);
         int start = Array.FindIndex(cues, c => ids.Contains(c.Id));
         var group = cues[start..(start + Math.Max(2, ids.Count))];
         string source = group.Select(c => c.Source.Trim()).Aggregate((l, r) =>
             l + (TextMetrics.IsCjk(l) && TextMetrics.IsCjk(r) ? "" : " ") + r);
         string translation = string.Join(" ", group.Select(c => c.Translation?.Trim()).Where(s => !string.IsNullOrEmpty(s)));
-        string note = string.Join("；", group.Select(c => c.ReviewNote).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
+        string note = string.Join(Messages.IssueSeparator, group.Select(c => c.ReviewNote).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
         var flags = group.Aggregate(CueFlags.None, (result, c) => result | c.Flags);
+        string? otherNotes = group.Any(c => ChineseTextReview.NoteWithoutKana(c) != null)
+            ? string.Join(Messages.IssueSeparator, group.Select(c => ChineseTextReview.NoteWithoutKana(c) ?? c.ReviewNote)
+                .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct()) : null;
         if (translation.Length > 0 && group.Any(c => string.IsNullOrWhiteSpace(c.Translation))) flags |= CueFlags.IncompleteTranslation;
         if (translation.Length == 0 || flags.HasFlag(CueFlags.IncompleteTranslation)) flags &= ~CueFlags.Edited;
         var merged = group[0] with
         {
             Source = source, Translation = translation.Length == 0 ? null : translation,
-            SourceFix = null, ReviewNote = note.Length == 0 ? null : note,
+            SourceFix = null, ReviewNote = note.Length == 0 ? null : note, NoteWithoutKana = otherNotes,
             StartMs = group.Min(c => c.StartMs), EndMs = group.Max(c => c.EndMs),
             TokenStart = group.Min(c => c.TokenStart), TokenEnd = group.Max(c => c.TokenEnd),
             Flags = flags
@@ -83,7 +86,7 @@ public static class CueEditing
     public static Cue[] Split(Cue[] cues, int id, int caret, Token[] tokens, long audioOffset)
     {
         var c = cues.Single(c => c.Id == id);
-        if (!CanSplit(c, caret)) throw new ArgumentException("请将光标放在原文中间，两侧须有文字且显示时间足够。");
+        if (!CanSplit(c, caret)) throw new ArgumentException(Messages.PlaceTheCursorInsideTheSourceTextBoth);
         string left = c.Source[..caret].Trim(), right = c.Source[caret..].Trim();
         int length = Length(left);
         double ratio = (double)length / (length + Length(right));
@@ -116,7 +119,7 @@ public static class CueEditing
                 .Where(i => char.IsPunctuation(text[boundaries[i] - 1]) || char.IsWhiteSpace(text[boundaries[i] - 1]) || char.IsWhiteSpace(text[boundaries[i]]));
             cut = boundaries[choices.OrderBy(i => Math.Abs(i - ideal)).FirstOrDefault(ideal)];
         }
-        Cue Half(Cue half, string zh) => half with { SourceFix = null, ReviewNote = SplitReview,
+        Cue Half(Cue half, string zh) => half with { SourceFix = null, ReviewNote = SplitReview, NoteWithoutKana = null,
             Translation = zh.Trim() is { Length: > 0 } value ? value : null,
             Flags = string.IsNullOrWhiteSpace(zh) ? half.Flags & ~CueFlags.Edited : half.Flags };
         var first = Half(c with { Source = left, EndMs = time, TokenEnd = split }, text[..cut]);
@@ -136,7 +139,7 @@ public static class CueEditing
         if (chinese && ChineseTextReview.HasKana(c.Translation))
         {
             c.Flags |= CueFlags.NeedsReview;
-            c.ReviewNote = ChineseTextReview.KanaReviewNote(c.ReviewNote, true);
+            ChineseTextReview.SetKanaReview(c, true);
         }
         return c;
     }
@@ -147,19 +150,19 @@ public static class CueEditing
         int length = Length(c.Translation ?? "");
         double seconds = (c.EndMs - c.StartMs) / 1000d;
         List<string> issues = [];
-        if (string.IsNullOrWhiteSpace(c.Translation)) issues.Add("未翻译");
-        if (c.Flags.HasFlag(CueFlags.IncompleteTranslation)) issues.Add("合并前有未翻译的部分，译文不完整");
-        if (c.Flags.HasFlag(CueFlags.TooLong)) issues.Add($"译文 {length} 字，超出 {options.TranslationLimit} 字");
-        if (c.Flags.HasFlag(CueFlags.TooFast)) issues.Add($"读速 {length / seconds:0.0} 字/秒，超过 {options.CpsWarningThreshold}");
-        if (c.Flags.HasFlag(CueFlags.TooShort)) issues.Add($"显示 {seconds:0.0} 秒，短于 {options.MinDurationMs / 1000d:0.0} 秒");
-        if (previous?.EndMs > c.StartMs) issues.Add("与上一条重叠");
-        if (!string.IsNullOrWhiteSpace(c.SourceFix)) issues.Add("原文可能存在识别错误，请复核");
+        if (string.IsNullOrWhiteSpace(c.Translation)) issues.Add(Messages.Untranslated);
+        if (c.Flags.HasFlag(CueFlags.IncompleteTranslation)) issues.Add(Messages.SomeMergedCuesWereUntranslatedTheTranslationIs);
+        if (c.Flags.HasFlag(CueFlags.TooLong)) issues.Add(UiCulture.Format(Messages.TranslationLengthCharsLimit, length, options.TranslationLimit));
+        if (c.Flags.HasFlag(CueFlags.TooFast)) issues.Add(UiCulture.Format(Messages.ReadingSpeedCharsSecLimit, length / seconds, options.CpsWarningThreshold));
+        if (c.Flags.HasFlag(CueFlags.TooShort)) issues.Add(UiCulture.Format(Messages.DurationSecMinimumSec, seconds, options.MinDurationMs / 1000d));
+        if (previous?.EndMs > c.StartMs) issues.Add(Messages.OverlapsThePreviousCue);
+        if (!string.IsNullOrWhiteSpace(c.SourceFix)) issues.Add(Messages.PossibleTranscriptionErrorReviewTheSource);
         if (c.Flags.HasFlag(CueFlags.NeedsReview))
         {
-            if (ChineseTextReview.Suspicious(c.Translation, c.Source)) issues.Add("译文疑似混入韩文或拼音，请复核");
-            else if (c.SourceFix == null && c.ReviewNote?.Contains(ChineseTextReview.KanaNote, StringComparison.Ordinal) != true) issues.Add("译文需要复核");
+            if (ChineseTextReview.Suspicious(c.Translation, c.Source)) issues.Add(Messages.CheckTheTranslationForKoreanTextOrPinyin);
+            else if (c.SourceFix == null && ChineseTextReview.NoteWithoutKana(c) == null) issues.Add(Messages.ReviewTheTranslation);
         }
         if (c.ReviewNote != null) issues.Add(c.ReviewNote);
-        return issues.Count == 0 ? null : string.Join("；", issues);
+        return issues.Count == 0 ? null : string.Join(Messages.IssueSeparator, issues);
     }
 }

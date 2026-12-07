@@ -30,7 +30,7 @@ internal sealed partial class WordBreaker(Action<string>? log = null, bool useIc
             }
             if (!enabled && !warned)
             {
-                (log ?? Console.Error.WriteLine)("ICU 分词不可用，采用助词与假名/汉字过渡规则。");
+                (log ?? Console.Error.WriteLine)(Messages.ICUWordSegmentationIsUnavailableUsingParticleAnd);
                 warned = true;
             }
         }
@@ -66,7 +66,7 @@ internal sealed partial class WordBreaker(Action<string>? log = null, bool useIc
         {
             int status = 0;
             iterator = ubrk_open(1, "ja", pin.AddrOfPinnedObject(), text.Length, ref status);
-            if (iterator == IntPtr.Zero || status > 0) throw new InvalidOperationException("ICU 无法打开日语词典");
+            if (iterator == IntPtr.Zero || status > 0) throw new InvalidOperationException(Messages.ICUCouldNotOpenTheJapaneseDictionary);
             var offsets = new HashSet<int>();
             for (int i = ubrk_first(iterator); i != -1; i = ubrk_next(iterator)) offsets.Add(i);
             return offsets;

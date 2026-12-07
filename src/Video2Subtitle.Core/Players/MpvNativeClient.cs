@@ -92,26 +92,26 @@ internal sealed class MpvNativeClient : IMpvClient
         handle = api.Create();
         if (handle != 0) return;
         api.Dispose();
-        throw new IOException("无法创建 libmpv 播放器。");
+        throw new IOException(Messages.CouldnTCreateTheLibmpvPlayer);
     }
 
     private static string Text(nint ptr) => Marshal.PtrToStringUTF8(ptr) ?? "";
     private void Check(int code, string action)
     {
-        if (code < 0) throw new IOException($"libmpv {action}失败：{Text(api.ErrorString(code))}（{code}）");
+        if (code < 0) throw new IOException(UiCulture.Format(Messages.LibmpvOperationFailed, action, Text(api.ErrorString(code)), code));
     }
 
-    public void Option(string name, string value) => Check(api.Option(handle, name, value), $"设置选项 {name}");
+    public void Option(string name, string value) => Check(api.Option(handle, name, value), UiCulture.Format(Messages.SetOption, name));
     public void Initialize()
     {
-        Check(api.Log(handle, "warn"), "订阅日志");
-        Check(api.Initialize(handle), "初始化");
+        Check(api.Log(handle, "warn"), Messages.SubscribeToLogs);
+        Check(api.Initialize(handle), Messages.Initialize);
     }
-    public void Observe(string name, MpvFormat format, ulong id) => Check(api.Observe(handle, id, name, format), $"观察 {name}");
-    public void Set(string name, string value) => Check(api.Set(handle, name, value), $"设置 {name}");
+    public void Observe(string name, MpvFormat format, ulong id) => Check(api.Observe(handle, id, name, format), UiCulture.Format(Messages.Observe, name));
+    public void Set(string name, string value) => Check(api.Set(handle, name, value), UiCulture.Format(Messages.Set, name));
     public string Get(string name)
     {
-        Check(api.Get(handle, name, MpvFormat.String, out var ptr), $"读取 {name}");
+        Check(api.Get(handle, name, MpvFormat.String, out var ptr), UiCulture.Format(Messages.Read, name));
         try { return Text(ptr); }
         finally { api.Free(ptr); }
     }
@@ -121,7 +121,7 @@ internal sealed class MpvNativeClient : IMpvClient
         try
         {
             for (int i = 0; i < args.Length; ++i) pointers[i] = Marshal.StringToCoTaskMemUTF8(args[i]);
-            Check(api.Command(handle, pointers), $"执行 {args[0]}");
+            Check(api.Command(handle, pointers), UiCulture.Format(Messages.Run, args[0]));
         }
         finally { foreach (var ptr in pointers) Marshal.FreeCoTaskMem(ptr); }
     }

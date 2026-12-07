@@ -18,7 +18,7 @@ public sealed class SettingsStore(string? filePath = null)
         {
             await using var file = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             var root = await JsonNode.ParseAsync(file, cancellationToken: ct) as JsonObject
-                ?? throw new JsonException("设置必须为 JSON 对象");
+                ?? throw new JsonException(Messages.SettingsMustBeAJSONObject);
             if (!root.ContainsKey("openRouterKeyRef") && root.ContainsKey("apiKeyRef"))
                 root["openRouterKeyRef"] = root["apiKeyRef"]?.DeepClone();
             if (!root.ContainsKey("vertex"))
@@ -35,11 +35,11 @@ public sealed class SettingsStore(string? filePath = null)
             FillMissing(root, defaults);
             foreach (string preset in new[] { "anime", "lecture" })
                 if (root[preset] is JsonObject options) FillMissing(options, defaults[preset]!.AsObject());
-            if (root["vertex"] is not JsonObject configuredVertex) throw new JsonException("vertex 设置必须为 JSON 对象");
+            if (root["vertex"] is not JsonObject configuredVertex) throw new JsonException(Messages.VertexSettingsMustBeAJSONObject);
             FillMissing(configuredVertex, defaults["vertex"]!.AsObject());
-            if (root["aiStudio"] is not JsonObject aiStudio) throw new JsonException("aiStudio 设置必须为 JSON 对象");
+            if (root["aiStudio"] is not JsonObject aiStudio) throw new JsonException(Messages.AIStudioSettingsMustBeAJSONObject);
             FillMissing(aiStudio, defaults["aiStudio"]!.AsObject());
-            if (root["openAiCompatible"] is not JsonObject compatible) throw new JsonException("openAiCompatible 设置必须为 JSON 对象");
+            if (root["openAiCompatible"] is not JsonObject compatible) throw new JsonException(Messages.OpenAICompatibleSettingsMustBeAJSONObject);
             FillMissing(compatible, defaults["openAiCompatible"]!.AsObject());
             if (root["llmPricing"] is JsonObject prices)
                 foreach (var (_, value) in prices)

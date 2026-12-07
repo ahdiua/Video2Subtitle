@@ -1,0 +1,1287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AConflictOccurredWhileReplacingThePreviousVersion" xml:space="preserve">
+    <value>替换“{0}”时发现文件冲突。被换下的版本已保存在“{1}”。</value>
+  </data>
+  <data name="AIStudioSettingsMustBeAJSONObject" xml:space="preserve">
+    <value>aiStudio 设置必须为 JSON 对象</value>
+  </data>
+  <data name="ANumber" xml:space="preserve">
+    <value>数值</value>
+  </data>
+  <data name="APIKeyVerified" xml:space="preserve">
+    <value>{0} 密钥验证成功。</value>
+  </data>
+  <data name="AVertexRegionIsRequired" xml:space="preserve">
+    <value>Vertex 区域不能为空</value>
+  </data>
+  <data name="AbandonedRunTranslateBatchAgainToResume" xml:space="preserve">
+    <value>已放弃 {0}。再次运行 translate --batch 可以续译。</value>
+  </data>
+  <data name="AffectedCuesManuallyEdited" xml:space="preserve">
+    <value>涉及 {0} 条字幕，其中 {1} 条是人工译文</value>
+  </data>
+  <data name="AiStudioFlexTimeoutSecondsIsOutOfRange" xml:space="preserve">
+    <value>aiStudio.flexTimeoutSeconds 超出有效范围。</value>
+  </data>
+  <data name="AiStudioKeyUnavailable" xml:space="preserve">
+    <value>AI Studio 密钥不可用。{0}</value>
+  </data>
+  <data name="AlibabaCloudModelStudioBeijing" xml:space="preserve">
+    <value>阿里云百炼（北京）</value>
+  </data>
+  <data name="AnArchiveObjectIsOutsideTheOutputDirectory" xml:space="preserve">
+    <value>归档对象不属于 Vertex 返回的产物目录。</value>
+  </data>
+  <data name="AnInteger" xml:space="preserve">
+    <value>整数</value>
+  </data>
+  <data name="AnalysisComplete" xml:space="preserve">
+    <value>全片分析完成</value>
+  </data>
+  <data name="AnalysisInputsChangedAnalyzingTheVideoAgain" xml:space="preserve">
+    <value>全片分析输入已更新，正在重新分析。</value>
+  </data>
+  <data name="Analyze" xml:space="preserve">
+    <value>全片分析</value>
+  </data>
+  <data name="AnalyzeTheVideoBeforeRetranslatingSelectedCues" xml:space="preserve">
+    <value>请先完成全片分析，再重译所选字幕。</value>
+  </data>
+  <data name="AnalyzingAgainWillReplaceYourEditsToThe" xml:space="preserve">
+    <value>重新分析会覆盖当前概要、人物和术语的手工改动，并产生模型费用。</value>
+  </data>
+  <data name="AnalyzingVideoAgain" xml:space="preserve">
+    <value>正在重新分析全片</value>
+  </data>
+  <data name="AnotherFileAppearedAfterVerificationTheOriginalWas" xml:space="preserve">
+    <value>检查后出现了其他文件，已保留原件</value>
+  </data>
+  <data name="AnotherProgramChangedTheSubtitlesAutosaveHasStopped" xml:space="preserve">
+    <value>字幕文件已被其他程序修改。自动保存已停止，请重新载入。</value>
+  </data>
+  <data name="AnotherProjectIsAlreadyBeingProcessed" xml:space="preserve">
+    <value>已有项目正在处理。</value>
+  </data>
+  <data name="AnotherTaskIsUsingThisProject" xml:space="preserve">
+    <value>此项目正在被其他任务使用</value>
+  </data>
+  <data name="ApplicationFolder" xml:space="preserve">
+    <value>应用目录</value>
+  </data>
+  <data name="AudioTrackChanged" xml:space="preserve">
+    <value>音轨已改变</value>
+  </data>
+  <data name="AudioTrackNotFound" xml:space="preserve">
+    <value>找不到音轨 {0}</value>
+  </data>
+  <data name="BatchAndRealtimeAreMutuallyExclusive" xml:space="preserve">
+    <value>--batch 与 --realtime 互斥。</value>
+  </data>
+  <data name="BatchCreatePermissions" xml:space="preserve">
+    <value>服务账号的 aiplatform.batchPredictionJobs.create 权限，以及{0}</value>
+  </data>
+  <data name="BatchPermissionDenied" xml:space="preserve">
+    <value>权限不足，请检查{0}。{1}</value>
+  </data>
+  <data name="BatchPollSummary" xml:space="preserve">
+    <value>{0}  成功 {1}  失败 {2}  已等待 {3:d\.hh\:mm\:ss}  {4}</value>
+  </data>
+  <data name="BatchStateFilenameAndContentDoNotMatch" xml:space="preserve">
+    <value>batch 状态文件名与内容不一致。</value>
+  </data>
+  <data name="BatchTranslationRequiresAVertexRouteChangeThe" xml:space="preserve">
+    <value>批量翻译需要 Vertex 路由，请修改翻译路由或指定 --realtime。</value>
+  </data>
+  <data name="BatchTranslationRequiresVertexWithAIStudioUse" xml:space="preserve">
+    <value>批量翻译仅支持 Vertex。AI Studio 可用 --realtime 配合 Flex 档，同样享受五折价格，并保留前文已译上下文。</value>
+  </data>
+  <data name="BatchProgress" xml:space="preserve">
+    <value>{0} / {1} 批</value>
+  </data>
+  <data name="BibleJsonIsMissingAnalyzingTheVideo" xml:space="preserve">
+    <value>项目缺少 bible.json，正在进行全片分析。</value>
+  </data>
+  <data name="BuiltInSubtitleStyleIsMissing" xml:space="preserve">
+    <value>缺少内置字幕样式预设 {0}。</value>
+  </data>
+  <data name="CanceledReadyToResume" xml:space="preserve">
+    <value>已取消，可续跑</value>
+  </data>
+  <data name="CannotDeleteAGCSObjectWithAnUnknown" xml:space="preserve">
+    <value>不能删除未知代次的 GCS 对象。</value>
+  </data>
+  <data name="CannotUseLibmpvSelectACompatibleDLLIn" xml:space="preserve">
+    <value>{0}无法使用 libmpv（{1}）：{2} 请在设置里指定兼容的 DLL。</value>
+  </data>
+  <data name="ReviewCharacterGender" xml:space="preserve">
+    <value>人物 {0} 性别</value>
+  </data>
+  <data name="CharacterNotes" xml:space="preserve">
+    <value>人物 {0} 备注</value>
+  </data>
+  <data name="CharacterTranslatedName" xml:space="preserve">
+    <value>人物 {0} 译名</value>
+  </data>
+  <data name="Check" xml:space="preserve">
+    <value>。请检查{0}</value>
+  </data>
+  <data name="CheckFailedCheck" xml:space="preserve">
+    <value>{0} 检查失败（{1}），请检查{2}。</value>
+  </data>
+  <data name="CheckTheOpenAICompatibleEndpointSAPIKey" xml:space="preserve">
+    <value>请检查 OpenAI 兼容端点的密钥及访问权限。</value>
+  </data>
+  <data name="CheckTheTranslationForJapaneseKana" xml:space="preserve">
+    <value>译文混入日文假名，请复核</value>
+  </data>
+  <data name="CheckTheTranslationForKoreanTextOrPinyin" xml:space="preserve">
+    <value>译文疑似混入韩文或拼音，请复核</value>
+  </data>
+  <data name="CheckTheVideoReferenceForUnexpectedCharacters" xml:space="preserve">
+    <value>全片参考疑有异常字符，请复核：{0}。</value>
+  </data>
+  <data name="ChooseAServiceAccountFileWithTypeService" xml:space="preserve">
+    <value>请选择 type 为 service_account 的服务账号文件。</value>
+  </data>
+  <data name="ChunkStillCannotBeTranscribedAtTheMinimum" xml:space="preserve">
+    <value>块 {0} 已到拆分下限（子块至少 30 秒），仍无法转写</value>
+  </data>
+  <data name="Chunks" xml:space="preserve">
+    <value>{0} / {1} 块</value>
+  </data>
+  <data name="CloudIdentitiesInTheBatchStateDoNot" xml:space="preserve">
+    <value>batch 状态中的云端身份不一致，已阻止提交。</value>
+  </data>
+  <data name="CloudInputIsMissingOrItsGenerationOr" xml:space="preserve">
+    <value>云端输入不存在或 generation、大小与上传记录不符，已停止创建。可取消未提交轮次，再显式续译。</value>
+  </data>
+  <data name="CloudServiceReturnedHTTP" xml:space="preserve">
+    <value>云服务返回 HTTP {0}{1}。{2}</value>
+  </data>
+  <data name="CollectBatchResults" xml:space="preserve">
+    <value>收取批量结果</value>
+  </data>
+  <data name="CollectOrCancelTheExistingBatchJobFirst" xml:space="preserve">
+    <value>请先收取或取消现有批量任务。</value>
+  </data>
+  <data name="CompatibleRoutePrefix" xml:space="preserve">
+    <value>OpenAI 兼容</value>
+  </data>
+  <data name="StageCompleted" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="CompleteCues" xml:space="preserve">
+    <value>已完成 · {0} 条</value>
+  </data>
+  <data name="CompleteTheStageFirst" xml:space="preserve">
+    <value>请先完成 {0} 阶段。</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>已完成 {0}/{1}</value>
+  </data>
+  <data name="CompletionCountsAreMissingOrDecreasedObjectsWere" xml:space="preserve">
+    <value>任务完成统计缺失或计数回退，已保留对象并暂停清理和续译。</value>
+  </data>
+  <data name="ConfiguredExternalPlayer" xml:space="preserve">
+    <value>设置的外部播放器</value>
+  </data>
+  <data name="ConfiguredLocation" xml:space="preserve">
+    <value>设置指定的位置</value>
+  </data>
+  <data name="ConflictingOutputForTheSameRequest" xml:space="preserve">
+    <value>同一请求的输出冲突</value>
+  </data>
+  <data name="ConnectedModelsAvailable" xml:space="preserve">
+    <value>已连接，获取到 {0} 个模型。</value>
+  </data>
+  <data name="CostEstimateUnavailable" xml:space="preserve">
+    <value>无法估算</value>
+  </data>
+  <data name="CouldnTCreateTheLibmpvPlayer" xml:space="preserve">
+    <value>无法创建 libmpv 播放器。</value>
+  </data>
+  <data name="CouldnTDecodeVideoFrames" xml:space="preserve">
+    <value>无法解码视频画面。</value>
+  </data>
+  <data name="CouldnTExportSubtitlesCheckFolderPermissionsAnd" xml:space="preserve">
+    <value>无法导出字幕，请检查目录权限、文件占用，或用 --out 指定可写目录。{0}</value>
+  </data>
+  <data name="CouldnTFetchTheModelListCheckThe" xml:space="preserve">
+    <value>获取模型列表失败，请检查地址、网络和密钥设置。</value>
+  </data>
+  <data name="CouldnTFetchTheModelListHTTP" xml:space="preserve">
+    <value>获取模型列表失败（HTTP {0}）。</value>
+  </data>
+  <data name="CouldnTFindInTheSpecifiedFolder" xml:space="preserve">
+    <value>指定的目录中找不到 {0}（{1}）。</value>
+  </data>
+  <data name="CouldnTFindInstallMpvNetOrSelect" xml:space="preserve">
+    <value>{0}找不到 {1}。可以安装 mpv.net，或在设置里指定 DLL、安装目录或 mpvnet.exe。</value>
+  </data>
+  <data name="CouldnTObtainAVertexAccessTokenCheck" xml:space="preserve">
+    <value>Vertex 服务账号换取访问令牌失败，请检查网络、账号状态和系统时间</value>
+  </data>
+  <data name="CouldnTPauseAtTheEndOfThe" xml:space="preserve">
+    <value>未能在字幕末尾暂停：{0}</value>
+  </data>
+  <data name="CouldnTReadBatchStateVersionSubmissionBlocked" xml:space="preserve">
+    <value>无法读取 batch 状态版本 {0}；已阻止提交。</value>
+  </data>
+  <data name="CouldnTReadThePlayerOrToolFile" xml:space="preserve">
+    <value>无法读取播放器或工具文件</value>
+  </data>
+  <data name="CouldnTReadTheServiceAccountFileCheck" xml:space="preserve">
+    <value>服务账号文件无法读取，请检查 JSON 格式和文件权限。</value>
+  </data>
+  <data name="CouldnTReadVStateSubmissionBlocked" xml:space="preserve">
+    <value>无法读取 v2 状态 {0}，已阻止提交。</value>
+  </data>
+  <data name="CouldnTSelectThePreviewASSSubtitleTrack" xml:space="preserve">
+    <value>无法选中预览 ASS 字幕轨。</value>
+  </data>
+  <data name="CouldnTStartTheExecutable" xml:space="preserve">
+    <value>无法启动可执行文件</value>
+  </data>
+  <data name="CouldnTVerifyTheOriginalTranslationInputsSelect" xml:space="preserve">
+    <value>无法核实原译文的全片输入，请使用重译全片并确认费用。</value>
+  </data>
+  <data name="CountsDecreasedCollectionPaused" xml:space="preserve">
+    <value>  统计计数回退，已暂停收集。</value>
+  </data>
+  <data name="CueCount" xml:space="preserve">
+    <value>{0:N0} 条</value>
+  </data>
+  <data name="CuesProcessed" xml:space="preserve">
+    <value>已处理 {0}/{1} 条</value>
+  </data>
+  <data name="CuesToRetranslate" xml:space="preserve">
+    <value>重译 {0} 条</value>
+  </data>
+  <data name="DPAPIEncrypted" xml:space="preserve">
+    <value>DPAPI（已加密）</value>
+  </data>
+  <data name="DPAPIRequiresWindows" xml:space="preserve">
+    <value>DPAPI 需要 Windows。</value>
+  </data>
+  <data name="DurationSecMinimumSec" xml:space="preserve">
+    <value>显示 {0:0.0} 秒，短于 {1:0.0} 秒</value>
+  </data>
+  <data name="EmbeddedPlayerInitializationFailedSelectACompatibleLibmpv" xml:space="preserve">
+    <value>内嵌播放器初始化失败：{0} 可在设置里指定兼容的 libmpv。</value>
+  </data>
+  <data name="EmbeddedPreviewRequiresAVideoHostWindow" xml:space="preserve">
+    <value>内嵌预览需要视频承载窗口。</value>
+  </data>
+  <data name="EndpointWithKey" xml:space="preserve">
+    <value>端点 {0}，已配置密钥。</value>
+  </data>
+  <data name="EndpointWithoutKey" xml:space="preserve">
+    <value>端点 {0}，使用无密钥访问。</value>
+  </data>
+  <data name="EnterANonnegativeDollarAmountUseForUnlimited" xml:space="preserve">
+    <value>请输入可表示的非负美元金额，0 表示不限。</value>
+  </data>
+  <data name="EnterAValidEndpointURLFirst" xml:space="preserve">
+    <value>请先填写有效端点地址。</value>
+  </data>
+  <data name="EnterAValidEnvironmentVariableNameEG" xml:space="preserve">
+    <value>请填写有效的环境变量名，例如 env:OR_API。</value>
+  </data>
+  <data name="EnterAnEnvironmentVariableReferenceOrSaveAn" xml:space="preserve">
+    <value>请填写环境变量引用或使用密码框保存密钥。</value>
+  </data>
+  <data name="ValueOutOfRange" xml:space="preserve">
+    <value>请输入 {0} 到 {1} 之间的{2}。</value>
+  </data>
+  <data name="EnterGsBucketPrefixInVertexBatchBucket" xml:space="preserve">
+    <value>请在设置 vertex.batchBucket 中填写 gs://桶名/前缀。</value>
+  </data>
+  <data name="EnterInputAndOutputPricesForThisModel" xml:space="preserve">
+    <value>请填写当前端点下该模型的输入和输出单价。本地免费模型的单价可填 0；如需不限额，请将设置中的费用上限设为 0 并省略 --max-cost。</value>
+  </data>
+  <data name="EnterTheBaseUrlForTheOpenAICompatibleEndpoint" xml:space="preserve">
+    <value>请填写 OpenAI 兼容端点的 BaseUrl。</value>
+  </data>
+  <data name="EnterTheModelName" xml:space="preserve">
+    <value>请填写 {0}模型名。{1}</value>
+  </data>
+  <data name="EstimatedCost" xml:space="preserve">
+    <value>预计费用 ${0:0.####}</value>
+  </data>
+  <data name="ExecutableNotFound" xml:space="preserve">
+    <value>未找到可执行文件</value>
+  </data>
+  <data name="ExecutableNotFound2" xml:space="preserve">
+    <value>未找到 {0} 可执行文件</value>
+  </data>
+  <data name="ExistingBatchesHaveUnknownCostsAndNoEstimate" xml:space="preserve">
+    <value>既有批次存在未知费用且缺少预估，无法校验续译预算，未提交。</value>
+  </data>
+  <data name="ExpectedRouteFormat" xml:space="preserve">
+    <value>路由格式应为 {0}</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="ExportAgain" xml:space="preserve">
+    <value>重新导出</value>
+  </data>
+  <data name="ExportCanceled2" xml:space="preserve">
+    <value>已取消导出。</value>
+  </data>
+  <data name="ExternalPreviewFallback" xml:space="preserve">
+    <value>{0} 已改用外部 mpv 窗口。</value>
+  </data>
+  <data name="ExternalToolTimedOut" xml:space="preserve">
+    <value>外部工具执行超时</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>失败：{0}</value>
+  </data>
+  <data name="FfmpegDecodingFailed" xml:space="preserve">
+    <value>ffmpeg 解码失败：{0}</value>
+  </data>
+  <data name="FfmpegExitedWithCode" xml:space="preserve">
+    <value>ffmpeg 退出码 {0}：{1}</value>
+  </data>
+  <data name="FfmpegWaveformDecodingFailed" xml:space="preserve">
+    <value>ffmpeg 波形解码失败（{0}）：{1}</value>
+  </data>
+  <data name="FfprobeExitedWithCode" xml:space="preserve">
+    <value>ffprobe 退出码 {0}：{1}</value>
+  </data>
+  <data name="FlexMayTakeSeveralMinutes" xml:space="preserve">
+    <value>，Flex 可能需要几分钟</value>
+  </data>
+  <data name="ForOpenAICompatibleReasoningEffortLeaveBlankOr" xml:space="preserve">
+    <value>OpenAI 兼容思考强度应留空，或选 minimal、low、medium、high。</value>
+  </data>
+  <data name="ForOpenRouterReasoningEffortLeaveBlankOrSelect" xml:space="preserve">
+    <value>OpenRouter 思考强度应留空，或选 minimal、low、medium、high。</value>
+  </data>
+  <data name="FoundAt" xml:space="preserve">
+    <value>已找到 {0} {1}，路径为 {2}。</value>
+  </data>
+  <data name="GCSReturnedAnObjectOutsideTheOutputPrefix" xml:space="preserve">
+    <value>GCS 返回了输出前缀之外的对象。</value>
+  </data>
+  <data name="GenerationBlocked" xml:space="preserve">
+    <value>拒绝生成</value>
+  </data>
+  <data name="GlossaryChangedHint" xml:space="preserve">
+    <value>术语表已修改。{0}。也可以在术语页只重译受影响的条目</value>
+  </data>
+  <data name="ICUCouldNotOpenTheJapaneseDictionary" xml:space="preserve">
+    <value>ICU 无法打开日语词典</value>
+  </data>
+  <data name="ICUWordSegmentationIsUnavailableUsingParticleAnd" xml:space="preserve">
+    <value>ICU 分词不可用，采用助词与假名/汉字过渡规则。</value>
+  </data>
+  <data name="IncompletePCMData" xml:space="preserve">
+    <value>PCM 数据不完整。</value>
+  </data>
+  <data name="IncompletePCMSample" xml:space="preserve">
+    <value>PCM 样本不完整</value>
+  </data>
+  <data name="IncompleteTranslationsInThisBatchTheOriginalTranslations" xml:space="preserve">
+    <value>本批有 {0} 条未取得完整译文，已保留原有译文。</value>
+  </data>
+  <data name="Initialize" xml:space="preserve">
+    <value>初始化</value>
+  </data>
+  <data name="UpstreamChanged" xml:space="preserve">
+    <value>从{0}开始的输入或产物已变化，后续阶段需要使用新的上游结果</value>
+  </data>
+  <data name="InvalidAPIKeyFormatSetItAgain" xml:space="preserve">
+    <value>{0} 密钥格式无效，请重新设置。</value>
+  </data>
+  <data name="InvalidConfiguredVertexProjectID" xml:space="preserve">
+    <value>配置的 Vertex 项目 ID 格式无效。</value>
+  </data>
+  <data name="InvalidDPAPICiphertextSetTheAPIKeyAgain" xml:space="preserve">
+    <value>DPAPI 密文格式无效，请重新设置密钥。</value>
+  </data>
+  <data name="InvalidGCSBucketOrObjectName" xml:space="preserve">
+    <value>GCS 桶名或对象名无效。</value>
+  </data>
+  <data name="InvalidLocalBatchState" xml:space="preserve">
+    <value>本地 batch 状态无效。</value>
+  </data>
+  <data name="InvalidOpenAICompatibleAPIKeyFormat" xml:space="preserve">
+    <value>OpenAI 兼容端点密钥格式无效。</value>
+  </data>
+  <data name="InvalidSegmentationSettings" xml:space="preserve">
+    <value>断句参数无效。</value>
+  </data>
+  <data name="InvalidServiceAccountProjectIDOrEmail" xml:space="preserve">
+    <value>服务账号中的项目 ID 或邮箱无效。</value>
+  </data>
+  <data name="InvalidToolPath" xml:space="preserve">
+    <value>工具路径无效</value>
+  </data>
+  <data name="InvalidVertexBatchLocation" xml:space="preserve">
+    <value>vertex.batchLocation 无效。</value>
+  </data>
+  <data name="InvalidVertexJobCount" xml:space="preserve">
+    <value>Vertex 任务统计 {0} 无效。</value>
+  </data>
+  <data name="InvalidVertexJobResourceName" xml:space="preserve">
+    <value>Vertex 任务资源名称无效。</value>
+  </data>
+  <data name="InvalidVertexProjectID" xml:space="preserve">
+    <value>Vertex 项目 ID 无效</value>
+  </data>
+  <data name="InvalidVertexProjectIDOrTokenCheckThe" xml:space="preserve">
+    <value>Vertex 项目 ID 或令牌无效，请检查服务账号设置。</value>
+  </data>
+  <data name="IsAvailableOnlyWithAIStudio" xml:space="preserve">
+    <value>{0} 只在 AI Studio 提供。</value>
+  </data>
+  <data name="IssueSeparator" xml:space="preserve">
+    <value>；</value>
+  </data>
+  <data name="JobHasNotBeenSubmitted" xml:space="preserve">
+    <value>任务 {0} 尚未提交。</value>
+  </data>
+  <data name="LibMpvLoadTimeout" xml:space="preserve">
+    <value>等待 libmpv 载入视频超时。{0}</value>
+  </data>
+  <data name="Libmpv2" xml:space="preserve">
+    <value>{0}libmpv {1} · 来自{2}：{3}</value>
+  </data>
+  <data name="LibmpvClientAPIVersionIsMajorVersionIs" xml:space="preserve">
+    <value>libmpv 客户端 API 版本为 {0}，需要主版本 2。</value>
+  </data>
+  <data name="LibmpvClosed" xml:space="preserve">
+    <value>libmpv 已关闭。</value>
+  </data>
+  <data name="LibmpvEventQueueOverflow" xml:space="preserve">
+    <value>libmpv 事件队列溢出。</value>
+  </data>
+  <data name="LibmpvOperationFailed" xml:space="preserve">
+    <value>libmpv {0}失败：{1}（{2}）</value>
+  </data>
+  <data name="LibmpvPlaybackFailed" xml:space="preserve">
+    <value>libmpv 播放失败：{0}{1}</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="LiteralValue" xml:space="preserve">
+    <value>字面值</value>
+  </data>
+  <data name="LoadedServiceAccountForProject" xml:space="preserve">
+    <value>已读取项目 {0} 的服务账号 {1}。</value>
+  </data>
+  <data name="LocalBatchProcessingCanceledUseBatchResumeMissing" xml:space="preserve">
+    <value>本地批量流程已取消，可用 --batch --resume-missing 按缺项续译，或用 --force 全量重译。</value>
+  </data>
+  <data name="LocalBatchResumptionCanceled" xml:space="preserve">
+    <value>已取消本地批量续译。</value>
+  </data>
+  <data name="MaximumDurationMustBeAtLeastTheMinimum" xml:space="preserve">
+    <value>最长时长不能小于最短时长。</value>
+  </data>
+  <data name="MissingAPIKeyReference" xml:space="preserve">
+    <value>缺少密钥引用</value>
+  </data>
+  <data name="MissingCuesToTranslate" xml:space="preserve">
+    <value>补译 {0} 条</value>
+  </data>
+  <data name="MissingOutputInfoGcsOutputDirectoryCannotCheckForMissingShards" xml:space="preserve">
+    <value>缺少 outputInfo.gcsOutputDirectory，无法核对分片缺口；保留对象，暂停补译。</value>
+  </data>
+  <data name="MissingOutputShardsCloudRequestsUniqueLocalMatches" xml:space="preserve">
+    <value>输出分片缺口：云端报告 {0} 个请求，本地唯一匹配 {1} 个，未匹配 {2} 行。保留云端对象及本地副本，暂停补译，请重跑收集。</value>
+  </data>
+  <data name="MissingRecentVideo" xml:space="preserve">
+    <value>{0} · 视频已移动或删除</value>
+  </data>
+  <data name="ModelDoesNotSupportReasoningEffortUseLOW" xml:space="preserve">
+    <value>模型 {0} 不支持思考档位 {1}，可使用 LOW、MEDIUM 或 HIGH</value>
+  </data>
+  <data name="ModelFinishError" xml:space="preserve">
+    <value>模型未正常完成：{0}</value>
+  </data>
+  <data name="ModelHttpError" xml:space="preserve">
+    <value>LLM 返回 HTTP {0}：{1}</value>
+  </data>
+  <data name="ModelNetworkError" xml:space="preserve">
+    <value>LLM 网络错误</value>
+  </data>
+  <data name="ModelRequestTimedOut" xml:space="preserve">
+    <value>LLM 请求超时</value>
+  </data>
+  <data name="MpvClosedDuringStartup" xml:space="preserve">
+    <value>mpv 在启动期间已关闭。</value>
+  </data>
+  <data name="MpvCommandFailed" xml:space="preserve">
+    <value>mpv 命令失败：{0}</value>
+  </data>
+  <data name="MpvExecutableFolder" xml:space="preserve">
+    <value>mpv 可执行文件目录</value>
+  </data>
+  <data name="MpvExitedEarly" xml:space="preserve">
+    <value>mpv 已提前退出（{0}）：{1}</value>
+  </data>
+  <data name="MpvIsDisconnected" xml:space="preserve">
+    <value>mpv 未连接。</value>
+  </data>
+  <data name="MpvNetAppPaths" xml:space="preserve">
+    <value>mpv.net（{0} App Paths）</value>
+  </data>
+  <data name="MpvNetInstallationFolder" xml:space="preserve">
+    <value>mpv.net 安装目录</value>
+  </data>
+  <data name="MpvNetSource" xml:space="preserve">
+    <value>mpv.net（{0}）</value>
+  </data>
+  <data name="MpvNetUninstallRecord" xml:space="preserve">
+    <value>mpv.net（{0}卸载信息）</value>
+  </data>
+  <data name="MultipleJobsNamedWereFoundRecoveryIsAmbiguous" xml:space="preserve">
+    <value>发现多个同名任务 {0}，无法唯一恢复。</value>
+  </data>
+  <data name="NetworkError" xml:space="preserve">
+    <value>网络错误</value>
+  </data>
+  <data name="NewProject" xml:space="preserve">
+    <value>新项目</value>
+  </data>
+  <data name="NoAPIKeyConfiguredForThisEndpointLocal" xml:space="preserve">
+    <value>这个端点还没有设置密钥；本机服务可以不填。</value>
+  </data>
+  <data name="NoAudioAvailableExtractTheAudioFirst" xml:space="preserve">
+    <value>没有音频，请先完成抽音。</value>
+  </data>
+  <data name="NoAudioSamples" xml:space="preserve">
+    <value>没有音频样本。</value>
+  </data>
+  <data name="NoModelPriceIsAvailableToEnforceThe" xml:space="preserve">
+    <value>模型没有可用于预算控制的单价</value>
+  </data>
+  <data name="NoSubtitles" xml:space="preserve">
+    <value>字幕为空。</value>
+  </data>
+  <data name="NoVBatchHistoryIsAvailableToResume" xml:space="preserve">
+    <value>没有 v2 batch 历史，无法按缺项续译。</value>
+  </data>
+  <data name="NoValidBatchPriceIsAvailableToVerify" xml:space="preserve">
+    <value>缺少有效的 batch 单价，无法校验预算。</value>
+  </data>
+  <data name="NoVerifiableCompletionCounts" xml:space="preserve">
+    <value>  缺少可核对的完成统计。</value>
+  </data>
+  <data name="NoWaitRequiresBatchTranslation" xml:space="preserve">
+    <value>--no-wait 需要批量翻译模式。</value>
+  </data>
+  <data name="NotConfigured" xml:space="preserve">
+    <value>未配置</value>
+  </data>
+  <data name="NotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="Observe" xml:space="preserve">
+    <value>观察 {0}</value>
+  </data>
+  <data name="ObtainedAVertexAccessTokenAndVerifiedThe" xml:space="preserve">
+    <value>已取得 Vertex 访问令牌，项目 ID 已与服务账号核对（{0}）。</value>
+  </data>
+  <data name="ObtainedAnAccessTokenTheConfiguredProjectDiffers" xml:space="preserve">
+    <value>已取得访问令牌，指定项目 {0} 与账号所属项目 {1} 不同，请确认跨项目授权。</value>
+  </data>
+  <data name="OnlyARoundWithTheSpecifiedDisplayName" xml:space="preserve">
+    <value>仅可放弃指定显示名且创建结果未确认的轮次。</value>
+  </data>
+  <data name="OpenAICompatibleModelPricesMustBeNonnegative" xml:space="preserve">
+    <value>OpenAI 兼容模型单价必须为非负数。</value>
+  </data>
+  <data name="OpenAICompatibleSettingsMustBeAJSONObject" xml:space="preserve">
+    <value>openAiCompatible 设置必须为 JSON 对象</value>
+  </data>
+  <data name="OpenAVideoFirst" xml:space="preserve">
+    <value>请先打开视频。</value>
+  </data>
+  <data name="OpenRouterKeyUnavailable" xml:space="preserve">
+    <value>OpenRouter 密钥不可用。{0}</value>
+  </data>
+  <data name="OpenaiModelEffortOpenrouterModelEffortOrProvider" xml:space="preserve">
+    <value>openai:&lt;模型名&gt;[#&lt;思考强度&gt;]、openrouter:&lt;模型名&gt;[#&lt;思考强度&gt;] 或 provider:model[:level[:tier]]</value>
+  </data>
+  <data name="OverlapsThePreviousCue" xml:space="preserve">
+    <value>与上一条重叠</value>
+  </data>
+  <data name="Path" xml:space="preserve">
+    <value>路径 {0}</value>
+  </data>
+  <data name="PlaceTheCursorInsideTheSourceTextBoth" xml:space="preserve">
+    <value>请将光标放在原文中间，两侧须有文字且显示时间足够。</value>
+  </data>
+  <data name="PlayerDisconnected" xml:space="preserve">
+    <value>播放器未连接。</value>
+  </data>
+  <data name="PlayerHostMismatch" xml:space="preserve">
+    <value>播放器宿主不匹配。</value>
+  </data>
+  <data name="PlayerNotFoundSelectMpvExeOrMpvnet" xml:space="preserve">
+    <value>找不到播放器，请在设置中指定 mpv.exe 或 mpvnet.exe。</value>
+  </data>
+  <data name="PollingCountsDecreasedPreviousCountsWereKeptCleanup" xml:space="preserve">
+    <value>轮询统计计数回退，保留此前观察值并暂停清理和续译。</value>
+  </data>
+  <data name="PossibleTranscriptionErrorReviewTheSource" xml:space="preserve">
+    <value>原文可能存在识别错误，请复核</value>
+  </data>
+  <data name="PresetChanged" xml:space="preserve">
+    <value>预设已改变</value>
+  </data>
+  <data name="PriceAndAPIKeyGroupsMustUseNormalized" xml:space="preserve">
+    <value>单价和密钥分组必须使用规范化的端点地址。</value>
+  </data>
+  <data name="ProcessingInTheCloud" xml:space="preserve">
+    <value>云端处理中</value>
+  </data>
+  <data name="ProcessingInTheCloudMinutesElapsed" xml:space="preserve">
+    <value>云端处理中 · 已等待 {0} 分钟</value>
+  </data>
+  <data name="ProjectContentChangedConfirmTheProcessingStepsAgain" xml:space="preserve">
+    <value>项目内容已变化，请重新确认处理步骤。</value>
+  </data>
+  <data name="ProjectContentChangedDuringRetranslationGlossaryChangesAre" xml:space="preserve">
+    <value>重译期间项目内容已变化，术语改动尚未定稿，请重新载入。</value>
+  </data>
+  <data name="ProjectOptionsOrTheVideoReferenceChangedDuring" xml:space="preserve">
+    <value>重译期间项目选项或全片参考已变化，请重新确认。</value>
+  </data>
+  <data name="PromptNotFound" xml:space="preserve">
+    <value>找不到提示词 {0}</value>
+  </data>
+  <data name="Read" xml:space="preserve">
+    <value>读取 {0}</value>
+  </data>
+  <data name="ReadFromTheEnvironmentVariable" xml:space="preserve">
+    <value>已从环境变量 {0} 读取。</value>
+  </data>
+  <data name="ReadingSpeedCharsSecLimit" xml:space="preserve">
+    <value>读速 {0:0.0} 字/秒，超过 {1}</value>
+  </data>
+  <data name="RecentDateFormat" xml:space="preserve">
+    <value>MM月dd日 HH:mm</value>
+  </data>
+  <data name="Redacted" xml:space="preserve">
+    <value>[已隐藏]</value>
+  </data>
+  <data name="RedactedField" xml:space="preserve">
+    <value>$1[已隐藏]</value>
+  </data>
+  <data name="RedactedQuery" xml:space="preserve">
+    <value>$1?[已隐藏]</value>
+  </data>
+  <data name="RequestCanceled" xml:space="preserve">
+    <value>调用已取消</value>
+  </data>
+  <data name="RequestTimeoutMustBeSecondsConcurrencyMustBe" xml:space="preserve">
+    <value>请求超时应在 1 到 86400 秒之间，并发应在 1 到 64 之间。</value>
+  </data>
+  <data name="ResumeAt" xml:space="preserve">
+    <value>从{0}继续</value>
+  </data>
+  <data name="ResumeAudioExtraction" xml:space="preserve">
+    <value>从抽音继续</value>
+  </data>
+  <data name="RetranslateTheEntireVideoAndKeepManuallyEdited" xml:space="preserve">
+    <value>将重译全片并保留人工译文。{0}。</value>
+  </data>
+  <data name="RetranslatedKeptEditsMadeDuringProcessing" xml:space="preserve">
+    <value>已重译 {0} 条，保留期间修改 {1} 条</value>
+  </data>
+  <data name="RetranslationCanceled" xml:space="preserve">
+    <value>已取消重译</value>
+  </data>
+  <data name="RetranslationFailed" xml:space="preserve">
+    <value>重译失败：{0}</value>
+  </data>
+  <data name="ReusedExistingResults" xml:space="preserve">
+    <value>已复用，跳过</value>
+  </data>
+  <data name="ReviewTheTranslation" xml:space="preserve">
+    <value>译文需要复核</value>
+  </data>
+  <data name="RoundJobEstimatedCost" xml:space="preserve">
+    <value>第 {0} 轮任务 {1}，预计费用 {2}。</value>
+  </data>
+  <data name="RoundWasAbandoned" xml:space="preserve">
+    <value>轮次 {0} 已放弃。</value>
+  </data>
+  <data name="BatchBudgetExceeded" xml:space="preserve">
+    <value>第 {0} 轮预计费用 ${1:F6}，含此前费用将超过预算 ${2}，未提交。</value>
+  </data>
+  <data name="RouteUsesEndpointTheCurrentEndpointIsApply" xml:space="preserve">
+    <value>路由 {0} 的端点为 {1}，当前端点为 {2}。请在项目页采用设置中的模型，或改回原端点。</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>执行 {0}</value>
+  </data>
+  <data name="RunSegmentationForTheCurrentVideoFirst" xml:space="preserve">
+    <value>请先为当前视频完成断句。</value>
+  </data>
+  <data name="RunningSegmentationAgainWillReplaceManualEditsIn" xml:space="preserve">
+    <value>{0}。重新断句会替换校对页的 {1} 处人工修改</value>
+  </data>
+  <data name="SaveKeysUsingEnvironmentVariableReferencesOrDPAPI" xml:space="preserve">
+    <value>保存设置时请使用环境变量引用或 DPAPI 密文</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>断句</value>
+  </data>
+  <data name="SegmentationPromptNotFound" xml:space="preserve">
+    <value>找不到断句提示词 {0}</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>{0} / {1} 段</value>
+  </data>
+  <data name="SelectAValidStructuredOutputFormat" xml:space="preserve">
+    <value>请选择有效的结构化输出方式。</value>
+  </data>
+  <data name="SelectAdjacentCuesThatCanBeMerged" xml:space="preserve">
+    <value>请选择相邻且可合并的条目。</value>
+  </data>
+  <data name="SelectExistingCueIDs" xml:space="preserve">
+    <value>请选择存在的字幕 id。</value>
+  </data>
+  <data name="SelectMpvnetExeForExternalPreviewMpvnetCom" xml:space="preserve">
+    <value>外部预览请指定 mpvnet.exe。mpvnet.com 是控制台启动器。</value>
+  </data>
+  <data name="ServiceAccountFileNotFoundChooseAJSON" xml:space="preserve">
+    <value>未找到服务账号文件，请选择 JSON 或设置 GOOGLE_APPLICATION_CREDENTIALS。</value>
+  </data>
+  <data name="ServiceTierMustBeStandardFlexOrPriority" xml:space="preserve">
+    <value>服务档位应为 Standard、Flex 或 Priority。</value>
+  </data>
+  <data name="ServiceTierPriceMultipliersMustBePositive" xml:space="preserve">
+    <value>服务档位的价格系数必须为正数。</value>
+  </data>
+  <data name="Set" xml:space="preserve">
+    <value>设置 {0}</value>
+  </data>
+  <data name="KeySet" xml:space="preserve">
+    <value>已设置</value>
+  </data>
+  <data name="SetOption" xml:space="preserve">
+    <value>设置选项 {0}</value>
+  </data>
+  <data name="SettingsMustBeAJSONObject" xml:space="preserve">
+    <value>设置必须为 JSON 对象</value>
+  </data>
+  <data name="ShowingOfCues" xml:space="preserve">
+    <value>显示 {0:N0} / {1:N0} 条</value>
+  </data>
+  <data name="SiliconFlow" xml:space="preserve">
+    <value>硅基流动</value>
+  </data>
+  <data name="SomeCuesFailedValidationAndRetainSourcePlaceholders" xml:space="preserve">
+    <value>有未通过校验的原文占位条目，可用 --batch --resume-missing 只续译缺项。</value>
+  </data>
+  <data name="SomeEntriesHaveNoValidTranslationGlossaryChanges" xml:space="preserve">
+    <value>部分条目没有取得有效译文，术语改动尚未定稿。</value>
+  </data>
+  <data name="SomeGlossaryRetranslationsAreStillMissing" xml:space="preserve">
+    <value>术语重译仍有缺项。</value>
+  </data>
+  <data name="SomeMergedCuesWereUntranslatedTheTranslationIs" xml:space="preserve">
+    <value>合并前有未翻译的部分，译文不完整</value>
+  </data>
+  <data name="SourceLanguageChanged" xml:space="preserve">
+    <value>源语言已改变</value>
+  </data>
+  <data name="StageExtract" xml:space="preserve">
+    <value>抽音</value>
+  </data>
+  <data name="StageTranscribe" xml:space="preserve">
+    <value>转写</value>
+  </data>
+  <data name="StageVad" xml:space="preserve">
+    <value>人声检测</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>开始</value>
+  </data>
+  <data name="StartMustBeAtOrAfterZeroAnd" xml:space="preserve">
+    <value>开始须在零或之后，早于结束，且结束不能超过片长。</value>
+  </data>
+  <data name="StartProcessing" xml:space="preserve">
+    <value>开始处理</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="StoppedAt" xml:space="preserve">
+    <value>停在{0}</value>
+  </data>
+  <data name="SubmissionIsUnconfirmedInTheVertexConsoleVerify" xml:space="preserve">
+    <value>提交尚未确认。请先到 Vertex 控制台确认没有同名任务 {0}，确认后可运行 v2s batch abandon &lt;video&gt; --job {1} --confirmed-absent。</value>
+  </data>
+  <data name="SubscribeToLogs" xml:space="preserve">
+    <value>订阅日志</value>
+  </data>
+  <data name="SubtitleColorsMustUseRRGGBB" xml:space="preserve">
+    <value>字幕颜色须为 #RRGGBB：{0}</value>
+  </data>
+  <data name="SubtitleInputsChangedDuringCollectionTheSupplementalRound" xml:space="preserve">
+    <value>字幕输入在收集期间发生变化，补充轮未提交。</value>
+  </data>
+  <data name="SubtitleInputsChangedRunBatchTranslationAgain" xml:space="preserve">
+    <value>字幕输入已变化，请重新运行 batch 翻译。</value>
+  </data>
+  <data name="SubtitlesChangedAfterTranslationExportStoppedRunV" xml:space="preserve">
+    <value>翻译完成后字幕已变化，导出已中止。如需导出当前编辑版本，可单独运行 v2s export。</value>
+  </data>
+  <data name="SucceededFailed" xml:space="preserve">
+    <value>{0}  {1}  成功 {2}  失败 {3}</value>
+  </data>
+  <data name="Synopsis2" xml:space="preserve">
+    <value>概要</value>
+  </data>
+  <data name="System" xml:space="preserve">
+    <value>系统</value>
+  </data>
+  <data name="TargetLanguageChanged" xml:space="preserve">
+    <value>目标语言已改变</value>
+  </data>
+  <data name="TermNotes" xml:space="preserve">
+    <value>术语 {0} 备注</value>
+  </data>
+  <data name="TermTranslation" xml:space="preserve">
+    <value>术语 {0} 译名</value>
+  </data>
+  <data name="InvalidAiStudioKey" xml:space="preserve">
+    <value>AI Studio 密钥未设置或格式无效。请设置环境变量 GEMINI_API_KEY，或在 aiStudio.apiKey 配置有效的密钥引用。</value>
+  </data>
+  <data name="TheAIStudioModelIDIsMissingOr" xml:space="preserve">
+    <value>AI Studio 模型 ID 缺失或含无效字符。</value>
+  </data>
+  <data name="TheAudioChangedWhileGeneratingTheWaveformReload" xml:space="preserve">
+    <value>生成波形时音频已变化，请重新载入。</value>
+  </data>
+  <data name="TheAudioHasNotBeenExtractedForThe" xml:space="preserve">
+    <value>音频还没按当前音轨重新抽取，请完成抽音后重新载入。</value>
+  </data>
+  <data name="TheCostLimitIsZeroModelRequestsAre" xml:space="preserve">
+    <value>预算为零，无法发送模型请求。</value>
+  </data>
+  <data name="TheCostLimitIsZeroPaidTranscriptionRequests" xml:space="preserve">
+    <value>预算为零，无法发送付费转写请求。</value>
+  </data>
+  <data name="TheCurrentWindowsAccountCanDecryptTheSaved" xml:space="preserve">
+    <value>当前 Windows 用户可以解密已保存的密钥。</value>
+  </data>
+  <data name="TheCurrentWindowsAccountCannotAccessTheDPAPI" xml:space="preserve">
+    <value>当前 Windows 用户无法处理 DPAPI 密钥，请重新设置密钥。</value>
+  </data>
+  <data name="TheCurrentWindowsAccountCannotDecryptTheAPI" xml:space="preserve">
+    <value>当前 Windows 用户无法解密密钥，请重新保存。</value>
+  </data>
+  <data name="TheEJobNeedsManualHandlingInspectIt" xml:space="preserve">
+    <value>1e.3 旧任务需要手动处理。可用 v2s batch status &lt;video&gt; --job &lt;任务名&gt; 查看，或用 v2s batch cancel &lt;video&gt; --job &lt;任务名&gt; 取消；确认后用 translate --batch --force 显式全量重译。</value>
+  </data>
+  <data name="TheEchoedLabelAndUserPayloadDisagreeObjects" xml:space="preserve">
+    <value>回显标签与用户载荷不一致，保留对象并暂停收集。</value>
+  </data>
+  <data name="TheEndpointRejectedReasoningEffortReasoningEffortWas" xml:space="preserve">
+    <value>端点拒绝 reasoning_effort，本次请求已省略思考强度。</value>
+  </data>
+  <data name="TheEndpointURLCannotContainQueryParametersEnter" xml:space="preserve">
+    <value>端点地址不能带查询参数（?…），密钥请填在密钥栏。</value>
+  </data>
+  <data name="TheEnvironmentVariableIsNotSetSetIt" xml:space="preserve">
+    <value>环境变量 {0} 未设置，请设置该变量后重新启动应用。</value>
+  </data>
+  <data name="TheGCSObjectHasNoValidGenerationProcessing" xml:space="preserve">
+    <value>GCS 对象缺少有效 generation，已停止处理。</value>
+  </data>
+  <data name="TheGCSPathInTheBatchStateDoes" xml:space="preserve">
+    <value>batch 状态中的 GCS 路径不属于本次任务。</value>
+  </data>
+  <data name="TheHardLimitMustBeAtLeastThe" xml:space="preserve">
+    <value>硬上限不能小于软上限。</value>
+  </data>
+  <data name="TheJSONContentIsEmpty" xml:space="preserve">
+    <value>JSON 内容为空</value>
+  </data>
+  <data name="TheLibmpvPathMustPointToADLL" xml:space="preserve">
+    <value>指定的 libmpv 路径应为 DLL、安装目录或 mpvnet.exe（{0}）。</value>
+  </data>
+  <data name="TheLocalBatchInputSizeChangedSubmissionStopped" xml:space="preserve">
+    <value>本地 batch 输入大小已变化，未提交。</value>
+  </data>
+  <data name="TheLocalReceiptAndRoundArchiveNeededTo" xml:space="preserve">
+    <value>缺少核对旧版批量译文所需的本地收据和轮次归档，请恢复项目的 batch 目录。可以用 v2s export 导出现有字幕。</value>
+  </data>
+  <data name="TheLocalServiceUsesAccessWithoutAnAPI" xml:space="preserve">
+    <value>本机服务使用无密钥访问。</value>
+  </data>
+  <data name="TheMediaIsTooShortForAllRequired" xml:space="preserve">
+    <value>媒体时长不足以容纳所有强制分组和最小帧间隔。</value>
+  </data>
+  <data name="TheModelDeclinedToGenerateContent" xml:space="preserve">
+    <value>模型拒绝生成内容（{0}）</value>
+  </data>
+  <data name="TheModelListIsMissingTheDataArray" xml:space="preserve">
+    <value>模型列表缺少 data 数组。</value>
+  </data>
+  <data name="TheModelOutputDoesNotMatchTheRequested" xml:space="preserve">
+    <value>模型输出与请求的 JSON 结构不符</value>
+  </data>
+  <data name="TheModelReachedTheOutputTokenLimit" xml:space="preserve">
+    <value>模型输出达到 token 上限</value>
+  </data>
+  <data name="TheMpvPipeClosed" xml:space="preserve">
+    <value>mpv 管道已关闭。</value>
+  </data>
+  <data name="TheOldInputLacksAnUploadGenerationThe" xml:space="preserve">
+    <value>旧输入缺少上传 generation，已保留云端对象。</value>
+  </data>
+  <data name="TheOldManifestLacksAConfirmedJobName" xml:space="preserve">
+    <value>旧清单缺少已确认的任务名，请在控制台手动核对。</value>
+  </data>
+  <data name="TheOpenAICompatibleEndpointBaseUrlIsEmpty" xml:space="preserve">
+    <value>尚未填写 OpenAI 兼容端点的 BaseUrl。</value>
+  </data>
+  <data name="TheOpenAICompatibleEndpointRequiresAnHTTPOr" xml:space="preserve">
+    <value>OpenAI 兼容端点需要 http 或 https 地址，地址不能含用户名、密码或片段。</value>
+  </data>
+  <data name="InvalidOpenRouterKey" xml:space="preserve">
+    <value>OpenRouter 密钥未设置或格式无效</value>
+  </data>
+  <data name="TheOutExtensionMustMatchFormatYouCan" xml:space="preserve">
+    <value>--out 的文件扩展名须与 --format 一致，也可以指定目录。</value>
+  </data>
+  <data name="TheOutputDirectoryReturnedByVertexIsOutside" xml:space="preserve">
+    <value>Vertex 返回的输出目录超出本次任务的前缀。</value>
+  </data>
+  <data name="TheOutputSubtitlePathMatchesTheInputVideo" xml:space="preserve">
+    <value>输出字幕路径与输入视频相同，请更换 --out。</value>
+  </data>
+  <data name="ThePreviousFileWasSavedAt" xml:space="preserve">
+    <value> 被换下的文件保存在“{0}”。</value>
+  </data>
+  <data name="ThePreviousJobSInputsChangedItsResults" xml:space="preserve">
+    <value>旧任务输入已变化，结果作废。可单独取消：v2s batch cancel &lt;video&gt; --job {0}</value>
+  </data>
+  <data name="TheProjectInThisFolderBelongsToAnother" xml:space="preserve">
+    <value>目录中的项目属于其他视频</value>
+  </data>
+  <data name="TheProjectRootFolderIsNotWritableChoose" xml:space="preserve">
+    <value>项目根目录无法写入，请选择有写入权限的文件夹。</value>
+  </data>
+  <data name="TheProjectRootFolderIsWritable" xml:space="preserve">
+    <value>项目根目录可以写入。</value>
+  </data>
+  <data name="TheQueryReturnedADifferentVertexJobName" xml:space="preserve">
+    <value>查询返回了不同的 Vertex 任务名。</value>
+  </data>
+  <data name="TheReferenceFileChangedRepeatedlyAnotherVersionWas" xml:space="preserve">
+    <value>参考文件连续发生冲突，另一版保存在 {0}。</value>
+  </data>
+  <data name="TheReferenceFileChangedRepeatedlyTheDisplacedExternal" xml:space="preserve">
+    <value>参考文件连续发生冲突，换下的外部版本保存在 {0}。</value>
+  </data>
+  <data name="TheReferenceRequiredToVerifyJobIdentityIs" xml:space="preserve">
+    <value>缺少用于核对任务身份的全片参考，无法续译。</value>
+  </data>
+  <data name="TheReferenceWasEditedElsewhereReloadToContinue" xml:space="preserve">
+    <value>全片参考已在别处修改，请重新载入后再操作。</value>
+  </data>
+  <data name="InsufficientBudget" xml:space="preserve">
+    <value>剩余预算不足以覆盖下一次模型请求</value>
+  </data>
+  <data name="TheRouteFormatIsModelEffortSelectMINIMAL" xml:space="preserve">
+    <value>{0}路由格式为 {1}:&lt;模型名&gt;[#&lt;思考强度&gt;]，强度可选 MINIMAL、LOW、MEDIUM 或 HIGH。</value>
+  </data>
+  <data name="TheServiceAccountLacksAProjectIDEmail" xml:space="preserve">
+    <value>服务账号缺少项目 ID、邮箱或私钥，请重新选择凭据。</value>
+  </data>
+  <data name="TheServiceAccountSAiplatformBatchPredictionJobsCancelPermission" xml:space="preserve">
+    <value>服务账号的 aiplatform.batchPredictionJobs.cancel 权限</value>
+  </data>
+  <data name="TheServiceAccountSAiplatformBatchPredictionJobsGetPermission" xml:space="preserve">
+    <value>服务账号的 aiplatform.batchPredictionJobs.get 权限</value>
+  </data>
+  <data name="TheServiceAccountSAiplatformBatchPredictionJobsListPermission" xml:space="preserve">
+    <value>服务账号的 aiplatform.batchPredictionJobs.list 权限。{0}</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsCreatePermission" xml:space="preserve">
+    <value>服务账号创建输入对象的 storage.objects.create 权限</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsDeletePermission" xml:space="preserve">
+    <value>服务账号删除本次任务对象的 storage.objects.delete 权限</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsGetPermission" xml:space="preserve">
+    <value>服务账号读取输入对象元数据的 storage.objects.get 权限</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsGetPermission2" xml:space="preserve">
+    <value>服务账号读取输出对象的 storage.objects.get 权限</value>
+  </data>
+  <data name="TheServiceAccountSStorageObjectsListPermission" xml:space="preserve">
+    <value>服务账号列举桶内对象的 storage.objects.list 权限</value>
+  </data>
+  <data name="TheSpecifiedLibmpvDoesNotExist" xml:space="preserve">
+    <value>指定的 libmpv 不存在（{0}）。</value>
+  </data>
+  <data name="TheSpeechModelNameIsEmptyOrInvalid" xml:space="preserve">
+    <value>STT 模型名为空或无效</value>
+  </data>
+  <data name="TheSpeechRequestFailedAfterRetrying" xml:space="preserve">
+    <value>STT 重试后仍失败（{0}）</value>
+  </data>
+  <data name="TheSpeechRequestTimedOutTwiceInA" xml:space="preserve">
+    <value>STT 连续两次超时</value>
+  </data>
+  <data name="TheSpeechResponseIsMissingWordsOrTimestamps" xml:space="preserve">
+    <value>STT 响应缺少词或时间戳</value>
+  </data>
+  <data name="TheSpeechServiceReturnedHTTP" xml:space="preserve">
+    <value>STT 返回 HTTP {0}：{1}</value>
+  </data>
+  <data name="TheSpeechServiceReturnedInvalidTimestampedJSON" xml:space="preserve">
+    <value>STT 响应不是有效的带时间戳的 JSON</value>
+  </data>
+  <data name="TheSpeechServiceReturnedTheAudioChunkIs" xml:space="preserve">
+    <value>STT 返回 413，音频块过大</value>
+  </data>
+  <data name="TheSubtitlesChangedDuringTranslationAndSomeEntries" xml:space="preserve">
+    <value>补译期间字幕再次变化，仍有缺项，请重新核对处理计划。</value>
+  </data>
+  <data name="TheSubtitlesContainDuplicateIDs" xml:space="preserve">
+    <value>字幕包含重复 id。</value>
+  </data>
+  <data name="TheSubtitlesGlossaryOrProjectOptionsChangedReload" xml:space="preserve">
+    <value>字幕、术语或项目选项已变化，请重新载入后确认。</value>
+  </data>
+  <data name="TheSubtitlesWereEditedElsewhereReloadBeforeSelecting" xml:space="preserve">
+    <value>字幕已在别处修改，请重新载入后再选择要重译的条目。</value>
+  </data>
+  <data name="TheUploadPathAlreadyContainsAnObjectIt" xml:space="preserve">
+    <value>上传路径已有对象，未覆盖或提交。请取消未提交轮次，再用 --resume-missing 续译到新路径。</value>
+  </data>
+  <data name="TheVADCacheIsIncomplete" xml:space="preserve">
+    <value>VAD 缓存不完整。</value>
+  </data>
+  <data name="TheVertexProjectRegionOrModelIDIs" xml:space="preserve">
+    <value>Vertex 项目、区域或模型 ID 缺失或含无效字符</value>
+  </data>
+  <data name="TheVertexResponseIsMissingTheJobName" xml:space="preserve">
+    <value>Vertex 响应缺少任务名称。</value>
+  </data>
+  <data name="TheVertexServiceAccountCredentialsAreUnreadableOr" xml:space="preserve">
+    <value>Vertex 服务账号凭据无法读取或格式无效</value>
+  </data>
+  <data name="TheVertexServiceAgentSPermissionsToRead" xml:space="preserve">
+    <value>Vertex 服务代理读取输入对象、列举和写入输出桶的权限</value>
+  </data>
+  <data name="TheVideoChangedDuringAudioExtractionReopenThe" xml:space="preserve">
+    <value>抽音期间视频文件已变化，请重新打开项目</value>
+  </data>
+  <data name="TheVideoReferenceIsEmpty" xml:space="preserve">
+    <value>全片参考为空。</value>
+  </data>
+  <data name="TheWindowIsClosing" xml:space="preserve">
+    <value>窗口正在关闭。</value>
+  </data>
+  <data name="ThereIsNoResumableBatchJobForThe" xml:space="preserve">
+    <value>当前输入没有可续译的 batch 任务。</value>
+  </data>
+  <data name="ThisEndpointHasNoModelListEnterThe" xml:space="preserve">
+    <value>这个端点不提供模型列表，请手动填写模型名。</value>
+  </data>
+  <data name="ThisFileWasNotExportedByThisProject" xml:space="preserve">
+    <value>不是本项目导出的文件</value>
+  </data>
+  <data name="ThisPlayerSessionHasAlreadyStarted" xml:space="preserve">
+    <value>此播放器会话已启动。</value>
+  </data>
+  <data name="ThisProjectHasAnUnfinishedJobInspectCollect" xml:space="preserve">
+    <value>项目有未完成的任务 {0}。请先查看、收集或取消旧任务，不会新建任务。</value>
+  </data>
+  <data name="RunCost" xml:space="preserve">
+    <value>本次 {0}</value>
+  </data>
+  <data name="ThisSubtitleFileWasEditedAfterExport" xml:space="preserve">
+    <value>这份字幕导出后被修改过</value>
+  </data>
+  <data name="TimedOutConnectingToMpvOrWaitingFor" xml:space="preserve">
+    <value>连接 mpv 或等待预览字幕轨超时。</value>
+  </data>
+  <data name="TimedOutWaitingForMpv" xml:space="preserve">
+    <value>等待 mpv 响应超时。</value>
+  </data>
+  <data name="TokenExceedsTheHardCueLengthLimitAnd" xml:space="preserve">
+    <value>第 {0} 个 token 超出单条硬字数上限，无法保持 token 完整。</value>
+  </data>
+  <data name="Tone" xml:space="preserve">
+    <value>基调</value>
+  </data>
+  <data name="TranscribeTheVideoFirst" xml:space="preserve">
+    <value>请先完成转写。</value>
+  </data>
+  <data name="TranscribingChunks" xml:space="preserve">
+    <value>转写 {0}/{1} 块</value>
+  </data>
+  <data name="TranscriptionStyleMustBeVerbatimOrClean" xml:space="preserve">
+    <value>转写风格必须是 verbatim 或 clean</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="TranslationInputsChangedWhileWaitingThePreviousResults" xml:space="preserve">
+    <value>等待期间翻译输入已变化，旧任务结果作废。可用 batch status 查看，或用 batch cancel 取消旧任务。</value>
+  </data>
+  <data name="TranslationLengthAndReadingSpeedLimitsMustBe" xml:space="preserve">
+    <value>译文字数上限和读速阈值必须为正数。</value>
+  </data>
+  <data name="TranslationLengthCharsLimit" xml:space="preserve">
+    <value>译文 {0} 字，超出 {1} 字</value>
+  </data>
+  <data name="TranslationModeMustBeRealtimeOrBatch" xml:space="preserve">
+    <value>translationMode 应为 Realtime 或 Batch。</value>
+  </data>
+  <data name="TranslationSplitProportionallyCheckBothParts" xml:space="preserve">
+    <value>拆分后译文按比例切开，请核对</value>
+  </data>
+  <data name="TranslationsSaved" xml:space="preserve">
+    <value>已提交 {0} 条译文</value>
+  </data>
+  <data name="TranslationsUseTheCurrentReference" xml:space="preserve">
+    <value>当前参考已用于译文</value>
+  </data>
+  <data name="UnencryptedEndpointWarning" xml:space="preserve">
+    <value>{0}警告：此非本机地址使用明文 HTTP，密钥可能泄露。</value>
+  </data>
+  <data name="UnfinishedBatchesRunAgainToResumeTranslation" xml:space="preserve">
+    <value>{0} 批未完成，重跑会续译。</value>
+  </data>
+  <data name="UnfinishedEvaluationBatches" xml:space="preserve">
+    <value>评测有 {0} 批未完成。</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="UnknownIdentity" xml:space="preserve">
+    <value>身份未知</value>
+  </data>
+  <data name="UnknownLanguageModelProvider" xml:space="preserve">
+    <value>未知的 LLM 服务商</value>
+  </data>
+  <data name="UnknownPipelineStage" xml:space="preserve">
+    <value>未知流水线阶段。</value>
+  </data>
+  <data name="UnknownRequestPurpose" xml:space="preserve">
+    <value>未知调用用途</value>
+  </data>
+  <data name="UnknownSubtitleFormatSelectAssSrtOrBoth" xml:space="preserve">
+    <value>未知字幕格式，可选 ass、srt 或 both。</value>
+  </data>
+  <data name="UnknownSubtitleLayout" xml:space="preserve">
+    <value>未知字幕布局。</value>
+  </data>
+  <data name="UnknownSubtitleStyleSelectAssAnimeOrAss" xml:space="preserve">
+    <value>未知字幕样式预设“{0}”，可选 ass-anime 或 ass-default。</value>
+  </data>
+  <data name="UnknownTool" xml:space="preserve">
+    <value>未知工具</value>
+  </data>
+  <data name="UnrecognizedMpvNetFileVersion" xml:space="preserve">
+    <value>未识别 mpv.net 文件版本</value>
+  </data>
+  <data name="UnrecognizedVersion" xml:space="preserve">
+    <value>未识别版本</value>
+  </data>
+  <data name="Untranslated" xml:space="preserve">
+    <value>未翻译</value>
+  </data>
+  <data name="UseBeforeOpenRouterReasoningEffortEGOpenrouter" xml:space="preserve">
+    <value>OpenRouter 的思考强度用 # 隔开，例如 openrouter:google/gemini-4-argon#medium；服务档位只有 AI Studio 能选。{0}</value>
+  </data>
+  <data name="UseOverwriteToConfirmOrChooseAnotherPath" xml:space="preserve">
+    <value>“{0}”：{1}。请加 --overwrite 确认覆盖，或用 --out 选择其他路径。</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="UsingTheAutomaticallyDetectedDLL" xml:space="preserve">
+    <value>{0}已改用自动找到的 DLL：{1}。</value>
+  </data>
+  <data name="VerificationFailedCheckTheNetworkAndAPIKey" xml:space="preserve">
+    <value>{0} 验证失败，请检查网络和密钥设置。</value>
+  </data>
+  <data name="VerificationFailedHTTPCheckTheAPIKeyAnd" xml:space="preserve">
+    <value>{0} 验证失败（HTTP {1}），请检查密钥及访问权限。</value>
+  </data>
+  <data name="VerifiedTheCompletedEResultsAgainstTheLocal" xml:space="preserve">
+    <value>已从本地归档核实 1e.3 完成结果，只读复用。</value>
+  </data>
+  <data name="VerifyInTheVertexConsoleThatNoJob" xml:space="preserve">
+    <value>请先到 Vertex 控制台确认没有同名任务，再指定 --job &lt;显示名&gt; --confirmed-absent。</value>
+  </data>
+  <data name="VersionCheckTimedOut" xml:space="preserve">
+    <value>版本检测超时</value>
+  </data>
+  <data name="VersionCommandReturnedExitCode" xml:space="preserve">
+    <value>版本命令退出码 {0}</value>
+  </data>
+  <data name="VertexBatchInputExceedsRowsOrGB" xml:space="preserve">
+    <value>Vertex batch 输入超过 20 万行或 1 GB 上限。</value>
+  </data>
+  <data name="VertexBatchJobEndedUseBatchResumeMissing" xml:space="preserve">
+    <value>Vertex batch 任务 {0} 已结束（{1}）。{2} 可用 --batch --resume-missing 只续译缺项，--force 全量重译。</value>
+  </data>
+  <data name="VertexBatchPollSecondsMustBePositive" xml:space="preserve">
+    <value>vertex.batchPollSeconds 必须为正数。</value>
+  </data>
+  <data name="VertexRequiresCredentialsWithTypeServiceAccount" xml:space="preserve">
+    <value>Vertex 只接受 type 为 service_account 的凭据</value>
+  </data>
+  <data name="VertexServiceAccountCredentialsAreMissing" xml:space="preserve">
+    <value>未设置 Vertex 服务账号凭据</value>
+  </data>
+  <data name="VertexSettingsMustBeAJSONObject" xml:space="preserve">
+    <value>vertex 设置必须为 JSON 对象</value>
+  </data>
+  <data name="VertexVerificationFailedCheckTheNetworkServiceAccount" xml:space="preserve">
+    <value>Vertex 验证失败，请检查网络、服务账号和系统时间。</value>
+  </data>
+  <data name="VideoEnded" xml:space="preserve">
+    <value>视频已结束</value>
+  </data>
+  <data name="VideoFileNotFound" xml:space="preserve">
+    <value>找不到视频文件：{0}</value>
+  </data>
+  <data name="MissingVideoFile" xml:space="preserve">
+    <value>找不到视频文件</value>
+  </data>
+  <data name="VideoLoadFailed" xml:space="preserve">
+    <value>载入或解码视频失败：{0}</value>
+  </data>
+  <data name="WaitingForCloudBatchResults" xml:space="preserve">
+    <value>等待云端批量结果</value>
+  </data>
+  <data name="WaitingForCloudJob" xml:space="preserve">
+    <value>等待云端任务</value>
+  </data>
+  <data name="WholeFilmImpact" xml:space="preserve">
+    <value>影响全片，涉及 {0} 条字幕，其中 {1} 条是人工译文</value>
+  </data>
+</root>

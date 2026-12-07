@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using System.Globalization;
 using Video2Subtitle.App.Services;
 using Video2Subtitle.App.ViewModels;
 using Video2Subtitle.Core.Settings;
@@ -34,6 +35,10 @@ public partial class App : Application
             try { initial = await store.LoadAsync(CancellationToken.None); }
             catch (Exception ex) { loadError = ex; store = null; }
         }
+        string language = Core.Localization.UiCulture.Resolve(initial.InterfaceLanguage, CultureInfo.CurrentUICulture.Name,
+            Environment.GetEnvironmentVariable("V2S_LANG"));
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+        Core.Localization.UiCulture.Set(language);
         settings = new(store, initial);
         settings.SaveFailed += Report;
         services = new ServiceCollection()
@@ -77,7 +82,7 @@ public partial class App : Application
             session.BeforeSwitch = editor.ClosePlayerAsync;
             session.FlushEditor = settings.FlushEditor = async ct => { await editor.FlushAsync(ct); await bible.FlushAsync(ct); };
         }
-        if (loadError != null) Report(new InvalidDataException("设置文件读取失败。本次使用临时设置，请检查 settings.json。", loadError));
+        if (loadError != null) Report(new InvalidDataException(AppText.Get("CouldnTReadSettingsJsonTemporarySettingsAre"), loadError));
         await Task.WhenAll(Get<ProjectViewModel>().InitializeAsync(), Get<SettingsViewModel>().InitializeAsync());
         // 开发期：V2S_OPEN 指定启动后直接打开的视频，便于截图自查
         if (!demo && Environment.GetEnvironmentVariable("V2S_OPEN") is { Length: > 0 } open)
@@ -96,10 +101,10 @@ public partial class App : Application
                 File.AppendAllText(path, $"{DateTimeOffset.Now:O} {error.GetType().Name} {reason.ReplaceLineEndings(" ")}{Environment.NewLine}");
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { path += "（写入失败）"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { path = AppText.Format("WriteFailed", path); }
         Window?.DispatcherQueue.TryEnqueue(async () =>
         {
-            try { await DesktopDialogs.ShowAsync("应用遇到错误", $"{reason}\n\n日志位置：{path}"); }
+            try { await DesktopDialogs.ShowAsync(AppText.Get("ApplicationError"), AppText.Format("ErrorLogLocation", reason, path)); }
             catch (Exception) { /* 窗口关闭时无法再显示对话框，诊断已落盘。 */ }
         });
     }

@@ -71,7 +71,7 @@ internal static class DesktopDialogs
             var dialog = new ContentDialog
             {
                 XamlRoot = App.Window.Content.XamlRoot, Title = title, Content = text,
-                CloseButtonText = confirm == null ? "关闭" : "返回", PrimaryButtonText = confirm ?? "",
+                CloseButtonText = confirm == null ? AppText.Get("Close") : AppText.Get("Back"), PrimaryButtonText = confirm ?? "",
                 DefaultButton = ContentDialogButton.Close
             };
             bool accepted = await dialog.ShowAsync() == ContentDialogResult.Primary;

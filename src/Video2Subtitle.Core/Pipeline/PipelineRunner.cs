@@ -21,10 +21,14 @@ public sealed record PipelineOptions(Preset? Preset = null, string? SourceLangua
     public bool UseSettingsModels { get; init; }
 }
 public enum PipelineEvent { Started, Progress, Ended }
+public enum PipelineSignal { None, Transcribing, CloudProcessing, WaitingForCloud, Canceled, Failed }
+internal delegate void StageReporter(int completed, int total, string message, decimal cost, PipelineSignal signal = PipelineSignal.None);
 public enum PipelineOutcome { Completed, WaitingForCloud, Failed }
-public sealed record PipelineProgress(StageName Stage, PipelineEvent Event, int Completed, int Total, decimal TotalCost, string Message);
+public sealed record PipelineProgress(StageName Stage, PipelineEvent Event, int Completed, int Total, decimal TotalCost, string Message,
+    PipelineSignal Signal = PipelineSignal.None);
 public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary<StageName, StageStatus> Stages,
-    decimal TotalCost, int UnknownCostRows, TimeSpan Elapsed, string[] OutputFiles, string? Error = null);
+    decimal TotalCost, int UnknownCostRows, TimeSpan Elapsed, string[] OutputFiles, string? Error = null,
+    PipelineFailure Failure = PipelineFailure.None);
 
 internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
 {
@@ -37,7 +41,7 @@ internal interface IPipelineStages
 {
     IDisposable? LockRun(string video);
     Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct);
-    Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, Action<int, int, string, decimal> report, CancellationToken ct);
+    Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, StageReporter report, CancellationToken ct);
     Task SaveCheckpointAsync(PipelineRun run, StageName? nextStage, bool starting, CancellationToken ct);
 }
 
@@ -54,8 +58,8 @@ public sealed class PipelineRunner
     {
         var timer = Stopwatch.StartNew();
         var mode = settings.SelectTranslationMode(options.Batch, options.Realtime);
-        if (options.NoWait && mode != TranslationMode.Batch) throw new ArgumentException("--no-wait 需要批量翻译模式。");
-        if (options.FromStage is { } from && !Enum.IsDefined(from)) throw new ArgumentException("未知流水线阶段。");
+        if (options.NoWait && mode != TranslationMode.Batch) throw new ArgumentException(Messages.NoWaitRequiresBatchTranslation);
+        if (options.FromStage is { } from && !Enum.IsDefined(from)) throw new ArgumentException(Messages.UnknownPipelineStage);
         var export = options.Export ?? new();
         ProjectExport.OutputFiles(video, export);
         AssStyle.Load(export.Style ?? settings.StylePreset);
@@ -75,20 +79,20 @@ public sealed class PipelineRunner
             int n = 0, m = 1;
             decimal currentCost = 0;
             var sync = new object();
-            void Notify(PipelineEvent kind, string message) =>
-                progress?.Report(new(stage, kind, n, m, otherCost + currentCost + budget.KnownCost, message));
-            void Report(int completed, int total, string message, decimal cost)
+            void Notify(PipelineEvent kind, string message, PipelineSignal signal = PipelineSignal.None) =>
+                progress?.Report(new(stage, kind, n, m, otherCost + currentCost + budget.KnownCost, message, signal));
+            void Report(int completed, int total, string message, decimal cost, PipelineSignal signal)
             {
                 lock (sync)
                 {
                     n = Math.Max(n, completed);
                     m = Math.Max(m, total);
                     currentCost = Math.Max(currentCost, cost);
-                    Notify(PipelineEvent.Progress, message);
+                    Notify(PipelineEvent.Progress, message, signal);
                 }
             }
 
-            Notify(PipelineEvent.Started, "开始");
+            Notify(PipelineEvent.Started, Messages.Start);
             try
             {
                 if (stage == StageName.Extract) firstForced = await services.PrepareAsync(run, ct);
@@ -102,32 +106,32 @@ public sealed class PipelineRunner
                 currentCost = 0;
                 if (result.Waiting)
                 {
-                    Notify(PipelineEvent.Ended, "等待云端任务");
+                    Notify(PipelineEvent.Ended, Messages.WaitingForCloudJob, PipelineSignal.WaitingForCloud);
                     return Result(PipelineOutcome.WaitingForCloud);
                 }
                 states[stage] = StageStatus.Done;
                 n = m;
-                Notify(PipelineEvent.Ended, result.Skipped ? "已复用，跳过" : "完成");
+                Notify(PipelineEvent.Ended, result.Skipped ? Messages.ReusedExistingResults : Messages.StageCompleted);
                 if (result.Files != null) files = result.Files;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                Notify(PipelineEvent.Ended, "已取消，可续跑");
+                Notify(PipelineEvent.Ended, Messages.CanceledReadyToResume, PipelineSignal.Canceled);
                 throw;
             }
             catch (Exception ex)
             {
                 states[stage] = StageStatus.Failed;
-                Notify(PipelineEvent.Ended, $"失败：{ex.Message}");
+                Notify(PipelineEvent.Ended, UiCulture.Format(Messages.Failed, ex.Message), PipelineSignal.Failed);
                 otherCost += currentCost;
                 string reason = ex is TranslationIncompleteException { InnerException: { } cause }
                     ? $"{ex.Message} {cause.Message}" : ex.Message;
-                return Result(PipelineOutcome.Failed, reason);
+                return Result(PipelineOutcome.Failed, reason, PipelineErrors.Classify(ex));
             }
         }
         return Result(PipelineOutcome.Completed);
 
-        PipelineResult Result(PipelineOutcome outcome, string? error = null) =>
-            new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows, timer.Elapsed, files, error);
+        PipelineResult Result(PipelineOutcome outcome, string? error = null, PipelineFailure failure = PipelineFailure.None) =>
+            new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows, timer.Elapsed, files, error, failure);
     }
 }

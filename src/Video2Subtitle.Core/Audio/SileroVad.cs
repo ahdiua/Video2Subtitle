@@ -57,7 +57,7 @@ public sealed class SileroVad(ToolLocator tools, IProcessRunner runner)
                 {
                     int count = await stream.ReadAtLeastAsync(frame, frame.Length, throwOnEndOfStream: false, token);
                     if (count == 0) break;
-                    if (count % sizeof(float) != 0) throw new InvalidDataException("PCM 样本不完整");
+                    if (count % sizeof(float) != 0) throw new InvalidDataException(Messages.IncompletePCMSample);
                     samples += count / sizeof(float);
                     Array.Clear(frame, count, frame.Length - count);
                     MemoryMarshal.Cast<byte, float>(frame).CopyTo(input.AsSpan(ContextSamples));
@@ -69,7 +69,7 @@ public sealed class SileroVad(ToolLocator tools, IProcessRunner runner)
             }
         };
         var result = await runner.RunAsync(request, ct);
-        if (result.ExitCode != 0) throw new IOException($"ffmpeg 解码失败：{result.StandardError}");
+        if (result.ExitCode != 0) throw new IOException(UiCulture.Format(Messages.FfmpegDecodingFailed, result.StandardError));
         long durationMs = (samples + 15) / 16;
         return new(durationMs, FrameMs, probabilities.Select(p => (byte)MathF.Round(Math.Clamp(p, 0, 1) * 255)).ToArray(),
             SpeechTimestamps(probabilities, durationMs, options));

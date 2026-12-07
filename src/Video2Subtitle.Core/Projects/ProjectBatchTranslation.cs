@@ -17,14 +17,14 @@ public sealed partial class ProjectTranslation
     public Task<BatchTranslationResult> RunBatchAsync(string video, bool noWait = false, bool force = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         Action<string>? progress = null, CancellationToken ct = default)
-        => RunBatchCoreAsync(video, noWait, force, false, routeOverride, budget, correlationPrefix, progress, ct);
+        => RunBatchCoreAsync(video, noWait, force, false, routeOverride, budget, correlationPrefix, progress, progress, ct);
 
     public Task<BatchTranslationResult> ResumeMissingBatchAsync(string video, bool noWait = false, LlmRoute? routeOverride = null,
         LlmCostBudget? budget = null, string? correlationPrefix = null, Action<string>? progress = null, CancellationToken ct = default)
-        => RunBatchCoreAsync(video, noWait, false, true, routeOverride, budget, correlationPrefix, progress, ct);
+        => RunBatchCoreAsync(video, noWait, false, true, routeOverride, budget, correlationPrefix, progress, progress, ct);
 
-    private async Task<BatchTranslationResult> RunBatchCoreAsync(string video, bool noWait, bool force, bool resumeMissing,
-        LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, CancellationToken ct)
+    internal async Task<BatchTranslationResult> RunBatchCoreAsync(string video, bool noWait, bool force, bool resumeMissing,
+        LlmRoute? routeOverride, LlmCostBudget? budget, string? correlationPrefix, Action<string>? progress, Action<string>? cloudProcessing, CancellationToken ct)
     {
         budget ??= LlmCostBudget.FromLimits(null, settings.MaxCostPerRun);
         string correlation = correlationPrefix ?? Guid.NewGuid().ToString("N");
@@ -39,7 +39,7 @@ public sealed partial class ProjectTranslation
                 result = await StepAsync();
             if (recheck) { recheck = false; continue; }
             if (result.Cues != null || noWait || result.Job?.State == "JOB_STATE_PAUSED") return result;
-            progress?.Invoke("云端处理中");
+            cloudProcessing?.Invoke(Messages.ProcessingInTheCloud);
             await BatchDelay(TimeSpan.FromSeconds(settings.Vertex.BatchPollSeconds), ct);
         }
 
@@ -54,7 +54,7 @@ public sealed partial class ProjectTranslation
             var states = await ReadRunsAsync(folder, ct);
             var legacy = BatchReceiptCompatibility.Files(folder);
             if (resumeMissing && states.Length == 0)
-                throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : "没有 v2 batch 历史，无法按缺项续译。");
+                throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : Messages.NoVBatchHistoryIsAvailableToResume);
             var outstanding = states.Where(s => IsOutstanding(s.Run)).ToArray();
             if (!force && !resumeMissing && outstanding.Length == 0 && File.Exists(paths.Bible) &&
                 project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done)
@@ -78,18 +78,18 @@ public sealed partial class ProjectTranslation
             var bucket = GcsPath.Parse(settings.Vertex.BatchBucket);
             string location = settings.Vertex.BatchLocation;
             VertexBatchClient.ValidateLocation(location);
-            if (settings.Vertex.BatchPollSeconds < 1) throw new ArgumentException("vertex.batchPollSeconds 必须为正数。");
+            if (settings.Vertex.BatchPollSeconds < 1) throw new ArgumentException(Messages.VertexBatchPollSecondsMustBePositive);
             var cloud = Cloud();
             var jobs = new VertexBatchClient(cloud);
             var gcs = new GcsClient(cloud);
             var cues = await store.ReadCuesAsync(project, ct);
-            if (cues.Select(c => c.Id).Distinct().Count() != cues.Length) throw new InvalidDataException("字幕包含重复 id。");
+            if (cues.Select(c => c.Id).Distinct().Count() != cues.Length) throw new InvalidDataException(Messages.TheSubtitlesContainDuplicateIDs);
             var options = timing;
             if (options.TranslationLimit <= 0 || !double.IsFinite(options.CpsWarningThreshold) || options.CpsWarningThreshold <= 0)
-                throw new ArgumentException("译文字数上限和读速阈值必须为正数。");
+                throw new ArgumentException(Messages.TranslationLengthAndReadingSpeedLimitsMustBe);
             bool fixedBible = resumeMissing || waitingHash != null || outstanding.Length != 0 || legacy.Length > 0 && !force;
             if (fixedBible && !File.Exists(paths.Bible))
-                throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : "缺少用于核对任务身份的全片参考，无法续译。");
+                throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : Messages.TheReferenceRequiredToVerifyJobIdentityIs);
             var bible = fixedBible ? await store.ReadBibleAsync(project, ct) :
                 (await new ProjectAnalysis(store, settings, client).RunLockedAsync(project, paths, cues, false, false,
                     null, budget, correlation, progress, null, ct)).Bible;
@@ -105,19 +105,19 @@ public sealed partial class ProjectTranslation
                 hash = outstanding[0].Run.Hash;
             foreach (var old in outstanding)
                 if (old.Run.CloudHash != hash || outstanding.Length > 1)
-                    throw new InvalidOperationException($"项目有未完成的任务 {old.Run.Rounds.LastOrDefault()?.Display}。请先查看、收集或取消旧任务，不会新建任务。");
+                    throw new InvalidOperationException(UiCulture.Format(Messages.ThisProjectHasAnUnfinishedJobInspectCollect, old.Run.Rounds.LastOrDefault()?.Display));
             if (waitingHash != null && waitingHash != hash)
-                throw new InvalidOperationException("等待期间翻译输入已变化，旧任务结果作废。可用 batch status 查看，或用 batch cancel 取消旧任务。");
+                throw new InvalidOperationException(Messages.TranslationInputsChangedWhileWaitingThePreviousResults);
             if (waitingHash == null)
             {
                 if (chinese && ChineseTextReview.BibleFields(bible) is { Length: > 0 } fields)
-                    progress?.Invoke($"全片参考疑有异常字符，请复核：{string.Join("、", fields)}。");
+                    progress?.Invoke(UiCulture.Format(Messages.CheckTheVideoReferenceForUnexpectedCharacters, string.Join(Messages.ListSeparator, fields)));
                 foreach (var old in states.Where(s => s.Run.CloudHash != hash && !s.Run.Committed &&
                     s.Run.Rounds.LastOrDefault() is not { Cleaned: true, Job.Successful: false }))
                 {
                     var previous = old.Run.Rounds.LastOrDefault();
                     string name = previous?.Job?.Name ?? previous?.Display ?? old.Run.RunId;
-                    progress?.Invoke($"旧任务输入已变化，结果作废。可单独取消：v2s batch cancel <video> --job {name}");
+                    progress?.Invoke(UiCulture.Format(Messages.ThePreviousJobSInputsChangedItsResults, name));
                 }
             }
             waitingHash = hash;
@@ -128,7 +128,7 @@ public sealed partial class ProjectTranslation
             if (active == null && legacyResult != null)
             {
                 if (resumeMissing) throw new InvalidOperationException(BatchReceiptCompatibility.Hint);
-                progress?.Invoke("已从本地归档核实 1e.3 完成结果，只读复用。");
+                progress?.Invoke(Messages.VerifiedTheCompletedEResultsAgainstTheLocal);
                 string fingerprint = WriteFingerprint(hash, legacyResult.RunId, cues, options, chinese);
                 if (project.Stages.GetValueOrDefault(StageName.Translate) is not { Status: StageStatus.Done } done ||
                     done.InputHash != fingerprint || cues.Any(IsMissing))
@@ -155,17 +155,17 @@ public sealed partial class ProjectTranslation
             var last = active?.Rounds.LastOrDefault();
             bool stopped = active?.StoppedLocally == true || last is { Cleaned: true, Job.Successful: false };
             if (active?.StoppedLocally == true && !force && !resumeMissing)
-                throw new InvalidOperationException("本地批量流程已取消，可用 --batch --resume-missing 按缺项续译，或用 --force 全量重译。");
+                throw new InvalidOperationException(Messages.LocalBatchProcessingCanceledUseBatchResumeMissing);
             bool hasPlaceholders = active?.Committed == true && cues.Any(c => !Translator.HasEditedTranslation(c) && !active.Accepted.ContainsKey(c.Id));
             bool inherit = !force && (last?.Abandoned == true || resumeMissing && (stopped || hasPlaceholders));
-            if (resumeMissing && active == null) throw new InvalidOperationException("当前输入没有可续译的 batch 任务。");
+            if (resumeMissing && active == null) throw new InvalidOperationException(Messages.ThereIsNoResumableBatchJobForThe);
             string stateFile = latest.Path ?? "";
             if (active == null || inherit || force && (active.Committed || stopped))
             {
                 settings.LlmPricing.TryGetValue(route.Model, out var price);
                 if (price is not { Input: > 0, Output: > 0, BatchMultiplier: > 0, RegionalMultiplier: > 0 })
                 {
-                    if (budget.IsLimited) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
+                    if (budget.IsLimited) throw new LlmBudgetException(Messages.NoValidBatchPriceIsAvailableToVerify);
                     price = null;
                 }
                 var prior = inherit ? active : null;
@@ -185,7 +185,7 @@ public sealed partial class ProjectTranslation
                 stateFile = Path.Combine(folder, "v2", $"translate-{hash}-{active.RunId}.json");
             }
             else if (force) active.ConfirmedLegacyFiles = legacyNames;
-            if (hasPlaceholders && !inherit && !force) progress?.Invoke("有未通过校验的原文占位条目，可用 --batch --resume-missing 只续译缺项。");
+            if (hasPlaceholders && !inherit && !force) progress?.Invoke(Messages.SomeCuesFailedValidationAndRetainSourcePlaceholders);
             force = false; // 等待期间绝不因 --force 重建同一轮。
             resumeMissing = false;
             string writeHash = WriteFingerprint(hash, active.RunId, cues, options, chinese);
@@ -320,7 +320,7 @@ public sealed partial class ProjectTranslation
                 }
                 if (!originals.TryGetValue(cue.Id, out var src) || Translator.HasEditedTranslation(src) ||
                     (cue.Source, cue.StartMs, cue.EndMs) != (src.Source, src.StartMs, src.EndMs))
-                    throw new InvalidOperationException("字幕输入已变化，请重新运行 batch 翻译。");
+                    throw new InvalidOperationException(Messages.SubtitleInputsChangedRunBatchTranslationAgain);
                 var line = run.Accepted.GetValueOrDefault(cue.Id) ?? run.KanaCandidates?.GetValueOrDefault(cue.Id) ??
                     new(cue.Id, cue.Source, null, true, IsPlaceholder: true);
                 int discarded = 0;
@@ -358,18 +358,18 @@ public sealed partial class ProjectTranslation
             try { run = await AtomicJson.ReadAsync(path, BatchTranslationData.Json.TranslationBatchRun, ct); }
             catch (System.Text.Json.JsonException ex)
             {
-                throw new InvalidDataException($"无法读取 v2 状态 {Path.GetFileName(path)}，已阻止提交。", ex);
+                throw new InvalidDataException(UiCulture.Format(Messages.CouldnTReadVStateSubmissionBlocked, Path.GetFileName(path)), ex);
             }
-            if (run.FormatVersion != 2) throw new InvalidDataException($"无法读取 batch 状态版本 {run.FormatVersion}；已阻止提交。");
+            if (run.FormatVersion != 2) throw new InvalidDataException(UiCulture.Format(Messages.CouldnTReadBatchStateVersionSubmissionBlocked, run.FormatVersion));
             if (Path.GetFileName(path) != $"translate-{run.Hash}-{run.RunId}.json")
-                throw new InvalidDataException("batch 状态文件名与内容不一致。");
+                throw new InvalidDataException(Messages.BatchStateFilenameAndContentDoNotMatch);
             foreach (var round in run.Rounds)
             {
                 var root = run.RoundRoot(round.Number);
                 if (round.InputUri != root.Child("input.jsonl").ToString() || round.OutputUri != root.Child("output").ToString())
-                    throw new InvalidDataException("batch 状态中的 GCS 路径不属于本次任务。");
+                    throw new InvalidDataException(Messages.TheGCSPathInTheBatchStateDoes);
             }
-            if (run.CloudHash != run.Hash) throw new InvalidDataException("batch 状态中的云端身份不一致，已阻止提交。");
+            if (run.CloudHash != run.Hash) throw new InvalidDataException(Messages.CloudIdentitiesInTheBatchStateDoNot);
             states.Add((path, run));
         }
         return states.OrderByDescending(s => s.Run.Started).ToArray();
@@ -394,7 +394,7 @@ public sealed partial class ProjectTranslation
             var target = legacy.Rounds.FirstOrDefault(r => r.Display == jobName || r.Job?.Name == jobName);
             if (target == null) continue;
             progress?.Invoke(BatchReceiptCompatibility.Hint);
-            if (target.Job == null) throw new InvalidOperationException("旧清单缺少已确认的任务名，请在控制台手动核对。");
+            if (target.Job == null) throw new InvalidOperationException(Messages.TheOldManifestLacksAConfirmedJobName);
             var status = await jobs.GetAsync(target.Job, legacy.Location, ct);
             if (cancel && !status.Terminal && status.State != "JOB_STATE_CANCELLING")
             {
@@ -402,7 +402,7 @@ public sealed partial class ProjectTranslation
                 status = await jobs.GetAsync(status, legacy.Location, ct);
             }
             found.Add(status);
-            progress?.Invoke($"{status.Name}  {status.State}  成功 {status.Succeeded}  失败 {status.Failed}");
+            progress?.Invoke(UiCulture.Format(Messages.SucceededFailed, status.Name, status.State, status.Succeeded, status.Failed));
         }
         foreach (var (path, run) in states.Where(s => !s.Run.Committed))
         {
@@ -421,7 +421,7 @@ public sealed partial class ProjectTranslation
                 }
                 else
                 {
-                    progress?.Invoke(round.Creating ? VertexBatchClient.AbandonHint(round.Display) : $"任务 {round.Display} 尚未提交。");
+                    progress?.Invoke(round.Creating ? VertexBatchClient.AbandonHint(round.Display) : UiCulture.Format(Messages.JobHasNotBeenSubmitted, round.Display));
                     continue;
                 }
             }
@@ -451,7 +451,7 @@ public sealed partial class ProjectTranslation
                 if (project.Stages.GetValueOrDefault(StageName.Translate)?.InputHash == (run.WriteHash ?? run.Hash))
                 {
                     project.Stages[StageName.Translate] = new(StageStatus.Failed, DateTimeOffset.UtcNow, run.WriteHash ?? run.Hash,
-                        run.StoppedLocally ? "已取消本地批量续译。" : new BatchJobException(round.Job).Message);
+                        run.StoppedLocally ? Messages.LocalBatchResumptionCanceled : new BatchJobException(round.Job).Message);
                     await store.SaveLockedAsync(project, ct);
                 }
             }
@@ -463,7 +463,7 @@ public sealed partial class ProjectTranslation
         CancellationToken ct = default)
     {
         if (!confirmedAbsent || string.IsNullOrWhiteSpace(display))
-            throw new ArgumentException("请先到 Vertex 控制台确认没有同名任务，再指定 --job <显示名> --confirmed-absent。");
+            throw new ArgumentException(Messages.VerifyInTheVertexConsoleThatNoJob);
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
         using var lease = await ProjectStore.LockAsync(paths, ct);
@@ -472,12 +472,12 @@ public sealed partial class ProjectTranslation
         if (run == null && BatchReceiptCompatibility.Files(Path.Combine(paths.DirectoryPath, "batch")).Length > 0)
             throw new InvalidOperationException(BatchReceiptCompatibility.Hint);
         var round = run?.Rounds.LastOrDefault();
-        if (round?.Abandoned == true) { progress?.Invoke($"轮次 {display} 已放弃。"); return; }
+        if (round?.Abandoned == true) { progress?.Invoke(UiCulture.Format(Messages.RoundWasAbandoned, display)); return; }
         if (round == null || run == null || run.Committed || !round.Creating || round.Job != null)
-            throw new InvalidOperationException("仅可放弃指定显示名且创建结果未确认的轮次。");
+            throw new InvalidOperationException(Messages.OnlyARoundWithTheSpecifiedDisplayName);
         if (round.InputGeneration != null)
             await new GcsClient(Cloud()).DeleteAsync(GcsPath.Parse(round.InputUri), round.InputGeneration, ct);
-        else if (round.Uploaded) progress?.Invoke("旧输入缺少上传 generation，已保留云端对象。");
+        else if (round.Uploaded) progress?.Invoke(Messages.TheOldInputLacksAnUploadGenerationThe);
         round.Job = new(round.Display, "LOCAL_ABANDONED", 0, 0);
         round.Collected = round.Cleaned = round.Abandoned = true;
         round.KnownCost = round.Cost = 0;
@@ -492,6 +492,6 @@ public sealed partial class ProjectTranslation
                 await store.SaveLockedAsync(project, CancellationToken.None);
             }
         }
-        progress?.Invoke($"已放弃 {display}。再次运行 translate --batch 可以续译。");
+        progress?.Invoke(UiCulture.Format(Messages.AbandonedRunTranslateBatchAgainToResume, display));
     }
 }

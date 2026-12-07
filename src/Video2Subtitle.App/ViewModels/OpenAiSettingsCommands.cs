@@ -9,7 +9,7 @@ namespace Video2Subtitle.App.ViewModels;
 public sealed partial class SettingsViewModel
 {
     public IReadOnlyList<EndpointPreset> OpenAiPresets => OpenAiEndpointSettings.Presets;
-    public string[] OpenAiFormats { get; } = ["自动", "JSON Schema", "JSON 对象", "仅提示词"];
+    public string[] OpenAiFormats { get; } = [AppText.Get("Auto"), AppText.Get("JsonSchema"), AppText.Get("JSONObject"), AppText.Get("PromptOnly")];
     [ObservableProperty] public partial string OpenAiBaseUrl { get; set; } = "";
     [ObservableProperty] public partial string OpenAiKeyRef { get; set; } = "";
     [ObservableProperty] public partial string OpenAiKeyStatus { get; set; } = "";
@@ -41,13 +41,13 @@ public sealed partial class SettingsViewModel
     [RelayCommand] private void FillOpenAiPreset(EndpointPreset? preset) { if (preset != null) OpenAiBaseUrl = preset.BaseUrl; }
     [RelayCommand] private void UseEnvOpenAiKey()
     {
-        if (displayedEndpoint == null) { OpenAiKeyStatus = "请先填写有效端点地址。"; return; }
+        if (displayedEndpoint == null) { OpenAiKeyStatus = AppText.Get("EnterAValidEndpointURLFirst"); return; }
         OpenAiKeyRef = "env:OPENAI_API_KEY";
     }
     [RelayCommand] private void SaveOpenAiKey(string? key)
     {
-        if (displayedEndpoint == null) { OpenAiKeyStatus = "请先填写有效端点地址。"; return; }
-        if (string.IsNullOrWhiteSpace(key)) { OpenAiKeyStatus = "请在密码框输入密钥。"; return; }
+        if (displayedEndpoint == null) { OpenAiKeyStatus = AppText.Get("EnterAValidEndpointURLFirst"); return; }
+        if (string.IsNullOrWhiteSpace(key)) { OpenAiKeyStatus = AppText.Get("EnterTheAPIKeyInThePasswordBox"); return; }
         OpenAiKeyRef = SecretRef.Protect(key).Reference!;
     }
 
@@ -57,7 +57,7 @@ public sealed partial class SettingsViewModel
         if (service == null || tester == null) return;
         int version = ++modelListVersion;
         if (OpenAiEndpointError.Length > 0) { OpenAiConnectionStatus = OpenAiEndpointError; return; }
-        OpenAiConnectionStatus = "正在获取模型列表…";
+        OpenAiConnectionStatus = AppText.Get("FetchingModelList");
         var result = await tester.OpenAiModelsAsync(service.Current.OpenAiCompatible, ct);
         if (version != modelListVersion) return;
         DisplayModels(result.Models);
@@ -112,8 +112,8 @@ public sealed partial class SettingsViewModel
             throw;
         }
         SelectEndpoint(endpoint);
-        if (OpenAiTimeoutError.Length != 0) throw new ArgumentException($"请求超时：{OpenAiTimeoutError}");
-        if (OpenAiConcurrencyError.Length != 0) throw new ArgumentException($"最大并发：{OpenAiConcurrencyError}");
+        if (OpenAiTimeoutError.Length != 0) throw new ArgumentException(AppText.Format("RequestTimeout", OpenAiTimeoutError));
+        if (OpenAiConcurrencyError.Length != 0) throw new ArgumentException(AppText.Format("MaximumConcurrency", OpenAiConcurrencyError));
         endpoint = endpoint with { StructuredOutput = (StructuredOutputMode)OpenAiFormatIndex,
             TimeoutSeconds = (int)OpenAiTimeoutSeconds, MaxConcurrency = (int)OpenAiMaxConcurrency };
         endpoint.Validate(Routes.Any(r => r.IsOpenAiCompatible));
@@ -141,7 +141,7 @@ public sealed partial class SettingsViewModel
             try
             {
                 OpenAiKeyRef = selected?.CurrentKey.Reference ?? "";
-                OpenAiKeyStatus = selected == null ? "请先填写有效端点地址。" : SettingsChecks.OpenAiKey(selected);
+                OpenAiKeyStatus = selected == null ? AppText.Get("EnterAValidEndpointURLFirst") : SettingsChecks.OpenAiKey(selected);
                 foreach (var row in Routes) LoadPrices(row, current);
             }
             finally { syncingEndpointFields = false; }
@@ -151,7 +151,7 @@ public sealed partial class SettingsViewModel
         {
             if (string.IsNullOrWhiteSpace(text)) return null;
             if (decimal.TryParse(text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal value)) return value;
-            throw new ArgumentException("请输入非负的每百万 token 美元单价，或留空。");
+            throw new ArgumentException(AppText.Get("EnterANonnegativePriceInDollarsPerMillion"));
         }
     }
 }

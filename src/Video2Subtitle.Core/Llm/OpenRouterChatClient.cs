@@ -1,3 +1,4 @@
+using Video2Subtitle.Core.Pipeline;
 using System.Text.Json.Nodes;
 using Video2Subtitle.Core.Settings;
 
@@ -8,9 +9,9 @@ internal sealed class OpenRouterChatClient(AppSettings settings, LlmCallLog log,
 {
     protected override Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct)
     {
-        string? key = Settings.OpenRouterKeyRef.ResolveStored();
+        string? key = Settings.OpenRouterKeyRef.ResolveStored(PipelineFailure.OpenRouterKey);
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c <= ' ' || c > '~'))
-            throw new InvalidOperationException("OpenRouter 密钥未设置或格式无效");
+            throw new InvalidOperationException(Messages.InvalidOpenRouterKey).WithFailure(PipelineFailure.OpenRouterKey);
         return Task.FromResult(new LlmEndpoint(new("https://openrouter.ai/api/v1/chat/completions"), key));
     }
 
@@ -18,7 +19,7 @@ internal sealed class OpenRouterChatClient(AppSettings settings, LlmCallLog log,
     protected override ChatParameters Parameters(LlmRoute route)
     {
         if (route.ThinkingLevel != null && !LlmRoute.IsCompatibleEffort(route.ThinkingLevel))
-            throw new ArgumentException("OpenRouter 思考强度应留空，或选 minimal、low、medium、high。");
+            throw new ArgumentException(Messages.ForOpenRouterReasoningEffortLeaveBlankOrSelect);
         return base.Parameters(route);
     }
 

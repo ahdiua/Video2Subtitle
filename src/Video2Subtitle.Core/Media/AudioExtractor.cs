@@ -63,7 +63,7 @@ public sealed class AudioExtractor(ToolLocator tools, IProcessRunner runner)
             };
             var result = await runner.RunAsync(request, ct);
             if (result.ExitCode != 0)
-                throw new IOException($"ffmpeg 退出码 {result.ExitCode}：{lastError}");
+                throw new IOException(UiCulture.Format(Messages.FfmpegExitedWithCode, result.ExitCode, lastError));
             ct.ThrowIfCancellationRequested();
             File.Move(temp, output, true);
             progress?.Report(1);

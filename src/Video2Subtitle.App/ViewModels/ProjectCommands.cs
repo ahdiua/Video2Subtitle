@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -92,7 +93,7 @@ public sealed partial class ProjectViewModel
     internal ExportOptions PreviewOptions() => new((SubtitleLayout)LayoutIndex);
     internal ExportOptions CurrentExport() => HasExportOptions
         ? PreviewOptions() with { Format = ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt }
-        : throw new InvalidOperationException("请先在项目页选择 ASS 或 SRT。");
+        : throw new InvalidOperationException(AppText.Get("SelectASSOrSRTOnTheProjectPage"));
     internal Task EditorSavedAsync() => RefreshPlanAsync(preserveError: true);
     internal void EditorProgress(PipelineProgress value)
     {
@@ -125,8 +126,8 @@ public sealed partial class ProjectViewModel
             if (path == null) return;
             if (!File.Exists(path))
             {
-                ErrorText = "视频已移动或删除，请选择视频的当前位置。";
-                await DesktopDialogs.ShowAsync("找不到视频", ErrorText);
+                ErrorText = AppText.Get("TheVideoWasMovedOrDeletedSelectIts");
+                await DesktopDialogs.ShowAsync(AppText.Get("VideoNotFound"), ErrorText);
                 return;
             }
             await session!.OpenAsync(path, settings!.Current, CancellationToken.None);
@@ -137,7 +138,7 @@ public sealed partial class ProjectViewModel
             Title = Path.GetFileNameWithoutExtension(FilePath);
             DurationMs = media.DurationMs;
             DurationText = ClockText(TimeSpan.FromMilliseconds(DurationMs));
-            VideoText = $"{media.Width} × {media.Height}  {(double)media.FrameRateNum / Math.Max(1, media.FrameRateDen):0.###} fps";
+            VideoText = AppText.Format("VideoTrackDetails", media.Width, media.Height, (double)media.FrameRateNum / Math.Max(1, media.FrameRateDen));
             AudioTracks = media.AudioTracks.Select(TrackText).ToArray();
             var o = project.Options;
             AudioTrackIndex = Array.FindIndex(media.AudioTracks, t => t.AudioIndex == o.AudioIndex);
@@ -155,7 +156,7 @@ public sealed partial class ProjectViewModel
             ErrorText = "";
             await RefreshPlanAsync();
         }
-        catch (Exception ex) { Fail(ex.Message); }
+        catch (Exception ex) { Fail(ex); }
         finally { opening = false; CommandsChanged(); }
     }
 
@@ -172,11 +173,11 @@ public sealed partial class ProjectViewModel
     {
         string language = t.Language?.ToLowerInvariant() switch
         {
-            "jpn" or "ja" => "日语", "eng" or "en" => "英语", "chi" or "zho" or "zh" => "中文",
-            null or "und" => "未知语言", var other => other
+            "jpn" or "ja" => AppText.Get("Japanese"), "eng" or "en" => AppText.Get("English"), "chi" or "zho" or "zh" => AppText.Get("Chinese"),
+            null or "und" => AppText.Get("UnknownLanguage"), var other => other
         };
-        string channels = t.Channels switch { 1 => "单声道", 2 => "立体声", 6 => "5.1", 8 => "7.1", _ => $"{t.Channels} 声道" };
-        return $"{language} {t.Codec.ToUpperInvariant()} {channels}";
+        string channels = t.Channels switch { 1 => AppText.Get("Mono"), 2 => AppText.Get("Stereo"), 6 => "5.1", 8 => "7.1", _ => AppText.Format("Channels", t.Channels) };
+        return AppText.Format("AudioTrackDetails", language, t.Codec.ToUpperInvariant(), channels);
     }
 
     private async Task RefreshPlanAsync(bool preserveError = false)
@@ -189,7 +190,7 @@ public sealed partial class ProjectViewModel
         CommandsChanged();
         var s = settings!.Current;
         ShowModels(session.Project!.Options, s);
-        AudioText = AudioTracks.ElementAtOrDefault(AudioTrackIndex) ?? "无可用音轨";
+        AudioText = AudioTracks.ElementAtOrDefault(AudioTrackIndex) ?? AppText.Get("NoAvailableAudioTracks");
         var paths = session.Paths!;
         var planner = new RunPlanner(session.Store!, s);
         var options = ValidOptions ? Options() : null;
@@ -206,11 +207,11 @@ public sealed partial class ProjectViewModel
             var overview = await Task.Run(() => ProjectOverview.ReadAsync(paths, next, source.Token), source.Token);
             if (source.IsCancellationRequested || paths != session.Paths) return;
             plan = next;
-            StartText = plan?.StartText ?? "开始处理";
+            StartText = plan?.StartText ?? AppText.Get("StartProcessing");
             var runError = next == null ? settings.RunError : settings.RunErrorFor(overview.Project?.Options ?? session.Project!.Options, next);
             if (planError != null && (!preserveError || ErrorText.Length == 0)) ErrorText = planError;
-            else if (!preserveError) ErrorText = runError.Length > 0 ? $"请先检查设置。{runError}" :
-                AudioTracks.Length == 0 ? "该视频没有可用音轨，请选择含音频的视频。" : "";
+            else if (!preserveError) ErrorText = runError.Length > 0 ? AppText.Format("CheckYourSettingsFirst", runError) :
+                AudioTracks.Length == 0 ? AppText.Get("ThisVideoHasNoAvailableAudioTrackChoose") : "";
             ApplyFilm(overview);
             if (overview.Project != null)
             {
@@ -227,16 +228,16 @@ public sealed partial class ProjectViewModel
                 item.Progress = stage.State == WorkspaceStageState.Done ? 1 : 0;
                 item.Detail = stage.State switch
                 {
-                    WorkspaceStageState.Done => stage.Updated?.LocalDateTime.ToString("MM-dd HH:mm") ?? "已完成",
-                    WorkspaceStageState.Failed => Safe(stage.Error ?? "失败，可重试"),
-                    WorkspaceStageState.Stale => "需要重跑", WorkspaceStageState.Stopped => "已停止",
-                    _ => "未开始"
+                    WorkspaceStageState.Done => stage.Updated?.LocalDateTime.ToString("MM-dd HH:mm", CultureInfo.CurrentUICulture) ?? AppText.Get("Complete"),
+                    WorkspaceStageState.Failed => Safe(stage.Error ?? AppText.Get("FailedReadyToRetry")),
+                    WorkspaceStageState.Stale => AppText.Get("NeedsRerun"), WorkspaceStageState.Stopped => AppText.Get("Stopped"),
+                    _ => AppText.Get("NotStarted")
                 };
-                if (batchPending && stage.Stage == StageName.Translate) item.Detail = "等待云端批量结果";
+                if (batchPending && stage.Stage == StageName.Translate) item.Detail = AppText.Get("WaitingForCloudBatchResults");
             }
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }
-        catch (Exception ex) { if (!source.IsCancellationRequested) Fail(ex.Message); }
+        catch (Exception ex) { if (!source.IsCancellationRequested) Fail(ex); }
         finally { if (ReferenceEquals(planning, source)) { planning = null; CommandsChanged(); } }
     }
 
@@ -261,27 +262,28 @@ public sealed partial class ProjectViewModel
             Recent.Clear();
             foreach (var r in items) Recent.Add(new(r.Title, r.Summary, r.When, r.VideoPath, r.Missing));
         }
-        catch (Exception ex) { if (version == recentVersion) Fail(ex.Message); }
+        catch (Exception ex) { if (version == recentVersion) Fail(ex); }
     }
 
     private static string RouteName(LlmRoute route) =>
-        route.ToString() + (route.Provider == LlmProvider.OpenAiCompatible ? $"（端点 {route.Endpoint ?? "身份未知"}）" : "") +
-        $"{(route.Temperature == null ? "" : $"（温度 {route.Temperature}）")}";
+        AppText.Format("RouteDetails", route, route.Provider == LlmProvider.OpenAiCompatible ?
+            AppText.Format("Endpoint", route.Endpoint ?? AppText.Get("UnknownIdentity")) : "",
+            route.Temperature == null ? "" : AppText.Format("Temperature", route.Temperature));
 
     private void ShowModels(ProjectOptions project, AppSettings defaults)
     {
         SttModelText = project.Stt.Model;
         LlmModelText = RouteName(project.Translate);
         List<string> differences = [];
-        if (project.Stt != defaults.Stt) differences.Add($"设置里的转写模型是 {defaults.Stt.Model}，本项目仍用 {project.Stt.Model}。");
-        foreach (var (purpose, saved, current) in new[] { ("断句", project.Split, defaults.Split),
-            ("全片分析", project.Analyze, defaults.Analyze), ("翻译", project.Translate, defaults.Translate) })
-            if (saved != current) differences.Add($"设置里的{purpose}路由是 {RouteName(current)}，本项目仍用 {RouteName(saved)}。");
+        if (project.Stt != defaults.Stt) differences.Add(AppText.Format("TheSpeechModelInSettingsIsThisProject", defaults.Stt.Model, project.Stt.Model));
+        foreach (var (purpose, saved, current) in new[] { (AppText.Get("Segment"), project.Split, defaults.Split),
+            (AppText.Get("Analyze"), project.Analyze, defaults.Analyze), (AppText.Get("Translate"), project.Translate, defaults.Translate) })
+            if (saved != current) differences.Add(AppText.Format("DifferentRoute", purpose, RouteName(current), RouteName(saved)));
         ModelsDifferText = string.Join(Environment.NewLine, differences);
     }
 
     private bool CanUseModels() => settings != null && CanOpen() && HasProject && ValidOptions && ModelsDifferText.Length > 0;
-    private static string StageNames(StageName[] stages) => string.Join("、", stages.Select(WorkspaceProgress.Name));
+    private static string StageNames(StageName[] stages) => string.Join(AppText.Get("ListSeparator"), stages.Select(WorkspaceProgress.Name));
 
     [RelayCommand(CanExecute = nameof(CanUseModels))]
     private async Task UseSettingsModelsAsync()
@@ -296,14 +298,14 @@ public sealed partial class ProjectViewModel
             var planner = new RunPlanner(session!.Store!, s);
             var options = Options() with { UseSettingsModels = true };
             var next = await Task.Run(() => planner.PlanAsync(FilePath, options, CancellationToken.None));
-            string steps = next.Stages.Length == 0 ? "当前结果均可复用。" : $"下次处理的阶段为{StageNames(next.Stages)}。";
-            if (next.PaidReruns.Length > 0) steps += $" {next.RerunReason}，可能再次计费。";
-            else if (next.ReplacedEditCount > 0) steps += $" {next.RerunReason}。";
-            if (await DesktopDialogs.ShowAsync("应用设置中的模型", $"{ModelsDifferText}\n\n{steps}\n此次只保存模型选择。", "应用模型") &&
+            string steps = next.Stages.Length == 0 ? AppText.Get("AllCurrentResultsCanBeReused") : AppText.Format("StagesToRun", StageNames(next.Stages));
+            if (next.PaidReruns.Length > 0) steps = AppText.Format("PaidRerunHint", steps, next.RerunReason);
+            else if (next.ReplacedEditCount > 0) steps = AppText.Format("ReplaceEdits", steps, next.RerunReason);
+            if (await DesktopDialogs.ShowAsync(AppText.Get("ApplyModelsFromSettings"), AppText.Format("ApplyModelsConfirmation", ModelsDifferText, steps), AppText.Get("ApplyModels")) &&
                 !settings.IsClosing && settings.Current == s)
                 await Task.Run(() => planner.ApplySettingsModelsAsync(FilePath, options, next, CancellationToken.None));
         }
-        catch (Exception ex) { Fail(ex.Message); }
+        catch (Exception ex) { Fail(ex); }
         finally { managing = false; await RefreshPlanAsync(preserveError: true); }
     }
 
@@ -312,15 +314,15 @@ public sealed partial class ProjectViewModel
     {
         if (!CanStart()) return;
         try { if (session?.FlushEditor != null) await session.FlushEditor(CancellationToken.None); }
-        catch (Exception ex) { Fail(ex.Message); return; }
+        catch (Exception ex) { Fail(ex); return; }
         if (!CanStart()) return;
         var options = Options();
         var reviewed = plan!;
         if (reviewed.PaidReruns.Length > 0 || reviewed.ReplacedEditCount > 0)
         {
-            string work = reviewed.MissingIds.Length > 0 ? "只处理这些缺项，可能产生费用。" :
-                reviewed.PaidReruns.Length > 0 ? $"已完成的{StageNames(reviewed.PaidReruns)}将重新执行，可能再次产生费用。" : "";
-            bool accepted = await DesktopDialogs.ShowAsync("确认重新处理", $"{reviewed.RerunReason}。{work}", "继续处理");
+            string work = reviewed.MissingIds.Length > 0 ? AppText.Get("OnlyMissingItemsWillBeProcessedChargesMay") :
+                reviewed.PaidReruns.Length > 0 ? AppText.Format("CompletedStagesWillRunAgainAdditionalChargesMay", StageNames(reviewed.PaidReruns)) : "";
+            bool accepted = await DesktopDialogs.ShowAsync(AppText.Get("RunAgain"), AppText.Format("ConfirmRerunMessage", reviewed.RerunReason, work), AppText.Get("Continue"));
             if (!accepted || !CanStart() || reviewed != plan || options != Options()) return;
         }
         IsRunning = true;
@@ -342,21 +344,21 @@ public sealed partial class ProjectViewModel
             if (result.Outcome == PipelineOutcome.Failed)
             {
                 failed = result.Stages.First(s => s.Value == StageStatus.Failed).Key;
-                Fail(result.Error ?? "处理失败，请查看阶段日志。", options.MaxCost);
+                Fail(result.Error ?? AppText.Get("ProcessingFailedCheckTheStageLog"), options.MaxCost, result.Failure);
             }
             else if (result.Outcome == PipelineOutcome.Completed)
             {
                 SetOutputs(result.OutputFiles);
-                Append("导出", $"已生成 {result.OutputFiles.Length} 个字幕文件。");
+                Append(AppText.Get("Export"), AppText.Format("SubtitleFilesCreated", result.OutputFiles.Length));
             }
-            else Append("翻译", "云端任务尚未结束，可稍后收取结果。");
+            else Append(AppText.Get("Translate"), AppText.Get("TheCloudJobIsStillRunningCollectIts"));
         }
         catch (OperationCanceledException)
         {
             stopped = last?.Stage;
-            Append("项目", "已停止，下次可以继续处理。");
+            Append(AppText.Get("Project"), AppText.Get("StoppedYouCanResumeNextTime"));
         }
-        catch (Exception ex) { Fail(ex.Message, options.MaxCost); }
+        catch (Exception ex) { Fail(ex, options.MaxCost); }
         finally
         {
             clock.Stop();
@@ -369,7 +371,7 @@ public sealed partial class ProjectViewModel
             {
                 var item = Stages[(int)stopped.Value];
                 item.State = StageVisualState.Stopped;
-                item.Detail = "已停止";
+                item.Detail = AppText.Get("Stopped");
             }
             if (failed is { } stage)
             {
@@ -388,13 +390,13 @@ public sealed partial class ProjectViewModel
         if (!IsRunning) return;
         if (value.Stage != last?.Stage) waitingSince = null;
         last = value;
-        if (value.Message == "云端处理中")
+        if (value.Signal == PipelineSignal.CloudProcessing)
         {
             waitingSince ??= elapsed.Elapsed;
             batchPending = true;
         }
         if (value.Event == PipelineEvent.Ended) waitingSince = null;
-        HasCloudJob = batchPending || waitingSince.HasValue || value is { Stage: StageName.Translate, Message: "等待云端任务" };
+        HasCloudJob = batchPending || waitingSince.HasValue || value is { Stage: StageName.Translate, Signal: PipelineSignal.WaitingForCloud };
         AbandonBatchCommand.NotifyCanExecuteChanged();
         var display = WorkspaceProgress.Map(value, elapsed.Elapsed - waitingSince);
         var item = Stages[(int)value.Stage];
@@ -425,8 +427,9 @@ public sealed partial class ProjectViewModel
         if (waitingSince != null && last != null)
             Stages[(int)last.Stage].Detail = WorkspaceProgress.Map(last, elapsed.Elapsed - waitingSince).Detail;
     }
-    private static string ClockText(TimeSpan time) => time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" :
-        $"{(int)time.TotalMinutes}:{time.Seconds:00}";
+    private static string ClockText(TimeSpan time) => time.TotalHours >= 1 ?
+        string.Create(CultureInfo.CurrentUICulture, $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}") :
+        string.Create(CultureInfo.CurrentUICulture, $"{(int)time.TotalMinutes}:{time.Seconds:00}");
     private static StageVisualState Visual(WorkspaceStageState state) => state switch
     {
         WorkspaceStageState.Running => StageVisualState.Running, WorkspaceStageState.Done => StageVisualState.Done,
@@ -444,21 +447,21 @@ public sealed partial class ProjectViewModel
         CommandsChanged();
         try
         {
-            if (!await DesktopDialogs.ShowAsync("取消云端批量任务", "这会向 Vertex 请求取消本项目未完成的云端任务。已经处理的部分仍可能计费。", "取消云端任务") || settings!.IsClosing) return;
+            if (!await DesktopDialogs.ShowAsync(AppText.Get("CancelCloudBatchJob"), AppText.Get("AskVertexToCancelThisProjectSUnfinished"), AppText.Get("CancelCloudJob")) || settings!.IsClosing) return;
             if (IsRunning && StartCommand.ExecutionTask is { } local)
             {
                 host!.Cancel();
                 await local;
             }
             var service = new ProjectTranslation(session!.Store!, settings!.Current);
-            var progress = new Progress<string>(m => Append("翻译", m));
+            var progress = new Progress<string>(m => Append(AppText.Get("Translate"), m));
             var jobs = await Task.Run(() => service.ManageBatchAsync(FilePath, cancel: true,
                 progress: ((IProgress<string>)progress).Report, ct: CancellationToken.None));
-            Append("翻译", jobs.Length == 0 ? "未找到已确认的云端任务，请核对批量状态。" : "已查询云端取消结果。");
+            Append(AppText.Get("Translate"), jobs.Length == 0 ? AppText.Get("NoConfirmedCloudJobsFoundCheckBatchStatus") : AppText.Get("CheckedCloudCancellationStatus"));
             await RefreshPlanAsync();
             await RefreshRecentAsync();
         }
-        catch (Exception ex) { Fail(ex.Message); }
+        catch (Exception ex) { Fail(ex); }
         finally { managing = false; CommandsChanged(); }
     }
 
@@ -466,22 +469,29 @@ public sealed partial class ProjectViewModel
     private void Append(string stage, string value, bool error = false)
     {
         if (Log.Count >= 500) Log.RemoveAt(0);
-        Log.Add(new(DateTime.Now.ToString("HH:mm:ss"), stage, Safe(value).ReplaceLineEndings(" "), error));
+        Log.Add(new(DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentUICulture), stage, Safe(value).ReplaceLineEndings(" "), error));
     }
-    private void Fail(string message, decimal? limit = null)
+    private void Fail(Exception error, decimal? limit = null) => Fail(error.Message, limit, PipelineErrors.Classify(error));
+
+    private void Fail(string message, decimal? limit = null, PipelineFailure failure = PipelineFailure.None)
     {
         string detail = Safe(message);
-        if (message.Contains("其他任务使用")) detail = "该项目正在由其他进程处理，请等待其结束后再试。";
-        else if (message.Contains("预算"))
+        if (failure == PipelineFailure.ProjectBusy) detail = AppText.Get("AnotherProcessIsWorkingOnThisProjectWait");
+        else if (failure == PipelineFailure.Budget)
         {
             decimal amount = limit ?? settings!.Current.MaxCostPerRun;
-            string cap = amount == 0 ? "不限" : WorkspaceProgress.Cost(amount);
-            detail += $" 当前上限为{cap}，可到设置中的「每次运行费用上限」调整。";
+            string cap = amount == 0 ? AppText.Get("Unlimited") : WorkspaceProgress.Cost(amount);
+            detail = AppText.Format("CostLimitHint", detail, cap);
         }
-        else if (message.Contains("密钥"))
-            detail += " " + SettingsChecks.Key(message.Contains("AI Studio") ? settings!.Current.AiStudio.ApiKey : settings!.Current.OpenRouterKeyRef);
+        else if (failure is PipelineFailure.OpenRouterKey or PipelineFailure.AiStudioKey or PipelineFailure.CompatibleKey)
+            detail = AppText.Format("KeyFailureDetail", detail, SettingsChecks.Key(failure switch
+            {
+                PipelineFailure.AiStudioKey => settings!.Current.AiStudio.ApiKey,
+                PipelineFailure.CompatibleKey => settings!.Current.OpenAiCompatible.CurrentKey,
+                _ => settings!.Current.OpenRouterKeyRef
+            }));
         ErrorText = detail;
-        Append(last == null ? "项目" : WorkspaceProgress.Name(last.Stage), detail, true);
+        Append(last == null ? AppText.Get("Project") : WorkspaceProgress.Name(last.Stage), detail, true);
     }
     private void SetOutputs(string[] files)
     {
@@ -500,8 +510,8 @@ public sealed partial class ProjectViewModel
             var options = new Windows.System.FolderLauncherOptions();
             if (select) options.ItemsToSelect.Add(await Windows.Storage.StorageFile.GetFileFromPathAsync(path));
             if (!await Windows.System.Launcher.LaunchFolderPathAsync(select ? Path.GetDirectoryName(path)! : path, options))
-                Fail("无法打开资源管理器，请检查文件位置。");
+                Fail(AppText.Get("CouldnTOpenFileExplorerCheckTheFile"));
         }
-        catch (Exception ex) { Fail(ex.Message); }
+        catch (Exception ex) { Fail(ex); }
     }
 }

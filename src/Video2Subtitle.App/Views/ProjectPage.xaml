@@ -125,29 +125,29 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" Spacing="32" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="时长" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                <TextBlock x:Uid="ProjectDuration" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                                 <TextBlock Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="画面" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                <TextBlock x:Uid="ProjectVideo" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                                 <TextBlock Text="{x:Bind ViewModel.VideoText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="音频" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                <TextBlock x:Uid="ProjectAudio" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                                 <TextBlock Text="{x:Bind ViewModel.AudioText, Mode=OneWay}" Style="{StaticResource V2sCaptionTextStyle}" />
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="0,-6,-10,-6">
-                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.OpenVideoCommand}" ToolTipService.ToolTip="打开另一个视频" AutomationProperties.Name="更换视频">
+                            <Button x:Uid="ProjectChangeVideo" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.OpenVideoCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8E5;" FontSize="14" />
-                                    <TextBlock Text="更换视频" FontSize="13" />
+                                    <TextBlock x:Uid="ProjectChangeVideoLabel" FontSize="13" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.OpenProjectFolderCommand}" ToolTipService.ToolTip="打开存放音频、识别结果和中间文件的目录" AutomationProperties.Name="项目目录">
+                            <Button x:Uid="ProjectProjectFolder" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.OpenProjectFolderCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE838;" FontSize="14" />
-                                    <TextBlock Text="项目目录" FontSize="13" />
+                                    <TextBlock x:Uid="ProjectProjectFolderLabel" FontSize="13" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -157,15 +157,15 @@
                     <StackPanel Margin="0,44,0,0" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Rectangle Width="3" Height="10" Fill="{ThemeResource V2sReelPendingBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="待转写" Style="{StaticResource V2sCaptionTextStyle}" />
+                            <TextBlock x:Uid="ProjectAwaitingTranscription" Style="{StaticResource V2sCaptionTextStyle}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Rectangle Width="3" Height="10" Fill="{ThemeResource V2sReelDoneBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="已转写" Style="{StaticResource V2sCaptionTextStyle}" />
+                            <TextBlock x:Uid="ProjectTranscribed" Style="{StaticResource V2sCaptionTextStyle}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Rectangle Width="3" Height="10" Fill="{ThemeResource V2sReelTranslatedBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="已翻译" Style="{StaticResource V2sCaptionTextStyle}" />
+                            <TextBlock x:Uid="ProjectTranslated" Style="{StaticResource V2sCaptionTextStyle}" />
                         </StackPanel>
                     </StackPanel>
                     <controls:FilmStrip
@@ -211,7 +211,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="6">
-                            <TextBlock Text="字幕文件" Style="{StaticResource V2sSectionTextStyle}" />
+                            <TextBlock x:Uid="ProjectSubtitleFiles" Style="{StaticResource V2sSectionTextStyle}" />
                             <TextBlock
                                 Text="{x:Bind ViewModel.OutputText, Mode=OneWay}"
                                 FontFamily="{StaticResource V2sMonoFont}"
@@ -220,15 +220,14 @@
                                 TextWrapping="Wrap"
                                 IsTextSelectionEnabled="True" />
                         </StackPanel>
-                        <Button Grid.Column="1" VerticalAlignment="Bottom" Content="在文件夹中显示" Command="{x:Bind ViewModel.OpenOutputFolderCommand}" />
+                        <Button x:Uid="ProjectShowInFolder" Grid.Column="1" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.OpenOutputFolderCommand}" />
                     </Grid>
 
                     <!-- 运行日志：新行进来时停在最后一行 -->
-                    <TextBlock Margin="0,36,0,10" Text="运行日志" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                    <TextBlock x:Uid="ProjectActivityLog" Margin="0,36,0,10" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                     <Grid Background="{ThemeResource V2sLayer1Brush}" CornerRadius="6" Padding="16,10,8,10" MinHeight="64">
-                        <TextBlock
+                        <TextBlock x:Uid="ProjectProgressAndResultsAppearHereWhenProcessingStarts"
                             x:Name="LogPlaceholder"
-                            Text="开始处理后，每一步的进度和结果都会记在这里。"
                             Style="{StaticResource V2sCaptionTextStyle}"
                             Foreground="{ThemeResource V2sInkTertiaryBrush}"
                             VerticalAlignment="Center" />
@@ -265,7 +264,7 @@
 
                 <ScrollViewer>
                     <StackPanel Padding="24,28,24,24" Spacing="16">
-                        <TextBlock Text="处理选项" Style="{StaticResource V2sSectionTextStyle}" />
+                        <TextBlock x:Uid="ProjectProcessingOptions" Style="{StaticResource V2sSectionTextStyle}" />
                         <!-- 运行中锁定处理选项：Grid 不是控件，借 ContentControl 把禁用状态传给里面的下拉框和勾选框 -->
                         <ContentControl IsTabStop="False" HorizontalContentAlignment="Stretch" IsEnabled="{x:Bind app:Ui.Not(ViewModel.IsRunning), Mode=OneWay}">
                         <Grid ColumnSpacing="12" RowSpacing="10">
@@ -282,32 +281,32 @@
                                 <RowDefinition />
                             </Grid.RowDefinitions>
 
-                            <TextBlock Text="场景" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectPreset" Style="{StaticResource V2sFieldLabelStyle}" />
                             <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Presets, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.PresetIndex, Mode=TwoWay}" />
 
-                            <TextBlock Grid.Row="1" Text="音轨" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectAudioTrack" Grid.Row="1" Style="{StaticResource V2sFieldLabelStyle}" />
                             <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.AudioTracks, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.AudioTrackIndex, Mode=TwoWay}" />
 
-                            <TextBlock Grid.Row="2" Text="原文" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectSource" Grid.Row="2" Style="{StaticResource V2sFieldLabelStyle}" />
                             <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.SourceLanguages, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.SourceLanguageIndex, Mode=TwoWay}" />
 
-                            <TextBlock Grid.Row="3" Text="译文" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectTranslation" Grid.Row="3" Style="{StaticResource V2sFieldLabelStyle}" />
                             <ComboBox Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.TargetLanguages, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.TargetLanguageIndex, Mode=TwoWay}" />
 
-                            <TextBlock Grid.Row="4" Text="字幕布局" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectSubtitleLayout" Grid.Row="4" Style="{StaticResource V2sFieldLabelStyle}" />
                             <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Layouts, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.LayoutIndex, Mode=TwoWay}" />
 
-                            <TextBlock Grid.Row="5" Text="导出" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectExport" Grid.Row="5" Style="{StaticResource V2sFieldLabelStyle}" />
                             <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                                <CheckBox Content="ASS" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportAss, Mode=TwoWay}" />
-                                <CheckBox Content="SRT" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportSrt, Mode=TwoWay}" />
+                                <CheckBox x:Uid="ProjectASS" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportAss, Mode=TwoWay}" />
+                                <CheckBox x:Uid="ProjectSRT" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportSrt, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
                         </ContentControl>
 
                         <Rectangle Margin="0,8,0,0" Style="{StaticResource V2sHairlineStyle}" />
 
-                        <TextBlock Text="模型" Style="{StaticResource V2sSectionTextStyle}" />
+                        <TextBlock x:Uid="ProjectModel" Style="{StaticResource V2sSectionTextStyle}" />
                         <Grid ColumnSpacing="12" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="72" />
@@ -317,9 +316,9 @@
                                 <RowDefinition />
                                 <RowDefinition />
                             </Grid.RowDefinitions>
-                            <TextBlock Text="语音识别" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectSpeechRecognition" Style="{StaticResource V2sFieldLabelStyle}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.SttModelText, Mode=OneWay}" FontSize="13" />
-                            <TextBlock Grid.Row="1" Text="翻译" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <TextBlock x:Uid="ProjectTranslate" Grid.Row="1" Style="{StaticResource V2sFieldLabelStyle}" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.LlmModelText, Mode=OneWay}" FontSize="13" />
                         </Grid>
 
@@ -330,7 +329,7 @@
                                 Style="{StaticResource V2sCaptionTextStyle}"
                                 Foreground="{ThemeResource V2sInkSecondaryBrush}"
                                 TextWrapping="Wrap" />
-                            <Button Content="改用设置里的模型" Command="{x:Bind ViewModel.UseSettingsModelsCommand}" />
+                            <Button x:Uid="ProjectUseModelsFromSettings" Command="{x:Bind ViewModel.UseSettingsModelsCommand}" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
@@ -343,11 +342,11 @@
                             <ColumnDefinition />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="已用时间" Style="{StaticResource V2sCaptionTextStyle}" />
+                            <TextBlock x:Uid="ProjectElapsedTime" Style="{StaticResource V2sCaptionTextStyle}" />
                             <TextBlock Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}" Style="{StaticResource V2sTitleTextStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="累计费用" Style="{StaticResource V2sCaptionTextStyle}" ToolTipService.ToolTip="这个视频到目前为止的已知费用，包括语音识别和大模型" />
+                            <TextBlock x:Uid="ProjectTotalCost" Style="{StaticResource V2sCaptionTextStyle}" />
                             <TextBlock Text="{x:Bind ViewModel.CostText, Mode=OneWay}" Style="{StaticResource V2sTitleTextStyle}" />
                             <TextBlock
                                 Text="{x:Bind ViewModel.RunCostText, Mode=OneWay}"
@@ -362,22 +361,19 @@
                         Content="{x:Bind ViewModel.StartText, Mode=OneWay}"
                         Command="{x:Bind ViewModel.StartCommand}"
                         Visibility="{x:Bind app:Ui.Hide(ViewModel.IsRunning), Mode=OneWay}" />
-                    <Button
+                    <Button x:Uid="ProjectStopProcessing"
                         HorizontalAlignment="Stretch"
                         MinHeight="36"
-                        Content="停止处理"
                         Command="{x:Bind ViewModel.CancelCommand}"
-                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsRunning), Mode=OneWay}"
-                        ToolTipService.ToolTip="停止本机处理；已提交的云端批量任务会继续，下次可收取结果" />
+                        Visibility="{x:Bind app:Ui.Show(ViewModel.IsRunning), Mode=OneWay}" />
                     <!-- 真正取消云端批量任务：次要动作，执行前 VM 会确认 -->
-                    <Button
+                    <Button x:Uid="ProjectCancelCloudBatchJob"
                         HorizontalAlignment="Center"
                         Margin="0,-8,0,-6"
                         Style="{StaticResource V2sQuietButtonStyle}"
                         Command="{x:Bind ViewModel.AbandonBatchCommand}"
-                        AutomationProperties.Name="取消云端批量任务"
                         Visibility="{x:Bind app:Ui.Show(ViewModel.HasCloudJob), Mode=OneWay}">
-                        <TextBlock Text="取消云端批量任务" FontSize="12" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                        <TextBlock x:Uid="ProjectCancelCloudBatchJobLabel" FontSize="12" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -395,33 +391,29 @@
                     BorderBrush="{ThemeResource V2sStrokeBrush}"
                     BorderThickness="1">
                     <StackPanel VerticalAlignment="Bottom" Margin="24,0,24,44" Spacing="6">
-                        <TextBlock
-                            Text="把视频拖到这里"
+                        <TextBlock x:Uid="ProjectDropAVideoHere"
                             HorizontalAlignment="Center"
                             FontSize="26"
                             FontWeight="Medium"
                             Foreground="{ThemeResource V2sCyanBrush}" />
-                        <TextBlock
-                            Text="動画をここにドロップ"
+                        <TextBlock x:Uid="ProjectDragAndDropAVideo"
                             HorizontalAlignment="Center"
                             FontFamily="{StaticResource V2sJaFont}"
                             FontSize="16"
                             Foreground="{ThemeResource V2sInkPrimaryBrush}" />
                     </StackPanel>
                 </Border>
-                <TextBlock
+                <TextBlock x:Uid="ProjectAfterOpeningAVideoCheckTheAudioTrack"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Center"
-                    Style="{StaticResource V2sSecondaryTextStyle}"
-                    Text="打开后可以先确认音轨、语言和场景，再开始处理。" />
-                <Button
+                    Style="{StaticResource V2sSecondaryTextStyle}" />
+                <Button x:Uid="ProjectChooseVideo"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Center"
                     Style="{StaticResource V2sPrimaryButtonStyle}"
-                    Content="选择视频"
                     Command="{x:Bind ViewModel.OpenVideoCommand}" />
 
-                <TextBlock Margin="0,64,0,6" Text="最近打开" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
+                <TextBlock x:Uid="ProjectRecentProjects" Margin="0,64,0,6" Style="{StaticResource V2sSectionTextStyle}" Foreground="{ThemeResource V2sInkSecondaryBrush}" />
                 <Rectangle Style="{StaticResource V2sHairlineStyle}" />
                 <ListView
                     ItemsSource="{x:Bind ViewModel.Recent, Mode=OneTime}"
@@ -443,7 +435,7 @@
             Background="{ThemeResource V2sAmberTintBrush}"
             IsHitTestVisible="False"
             Visibility="Collapsed">
-            <TextBlock Text="松开即可打开" Style="{StaticResource V2sTitleTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <TextBlock x:Uid="ProjectDropToOpen" Style="{StaticResource V2sTitleTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
     </Grid>
 </Page>

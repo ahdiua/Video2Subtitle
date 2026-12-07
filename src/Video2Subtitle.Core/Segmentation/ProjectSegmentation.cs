@@ -42,17 +42,17 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         using var lease = ProjectStore.Lock(paths);
         var project = await store.OpenAsync(file, paths, ct);
         if (project.Stages.GetValueOrDefault(StageName.Transcribe)?.Status != StageStatus.Done)
-            throw new InvalidOperationException("请先完成转写。");
+            throw new InvalidOperationException(Messages.TranscribeTheVideoFirst);
         var selected = preset ?? project.Options.Preset;
         var options = selected == Preset.Anime ? settings.Anime : settings.Lecture;
         if (options.SourceSoftLimit < 1 || options.SourceHardLimit < options.SourceSoftLimit ||
             options.MinDurationMs < 1 || options.MaxDurationMs < options.MinDurationMs || options.MinGapFrames < 0 ||
-            options.StartLeadMs < 0 || options.LlmSplitMinLength < 0) throw new ArgumentException("断句参数无效。");
+            options.StartLeadMs < 0 || options.LlmSplitMinLength < 0) throw new ArgumentException(Messages.InvalidSegmentationSettings);
         var route = routeOverride ?? project.Options.Split;
         if (!noLlm) settings.OpenAiCompatible.CheckIdentity(route);
         var tokens = await store.ReadTokensAsync(project, ct);
         var vad = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
-        if (!vad.IsComplete()) throw new InvalidDataException("VAD 缓存不完整。");
+        if (!vad.IsComplete()) throw new InvalidDataException(Messages.TheVADCacheIsIncomplete);
         var groups = Groups(tokens, options);
         string? prompt = noLlm ? null : LoadPrompt(format);
         var inputs = Inputs(tokens, vad, options, prompt, route, format, groups, project.Media);
@@ -169,6 +169,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                         cue.Translation = old.Translation;
                         cue.SourceFix = old.SourceFix;
                         cue.ReviewNote = old.ReviewNote;
+                        cue.NoteWithoutKana = old.NoteWithoutKana;
                         cue.Flags |= old.Flags & (CueFlags.Edited | CueFlags.NeedsReview | CueFlags.IncompleteTranslation);
                         Translator.UpdateFlags(cue, options);
                     }

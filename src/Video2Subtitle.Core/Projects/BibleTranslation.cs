@@ -38,10 +38,10 @@ public sealed partial class ProjectTranslation
             if (p.Id != reviewed.Project.Id || initial.Bible == null || initial.FileHash != reviewed.FileHash ||
                 initial.CuesHash != reviewed.CuesHash || p.Options != reviewed.Project.Options ||
                 initial.Used?.TranslationHash != reviewed.Used?.TranslationHash || initial.BaselineMatches != reviewed.BaselineMatches)
-                throw new EditorConflictException("字幕、术语或项目选项已变化，请重新载入后确认。");
-            if (await ProjectOverview.HasBatchAsync(paths, p, ct)) throw new InvalidOperationException("请先收取或取消现有批量任务。");
+                throw new EditorConflictException(Messages.TheSubtitlesGlossaryOrProjectOptionsChangedReload);
+            if (await ProjectOverview.HasBatchAsync(paths, p, ct)) throw new InvalidOperationException(Messages.CollectOrCancelTheExistingBatchJobFirst);
             if (!all && !initial.BaselineMatches)
-                throw new InvalidOperationException("无法核实原译文的全片输入，请使用重译全片并确认费用。");
+                throw new InvalidOperationException(Messages.CouldnTVerifyTheOriginalTranslationInputsSelect);
             var impacted = initial.Impact(initial.Bible).Ids.ToHashSet();
             var candidates = initial.Cues.Where(c => all || impacted.Contains(c.Id)).ToArray();
             ids = candidates.Where(c => !c.Flags.HasFlag(CueFlags.Edited)).Select(c => c.Id).ToArray();
@@ -74,10 +74,10 @@ public sealed partial class ProjectTranslation
             current.UsedBible?.TranslationHash != initial.Project.UsedBible?.TranslationHash ||
             await EditorStore.FileHashAsync(paths.Bible, ct) != initial.FileHash || result.Applied != ids.Length ||
             await EditorStore.FileHashAsync(paths.Cues, ct) != originalFileHash || !latest.SequenceEqual(initial.Cues))
-            throw new EditorConflictException("重译期间项目内容已变化，术语改动尚未定稿，请重新载入。");
+            throw new EditorConflictException(Messages.ProjectContentChangedDuringRetranslationGlossaryChangesAre);
         var replacements = result.Cues.Where(c => selected.Contains(c.Id)).ToDictionary(c => c.Id);
         var final = latest.Select(c => replacements.GetValueOrDefault(c.Id, c)).ToArray();
-        if (replacements.Values.Any(IsMissing)) throw new InvalidOperationException("术语重译仍有缺项。");
+        if (replacements.Values.Any(IsMissing)) throw new InvalidOperationException(Messages.SomeGlossaryRetranslationsAreStillMissing);
         var bible = initial.Bible!;
         string analysis = ProjectAnalysis.Inputs(current.Options.TargetLanguage, final, current.Options.Analyze).Hash;
         bool analyzed = ProjectAnalysis.InspectExisting(current, bible, ref analysis, out bool manual);
@@ -99,7 +99,7 @@ public sealed partial class ProjectTranslation
         // 提交意图一旦落盘，就完成换入和清单收尾；崩溃恢复共用校对保存协议。
         var publisher = new EditorStore(store, settings) { FinishManifestAsync = FinishBibleManifestAsync };
         await publisher.InstallLockedAsync(current, bytes, edit, originalFileHash, null, CancellationToken.None);
-        progress?.Report(new(StageName.Translate, PipelineEvent.Ended, ids.Length, ids.Length, budget.KnownCost, $"已提交 {ids.Length} 条译文"));
+        progress?.Report(new(StageName.Translate, PipelineEvent.Ended, ids.Length, ids.Length, budget.KnownCost, UiCulture.Format(Messages.TranslationsSaved, ids.Length)));
         return new(result.Applied, skipped, budget.KnownCost);
     }
 }

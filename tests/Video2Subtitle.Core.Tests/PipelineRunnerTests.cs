@@ -38,7 +38,7 @@ public sealed class PipelineRunnerTests
         }
 
         public async Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force,
-            Action<int, int, string, decimal> report, CancellationToken ct)
+            StageReporter report, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             string hash = stage >= StageName.Analyze ? run.Options.TargetLanguage ?? "zh" : "source";
@@ -97,6 +97,7 @@ public sealed class PipelineRunnerTests
         fake.During = s => { if (s == StageName.Segment) cancel.Cancel(); };
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fake.Runner.RunAsync("短片.mkv", new(), fake, cancel.Token));
         Assert.Equal(Stages.Take(3), fake.Saved.Keys);
+        Assert.Equal(PipelineSignal.Canceled, fake.Events.Last().Signal);
         fake.Work.Clear();
         fake.During = null;
         var result = await fake.Runner.RunAsync("短片.mkv", new(), fake, Ct);
@@ -114,6 +115,8 @@ public sealed class PipelineRunnerTests
         Assert.Single(fake.Budgets);
         Assert.Equal(enough ? .63m : .43m, result.TotalCost);
         Assert.Equal(enough ? PipelineOutcome.Completed : PipelineOutcome.Failed, result.Outcome);
+        Assert.Equal(enough ? PipelineFailure.None : PipelineFailure.Budget, result.Failure);
+        Assert.Equal(enough ? PipelineSignal.None : PipelineSignal.Failed, fake.Events.Last().Signal);
         Assert.Equal(enough ? StageStatus.Done : StageStatus.Failed, result.Stages[StageName.Translate]);
         Assert.Equal(enough ? StageStatus.Done : StageStatus.Pending, result.Stages[StageName.Export]);
         Assert.Equal(result.TotalCost, fake.Events.Last().TotalCost);
@@ -130,6 +133,7 @@ public sealed class PipelineRunnerTests
         var options = new PipelineOptions(FromStage: from, Batch: true, NoWait: true);
         var waiting = await fake.Runner.RunAsync("短片.mkv", options, fake, Ct);
         Assert.Equal(PipelineOutcome.WaitingForCloud, waiting.Outcome);
+        Assert.Equal(PipelineSignal.WaitingForCloud, fake.Events.Last().Signal);
         Assert.Equal(StageStatus.Running, waiting.Stages[StageName.Translate]);
         Assert.Equal(StageStatus.Pending, waiting.Stages[StageName.Export]);
         Assert.Empty(waiting.OutputFiles);

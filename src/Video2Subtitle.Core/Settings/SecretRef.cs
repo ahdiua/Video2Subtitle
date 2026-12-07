@@ -1,3 +1,4 @@
+using Video2Subtitle.Core.Pipeline;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -18,24 +19,32 @@ public sealed class SecretRef(string reference)
         ? Environment.GetEnvironmentVariable(value[4..]) : null;
 
     public string? Reference => IsEnvironment || IsProtected ? value : null;
-    internal string? ResolveStored() => IsEnvironment || IsProtected ? Resolve() : null;
+    internal string? ResolveStored(PipelineFailure keyFailure = PipelineFailure.None)
+    {
+        try { return IsEnvironment || IsProtected ? Resolve() : null; }
+        catch (InvalidOperationException error) when (keyFailure != PipelineFailure.None)
+        {
+            error.WithFailure(keyFailure);
+            throw;
+        }
+    }
 
     public override string ToString()
     {
-        if (IsProtected) return "DPAPI（已加密）";
-        string source = IsEnvironment ? value : "字面值";
-        return $"{source} ({(string.IsNullOrWhiteSpace(Resolve()) ? "未设置" : "已设置")})";
+        if (IsProtected) return Messages.DPAPIEncrypted;
+        string source = IsEnvironment ? value : Messages.LiteralValue;
+        return $"{source} ({(string.IsNullOrWhiteSpace(Resolve()) ? Messages.NotSet : Messages.KeySet)})";
     }
 
     public sealed class Converter : JsonConverter<SecretRef>
     {
         public override SecretRef Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-            new(reader.GetString() ?? throw new JsonException("缺少密钥引用"));
+            new(reader.GetString() ?? throw new JsonException(Messages.MissingAPIKeyReference).WithFailure(PipelineFailure.OpenRouterKey));
 
         public override void Write(Utf8JsonWriter writer, SecretRef secret, JsonSerializerOptions options)
         {
             if (secret.value.Length != 0 && !secret.IsEnvironment && !secret.IsProtected)
-                throw new JsonException("保存设置时请使用环境变量引用或 DPAPI 密文");
+                throw new JsonException(Messages.SaveKeysUsingEnvironmentVariableReferencesOrDPAPI);
             writer.WriteStringValue(secret.value);
         }
     }

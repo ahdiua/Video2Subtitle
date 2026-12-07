@@ -9,7 +9,7 @@ namespace Video2Subtitle.Core.Translation;
 internal enum BatchAdvance { Ready, Waiting, Recheck }
 
 internal sealed class BatchJobException(VertexBatchStatus job) : Exception(
-    $"Vertex batch 任务 {job.Name} 已结束（{job.State}）。{job.Error} 可用 --batch --resume-missing 只续译缺项，--force 全量重译。");
+    UiCulture.Format(Messages.VertexBatchJobEndedUseBatchResumeMissing, job.Name, job.State, job.Error));
 
 internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run, VertexBatchClient jobs, GcsClient gcs,
     ProjectPaths paths, LlmCostBudget budget)
@@ -34,12 +34,12 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
             round.Job = await SubmitOrRecoverAsync(round, cues, readCues, ct);
             if (round.Job == null) return BatchAdvance.Recheck;
             await SaveAsync();
-            progress?.Invoke($"第 {round.Number} 轮任务 {round.Job.Name}，预计费用 {round.Estimate?.ToString("$0.######") ?? "未知"}。");
+            progress?.Invoke(UiCulture.Format(Messages.RoundJobEstimatedCost, round.Number, round.Job.Name, round.Estimate?.ToString("$0.######", System.Globalization.CultureInfo.CurrentUICulture) ?? Messages.Unknown));
             if (noWait) return BatchAdvance.Waiting;
         }
         if (!round.Collected) await RefreshAsync(jobs, stateFile, run, round, ct);
         progress?.Invoke(Describe(round));
-        if (round.Job.StatsRegressed) throw new BatchOutputGapException("轮询统计计数回退，保留此前观察值并暂停清理和续译。");
+        if (round.Job.StatsRegressed) throw new BatchOutputGapException(Messages.PollingCountsDecreasedPreviousCountsWereKeptCleanup);
         if (!round.Job.Terminal) return BatchAdvance.Waiting;
         await new BatchOutputCollector(gcs, paths).CollectAsync(stateFile, run, round, correlation, ct);
         if (!round.Job.Successful) throw new BatchJobException(round.Job);
@@ -93,12 +93,12 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
         CheckBudget(round);
         long bytes = new FileInfo(InputFile(round)).Length;
         round.InputBytes ??= bytes;
-        if (round.InputBytes != bytes) throw new InvalidDataException("本地 batch 输入大小已变化，未提交。");
+        if (round.InputBytes != bytes) throw new InvalidDataException(Messages.TheLocalBatchInputSizeChangedSubmissionStopped);
         if (!round.Uploaded)
         {
             try { round.InputGeneration = await gcs.UploadAsync(GcsPath.Parse(round.InputUri), InputFile(round), ct); }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.PreconditionFailed)
-            { throw new IOException("上传路径已有对象，未覆盖或提交。请取消未提交轮次，再用 --resume-missing 续译到新路径。", ex); }
+            { throw new IOException(Messages.TheUploadPathAlreadyContainsAnObjectIt, ex); }
             round.Uploaded = true;
             await SaveAsync();
         }
@@ -125,14 +125,14 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
         if (!budget.IsLimited) return;
         decimal limit = budget.Limit;
         if (run.Price == null || run.Price.Input <= 0 || run.Price.Output <= 0 || run.Price.RegionalMultiplier <= 0 ||
-            run.Price.BatchMultiplier <= 0 || next.Estimate == null) throw new LlmBudgetException("缺少有效的 batch 单价，无法校验预算。");
+            run.Price.BatchMultiplier <= 0 || next.Estimate == null) throw new LlmBudgetException(Messages.NoValidBatchPriceIsAvailableToVerify);
         decimal prior = run.AnalysisCost + run.PriorKnownCost + run.PriorUnknownReserve +
             run.Rounds.Where(r => r.Number < next.Number).Sum(r => r.KnownSpend + r.UnknownReserve);
         if (run.PriorUnknownRows > 0 && run.PriorUnknownReserve == 0 ||
             run.Rounds.Any(r => r.Number < next.Number && r.UnknownCostRows > 0 && r.UnknownReserve == 0))
-            throw new LlmBudgetException("既有批次存在未知费用且缺少预估，无法校验续译预算，未提交。");
+            throw new LlmBudgetException(Messages.ExistingBatchesHaveUnknownCostsAndNoEstimate);
         if (prior + next.Estimate > limit || limit == 0)
-            throw new LlmBudgetException($"第 {next.Number} 轮预计费用 ${next.Estimate:F6}，含此前费用将超过预算 ${limit}，未提交。");
+            throw new LlmBudgetException(UiCulture.Format(Messages.BatchBudgetExceeded, next.Number, next.Estimate, limit));
     }
 
     internal static async Task RefreshAsync(VertexBatchClient jobs, string path, TranslationBatchRun run, TranslationBatchRound round,
@@ -149,12 +149,12 @@ internal sealed class BatchRoundRunner(string stateFile, TranslationBatchRun run
             p.First.Id != p.Second.Id || !Translator.HasEditedTranslation(p.Second) &&
             (Translator.HasEditedTranslation(p.First) || (p.First.Source, p.First.StartMs, p.First.EndMs) !=
                 (p.Second.Source, p.Second.StartMs, p.Second.EndMs))))
-            throw new InvalidOperationException("字幕输入在收集期间发生变化，补充轮未提交。");
+            throw new InvalidOperationException(Messages.SubtitleInputsChangedDuringCollectionTheSupplementalRound);
         return latest;
     }
 
     internal static string Describe(TranslationBatchRound r) =>
-        $"{r.Job!.State}  成功 {r.Job.Succeeded}  失败 {r.Job.Failed}  已等待 {DateTimeOffset.UtcNow - r.Submitted:d\\.hh\\:mm\\:ss}  {r.Job.Name}" +
-        (r.Job.StatsRegressed ? "  统计计数回退，已暂停收集。" : r.Job.Terminal && !r.Collected && !r.Job.HasCompletionStats ? "  缺少可核对的完成统计。" : "") +
+        UiCulture.Format(Messages.BatchPollSummary, r.Job!.State, r.Job.Succeeded, r.Job.Failed, DateTimeOffset.UtcNow - r.Submitted, r.Job.Name) +
+        (r.Job.StatsRegressed ? Messages.CountsDecreasedCollectionPaused : r.Job.Terminal && !r.Collected && !r.Job.HasCompletionStats ? Messages.NoVerifiableCompletionCounts : "") +
         (r.Job.Error == null ? "" : $"  {r.Job.Error}");
 }

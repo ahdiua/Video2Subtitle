@@ -69,7 +69,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         async Task<AnalysisResult> Generate(CancellationToken token)
         {
             if (edited) return new(existing!, cues, true, true);
-            progress?.Invoke(File.Exists(paths.Bible) ? "全片分析输入已更新，正在重新分析。" : "项目缺少 bible.json，正在进行全片分析。");
+            progress?.Invoke(File.Exists(paths.Bible) ? Messages.AnalysisInputsChangedAnalyzingTheVideoAgain : Messages.BibleJsonIsMissingAnalyzingTheVideo);
             var analyzer = new FilmAnalyzer(client ?? new LlmRouter(settings, evaluation ? paths.Evaluation : paths), route, prompt, budget)
                 { PartProgress = PartProgress };
             if (force && !evaluation && reviewedBibleHash == null)

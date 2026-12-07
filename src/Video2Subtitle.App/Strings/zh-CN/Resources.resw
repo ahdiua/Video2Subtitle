@@ -1,0 +1,1466 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="ASSAndSRTExported" xml:space="preserve">
+    <value>1:21:47  已导出 ASS、SRT</value>
+  </data>
+  <data name="ASSExported" xml:space="preserve">
+    <value>24:10  已导出 ASS</value>
+  </data>
+  <data name="AccessWithoutAnAPIKey" xml:space="preserve">
+    <value>无密钥访问。</value>
+  </data>
+  <data name="PaidRerunHint" xml:space="preserve">
+    <value>{0} {1}，可能再次计费。</value>
+  </data>
+  <data name="AdjacentCue" xml:space="preserve">
+    <value>相邻条目</value>
+  </data>
+  <data name="AiStudio" xml:space="preserve">
+    <value>AI Studio</value>
+  </data>
+  <data name="AllCuesWereDeletedUseUndoToRestore" xml:space="preserve">
+    <value>字幕已全部删除，可撤销恢复。</value>
+  </data>
+  <data name="AllCurrentResultsCanBeReused" xml:space="preserve">
+    <value>当前结果均可复用。</value>
+  </data>
+  <data name="AnalysisComplete" xml:space="preserve">
+    <value>全片分析完成</value>
+  </data>
+  <data name="Analyze" xml:space="preserve">
+    <value>全片分析</value>
+  </data>
+  <data name="AnalyzeAgain" xml:space="preserve">
+    <value>重新分析</value>
+  </data>
+  <data name="AnalyzeTheVideoFirst" xml:space="preserve">
+    <value>请先完成全片分析。</value>
+  </data>
+  <data name="AnalyzeVideoAgain" xml:space="preserve">
+    <value>重新分析全片</value>
+  </data>
+  <data name="Anime" xml:space="preserve">
+    <value>动画电影</value>
+  </data>
+  <data name="AnotherProcessIsWorkingOnThisProjectWait" xml:space="preserve">
+    <value>该项目正在由其他进程处理，请等待其结束后再试。</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="ApplicationError" xml:space="preserve">
+    <value>应用遇到错误</value>
+  </data>
+  <data name="ApplyModels" xml:space="preserve">
+    <value>应用模型</value>
+  </data>
+  <data name="ApplyModelsFromSettings" xml:space="preserve">
+    <value>应用设置中的模型</value>
+  </data>
+  <data name="AskVertexToCancelThisProjectSUnfinished" xml:space="preserve">
+    <value>这会向 Vertex 请求取消本项目未完成的云端任务。已经处理的部分仍可能计费。</value>
+  </data>
+  <data name="AudioTrackDetails" xml:space="preserve">
+    <value>{0} {1} {2}</value>
+  </data>
+  <data name="Auto" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="Autosaved" xml:space="preserve">
+    <value>已自动保存</value>
+  </data>
+  <data name="AutosavedAt" xml:space="preserve">
+    <value>已自动保存 {0:HH:mm}</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="BatchTranslationRequiresAVertexTranslationRoute" xml:space="preserve">
+    <value>批量翻译需要 Vertex 翻译路由。</value>
+  </data>
+  <data name="BatchTranslationRequiresVertexSwitchToRealTime" xml:space="preserve">
+    <value>批量翻译仅支持 Vertex。请改用实时翻译，并为 AI Studio 选择 Flex 档。</value>
+  </data>
+  <data name="Batches" xml:space="preserve">
+    <value>10 / 16 批</value>
+  </data>
+  <data name="BibleAddCharacter.Text" xml:space="preserve">
+    <value>添加角色</value>
+  </data>
+  <data name="BibleAddTerm.Text" xml:space="preserve">
+    <value>添加术语</value>
+  </data>
+  <data name="BibleAnalyzeVideoAgain.Content" xml:space="preserve">
+    <value>重新分析全片</value>
+  </data>
+  <data name="BibleAnalyzeVideoAgain.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>用模型重新生成概要、角色和术语，会覆盖这里的改动</value>
+  </data>
+  <data name="BibleCancel.Content" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="BibleChangesPendingTranslation.Text" xml:space="preserve">
+    <value>改动还没用到译文里</value>
+  </data>
+  <data name="BibleCharacterGender.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>角色性别</value>
+  </data>
+  <data name="BibleCharacters.Text" xml:space="preserve">
+    <value>角色</value>
+  </data>
+  <data name="BibleCharactersTerms.Text" xml:space="preserve">
+    <value>角色与术语</value>
+  </data>
+  <data name="BibleDeleteThisCharacter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>删除这个角色</value>
+  </data>
+  <data name="BibleDeleteThisCharacter.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>删除这个角色</value>
+  </data>
+  <data name="BibleDeleteThisTerm.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>删除这个术语</value>
+  </data>
+  <data name="BibleDeleteThisTerm.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>删除这个术语</value>
+  </data>
+  <data name="BibleEachTranslationBatchIncludesTheSynopsisAndTone.Text" xml:space="preserve">
+    <value>概要和基调会随每一批台词发给模型，决定口吻和人物关系。</value>
+  </data>
+  <data name="BibleFormsOfAddressSpeechHabitsHonorifics.PlaceholderText" xml:space="preserve">
+    <value>称呼关系、口癖、敬语</value>
+  </data>
+  <data name="BibleFormsOfAddressSpeechHabitsHonorifics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>角色备注</value>
+  </data>
+  <data name="BibleGender.Text" xml:space="preserve">
+    <value>性别</value>
+  </data>
+  <data name="BibleGlossary.Text" xml:space="preserve">
+    <value>术语</value>
+  </data>
+  <data name="BibleNotes.Text" xml:space="preserve">
+    <value>备注</value>
+  </data>
+  <data name="BibleOriginOrUsage.PlaceholderText" xml:space="preserve">
+    <value>出处或用法</value>
+  </data>
+  <data name="BibleOriginOrUsage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>术语备注</value>
+  </data>
+  <data name="BibleOriginalName.PlaceholderText" xml:space="preserve">
+    <value>原名</value>
+  </data>
+  <data name="BibleOriginalName.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>角色原名</value>
+  </data>
+  <data name="BibleOriginalNameLabel.Text" xml:space="preserve">
+    <value>原名</value>
+  </data>
+  <data name="BibleReload.Content" xml:space="preserve">
+    <value>重新载入</value>
+  </data>
+  <data name="BibleReload.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>读取磁盘上的版本，放弃这里还没保存的修改</value>
+  </data>
+  <data name="BibleRetranslateAffectedCues.Content" xml:space="preserve">
+    <value>重译受影响的条目</value>
+  </data>
+  <data name="BibleRetranslateAffectedCues.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>只重译提到改动过的角色或术语的字幕，人工译文保持不变</value>
+  </data>
+  <data name="BibleRetranslateEntireVideo.Content" xml:space="preserve">
+    <value>全片重新翻译</value>
+  </data>
+  <data name="BibleRetranslateEntireVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>按当前术语重译全部机器译文，开始前会估算费用</value>
+  </data>
+  <data name="BibleShowInReview.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>在校对页查看</value>
+  </data>
+  <data name="BibleShowInReview.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>在校对页列出提到这个角色的字幕</value>
+  </data>
+  <data name="BibleShowInReviewLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>在校对页查看</value>
+  </data>
+  <data name="BibleShowInReviewLabel.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>在校对页列出用到这个术语的字幕</value>
+  </data>
+  <data name="BibleSource.PlaceholderText" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="BibleSource.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>术语原文</value>
+  </data>
+  <data name="BibleSourceLabel.Text" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="BibleSynopsis.Text" xml:space="preserve">
+    <value>剧情概要</value>
+  </data>
+  <data name="BibleSynopsisLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>剧情概要</value>
+  </data>
+  <data name="BibleTone.Text" xml:space="preserve">
+    <value>基调</value>
+  </data>
+  <data name="BibleToneLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>基调</value>
+  </data>
+  <data name="BibleTranslatedName.PlaceholderText" xml:space="preserve">
+    <value>译名</value>
+  </data>
+  <data name="BibleTranslatedName.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>角色译名</value>
+  </data>
+  <data name="BibleTranslatedNameLabel.PlaceholderText" xml:space="preserve">
+    <value>译名</value>
+  </data>
+  <data name="BibleTranslatedNameLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>术语译名</value>
+  </data>
+  <data name="BibleTranslatedNameLabelLabel.Text" xml:space="preserve">
+    <value>译名</value>
+  </data>
+  <data name="BibleTranslationsUseTheNamesAndTermsListedHere.Text" xml:space="preserve">
+    <value>翻译时，角色名和术语会统一用这里的译名。改动会自动保存，重译后才用到字幕里。</value>
+  </data>
+  <data name="CancelCloudBatchJob" xml:space="preserve">
+    <value>取消云端批量任务</value>
+  </data>
+  <data name="CancelCloudJob" xml:space="preserve">
+    <value>取消云端任务</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="CancellationIsInProgressWaitForThePending" xml:space="preserve">
+    <value>任务正在取消，请等待写入结束后再关闭窗口。</value>
+  </data>
+  <data name="Channels" xml:space="preserve">
+    <value>{0} 声道</value>
+  </data>
+  <data name="SampleAnalysisCounts" xml:space="preserve">
+    <value>角色 14  术语 23</value>
+  </data>
+  <data name="CheckTheProviderModelAndServiceTierFor" xml:space="preserve">
+    <value>请检查{0}路由的提供方、模型和档位。</value>
+  </data>
+  <data name="CheckYourSettingsFirst" xml:space="preserve">
+    <value>请先检查设置。{0}</value>
+  </data>
+  <data name="CheckedCloudCancellationStatus" xml:space="preserve">
+    <value>已查询云端取消结果。</value>
+  </data>
+  <data name="CheckingPlayer" xml:space="preserve">
+    <value>正在检查播放器</value>
+  </data>
+  <data name="Chinese" xml:space="preserve">
+    <value>中文</value>
+  </data>
+  <data name="ChooseWhereToSplitCues" xml:space="preserve">
+    <value>在候选切点里挑选断句位置</value>
+  </data>
+  <data name="ChunksSec" xml:space="preserve">
+    <value>5 块  17 秒</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="CompletedStagesWillRunAgainAdditionalChargesMay" xml:space="preserve">
+    <value>已完成的{0}将重新执行，可能再次产生费用。</value>
+  </data>
+  <data name="ConfirmRerunMessage" xml:space="preserve">
+    <value>{0}。{1}</value>
+  </data>
+  <data name="ConnectedOneModelAvailable" xml:space="preserve">
+    <value>已连接，获取到 1 个模型。</value>
+  </data>
+  <data name="ConnectingToMpv" xml:space="preserve">
+    <value>正在连接 mpv</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>继续处理</value>
+  </data>
+  <data name="CouldnTCloseTheWindow" xml:space="preserve">
+    <value>未能关闭窗口</value>
+  </data>
+  <data name="CouldnTLoadTheWaveformForThisProject" xml:space="preserve">
+    <value>无法载入当前项目的波形</value>
+  </data>
+  <data name="CouldnTOpenFileExplorerCheckTheFile" xml:space="preserve">
+    <value>无法打开资源管理器，请检查文件位置。</value>
+  </data>
+  <data name="CouldnTReadSettingsJsonTemporarySettingsAre" xml:space="preserve">
+    <value>设置文件读取失败。本次使用临时设置，请检查 settings.json。</value>
+  </data>
+  <data name="Cue" xml:space="preserve">
+    <value>第 {0} 条</value>
+  </data>
+  <data name="Cues" xml:space="preserve">
+    <value>412 条</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="Dec" xml:space="preserve">
+    <value>12 月 3 日</value>
+  </data>
+  <data name="DetectAutomatically" xml:space="preserve">
+    <value>自动检测</value>
+  </data>
+  <data name="DetectSpeech" xml:space="preserve">
+    <value>检测人声</value>
+  </data>
+  <data name="EditorApplyCorrection.Content" xml:space="preserve">
+    <value>采用这个修正</value>
+  </data>
+  <data name="EditorCancelRetranslation.Content" xml:space="preserve">
+    <value>取消重译</value>
+  </data>
+  <data name="EditorDelete.Content" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="EditorDelete.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>删除选中的条目（Delete），可以撤销</value>
+  </data>
+  <data name="EditorEditedTranslation.Text" xml:space="preserve">
+    <value>人工译文</value>
+  </data>
+  <data name="EditorEndTime.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>结束时间</value>
+  </data>
+  <data name="EditorEnlargeVideo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>放大画面</value>
+  </data>
+  <data name="EditorEnlargeVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>放大画面</value>
+  </data>
+  <data name="EditorExportSubtitles.Content" xml:space="preserve">
+    <value>导出字幕</value>
+  </data>
+  <data name="EditorFollowPlayback.Content" xml:space="preserve">
+    <value>跟随播放</value>
+  </data>
+  <data name="EditorFollowPlayback.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>播放时自动选中正在播的那一条</value>
+  </data>
+  <data name="EditorGoToProject.Content" xml:space="preserve">
+    <value>去项目页</value>
+  </data>
+  <data name="EditorIssuesOnly.Content" xml:space="preserve">
+    <value>只看待处理</value>
+  </data>
+  <data name="EditorManuallyEditedTranslationKeptWhenRetranslatingTheVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>译文经过人工修改，整片重译时保留</value>
+  </data>
+  <data name="EditorMpvPreview.Text" xml:space="preserve">
+    <value>mpv 预览</value>
+  </data>
+  <data name="EditorMute.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>静音</value>
+  </data>
+  <data name="EditorMute.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>静音 / 取消静音</value>
+  </data>
+  <data name="EditorNextIssue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>下一处待处理</value>
+  </data>
+  <data name="EditorNextIssue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>下一处待处理（F8）</value>
+  </data>
+  <data name="EditorOptionalInstructionsEGUseAMoreCasual.PlaceholderText" xml:space="preserve">
+    <value>补充说明（可选），如「更口语一点」「这里是反问」</value>
+  </data>
+  <data name="EditorOptionalInstructionsEGUseAMoreCasual.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>重新翻译的补充说明</value>
+  </data>
+  <data name="EditorPlayCue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>播放这一条</value>
+  </data>
+  <data name="EditorPlayCue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>从这一条开头播放，到结尾自动暂停（F5）</value>
+  </data>
+  <data name="EditorPlayCueLabel.Text" xml:space="preserve">
+    <value>播放这一条</value>
+  </data>
+  <data name="EditorPlayOrPause.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>播放或暂停</value>
+  </data>
+  <data name="EditorPlayOrPause.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>播放 / 暂停（F4）</value>
+  </data>
+  <data name="EditorPlayOrPauseLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>播放或暂停</value>
+  </data>
+  <data name="EditorPlayOrPauseLabel.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>播放 / 暂停（F4）。也可以直接点画面</value>
+  </data>
+  <data name="EditorPreviewInMpv.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>在 mpv 中预览</value>
+  </data>
+  <data name="EditorPreviewInMpv.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>用 mpv 打开视频，跳到选中的这一条</value>
+  </data>
+  <data name="EditorPreviousIssue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>上一处待处理</value>
+  </data>
+  <data name="EditorPreviousIssue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>上一处待处理（Shift+F8）</value>
+  </data>
+  <data name="EditorRedo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>重做</value>
+  </data>
+  <data name="EditorRedo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>重做（Ctrl+Y）</value>
+  </data>
+  <data name="EditorReload.Content" xml:space="preserve">
+    <value>重新载入</value>
+  </data>
+  <data name="EditorReload.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>读取磁盘上的字幕，放弃这里还没保存的修改</value>
+  </data>
+  <data name="EditorRetranslate.Text" xml:space="preserve">
+    <value>重新翻译</value>
+  </data>
+  <data name="EditorRetranslateOrDeleteTheSelectionYouCanAlso.Text" xml:space="preserve">
+    <value>可以一起重新翻译或删除；相邻的几条还可以合并成一条。</value>
+  </data>
+  <data name="EditorRetranslateSelectedCuesUsingNearbyDialogueForContext.Text" xml:space="preserve">
+    <value>只重译选中的条目，参考前后几条的上下文，按项目的翻译模型计费。</value>
+  </data>
+  <data name="EditorSearchSourceOrTranslation.PlaceholderText" xml:space="preserve">
+    <value>搜索原文或译文</value>
+  </data>
+  <data name="EditorSelectACueOnTheLeftToStart.Text" xml:space="preserve">
+    <value>在左侧选一条字幕开始校对</value>
+  </data>
+  <data name="EditorSetEnd.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>设为结束</value>
+  </data>
+  <data name="EditorSetEnd.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>把播放器当前位置设为这一条的结束</value>
+  </data>
+  <data name="EditorSetEndLabel.Text" xml:space="preserve">
+    <value>设为结束</value>
+  </data>
+  <data name="EditorSetStart.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>设为开始</value>
+  </data>
+  <data name="EditorSetStart.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>把播放器当前位置设为这一条的开始</value>
+  </data>
+  <data name="EditorSetStartLabel.Text" xml:space="preserve">
+    <value>设为开始</value>
+  </data>
+  <data name="EditorSource.Text" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="EditorSourceLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="EditorSplitAtCursor.Content" xml:space="preserve">
+    <value>在光标处拆分</value>
+  </data>
+  <data name="EditorSplitAtCursor.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>先在原文框里把光标放到要断开的位置</value>
+  </data>
+  <data name="EditorStartTime.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>开始时间</value>
+  </data>
+  <data name="EditorSuggestedSourceCorrection.Text" xml:space="preserve">
+    <value>翻译时建议把原文改为</value>
+  </data>
+  <data name="EditorTime.Text" xml:space="preserve">
+    <value>时间</value>
+  </data>
+  <data name="EditorTranslation.Text" xml:space="preserve">
+    <value>译文</value>
+  </data>
+  <data name="EditorTranslationLabel.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>译文</value>
+  </data>
+  <data name="EditorUndo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="EditorUndo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>撤销（Ctrl+Z）</value>
+  </data>
+  <data name="EditorUntranslated.Text" xml:space="preserve">
+    <value>未翻译</value>
+  </data>
+  <data name="EmbeddedModeLoadsTheVideoInReviewIf" xml:space="preserve">
+    <value>内嵌模式会随校对页载入视频。找不到兼容的 libmpv 时，可在外部 mpv 窗口预览。</value>
+  </data>
+  <data name="EmbeddedReviewMode" xml:space="preserve">
+    <value>内嵌到校对页</value>
+  </data>
+  <data name="Endpoint" xml:space="preserve">
+    <value>（端点 {0}）</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>英语</value>
+  </data>
+  <data name="EnlargeVideo" xml:space="preserve">
+    <value>放大画面</value>
+  </data>
+  <data name="EnterANonnegativePriceInDollarsPerMillion" xml:space="preserve">
+    <value>请输入非负的每百万 token 美元单价，或留空。</value>
+  </data>
+  <data name="EnterAValidEndpointURLFirst" xml:space="preserve">
+    <value>请先填写有效端点地址。</value>
+  </data>
+  <data name="EnterMmSsFfHhMmSsFf" xml:space="preserve">
+    <value>请输入分:秒.百分秒、时:分:秒.百分秒或秒数。</value>
+  </data>
+  <data name="EnterTheAPIKeyInThePasswordBox" xml:space="preserve">
+    <value>请在密码框输入密钥。</value>
+  </data>
+  <data name="EnterTheSpeechModelID" xml:space="preserve">
+    <value>请输入转写模型 ID。</value>
+  </data>
+  <data name="ErrorLogLocation" xml:space="preserve">
+    <value>{0}
+
+日志位置：{1}</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="ExportCanceled" xml:space="preserve">
+    <value>已取消导出</value>
+  </data>
+  <data name="Exported" xml:space="preserve">
+    <value>已导出 {0}</value>
+  </data>
+  <data name="ExternalMpvWindow" xml:space="preserve">
+    <value>外部 mpv 窗口</value>
+  </data>
+  <data name="ExternalTools" xml:space="preserve">
+    <value>外部工具</value>
+  </data>
+  <data name="ExtractAudio" xml:space="preserve">
+    <value>抽取音频</value>
+  </data>
+  <data name="FailedReadyToRetry" xml:space="preserve">
+    <value>失败，可重试</value>
+  </data>
+  <data name="FetchingModelList" xml:space="preserve">
+    <value>正在获取模型列表…</value>
+  </data>
+  <data name="FlexOff" xml:space="preserve">
+    <value>Flex（五折）</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="FoundFfmpegOnPATH" xml:space="preserve">
+    <value>从 PATH 找到 ffmpeg 9.0.2</value>
+  </data>
+  <data name="FoundFfprobeOnPATH" xml:space="preserve">
+    <value>从 PATH 找到 ffprobe 9.0.2。</value>
+  </data>
+  <data name="GenerateTheSynopsisCharactersAndGlossary" xml:space="preserve">
+    <value>生成剧情概要、角色和术语表</value>
+  </data>
+  <data name="GeneratedBy" xml:space="preserve">
+    <value>{0} 生成</value>
+  </data>
+  <data name="GeneratedByGeminiArgonManuallyEdited" xml:space="preserve">
+    <value>gemini-4-argon 生成 · 已手动修改</value>
+  </data>
+  <data name="GeneratingWaveform" xml:space="preserve">
+    <value>正在生成波形</value>
+  </data>
+  <data name="High" xml:space="preserve">
+    <value>HIGH</value>
+  </data>
+  <data name="InReviewCues" xml:space="preserve">
+    <value>24:12  校对中  418 条</value>
+  </data>
+  <data name="Issues" xml:space="preserve">
+    <value>{0:N0} 条待处理</value>
+  </data>
+  <data name="IssueCount" xml:space="preserve">
+    <value>7 条待处理</value>
+  </data>
+  <data name="JSONObject" xml:space="preserve">
+    <value>JSON 对象</value>
+  </data>
+  <data name="Japanese" xml:space="preserve">
+    <value>日语</value>
+  </data>
+  <data name="JapaneseAACStereo" xml:space="preserve">
+    <value>日语 AAC 立体声</value>
+  </data>
+  <data name="JsonSchema" xml:space="preserve">
+    <value>JSON Schema</value>
+  </data>
+  <data name="KeyFailureDetail" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="LanguageModels" xml:space="preserve">
+    <value>大模型</value>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>讲座</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="LoadingSubtitles" xml:space="preserve">
+    <value>正在读取字幕。</value>
+  </data>
+  <data name="LoadingVideo" xml:space="preserve">
+    <value>正在载入视频</value>
+  </data>
+  <data name="Low" xml:space="preserve">
+    <value>LOW</value>
+  </data>
+  <data name="MainWindowGlossary.Text" xml:space="preserve">
+    <value>术语</value>
+  </data>
+  <data name="MainWindowProject.Text" xml:space="preserve">
+    <value>项目</value>
+  </data>
+  <data name="MainWindowReview.Text" xml:space="preserve">
+    <value>校对</value>
+  </data>
+  <data name="MainWindowSettings.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="MainWindowSettings.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="MainWindowVideoSubtitle.Text" xml:space="preserve">
+    <value>Video2Subtitle</value>
+  </data>
+  <data name="ManuallyEdited" xml:space="preserve">
+    <value>{0} · 已手动修改</value>
+  </data>
+  <data name="MaximumConcurrency" xml:space="preserve">
+    <value>最大并发：{0}</value>
+  </data>
+  <data name="Medium" xml:space="preserve">
+    <value>MEDIUM</value>
+  </data>
+  <data name="MergeSelected" xml:space="preserve">
+    <value>合并 {0} 条</value>
+  </data>
+  <data name="MergeWithNext" xml:space="preserve">
+    <value>与下一条合并</value>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>MINIMAL</value>
+  </data>
+  <data name="Mono" xml:space="preserve">
+    <value>单声道</value>
+  </data>
+  <data name="MpvClosed" xml:space="preserve">
+    <value>mpv 已关闭</value>
+  </data>
+  <data name="MpvIsNotRunning" xml:space="preserve">
+    <value>mpv 未启动</value>
+  </data>
+  <data name="NativeChinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="NativeEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="NeedsRerun" xml:space="preserve">
+    <value>需要重跑</value>
+  </data>
+  <data name="NoAvailableAudioTracks" xml:space="preserve">
+    <value>无可用音轨</value>
+  </data>
+  <data name="NoConfirmedCloudJobsFoundCheckBatchStatus" xml:space="preserve">
+    <value>未找到已确认的云端任务，请核对批量状态。</value>
+  </data>
+  <data name="NoModelsAvailableSelectFetchModelListBelow" xml:space="preserve">
+    <value>还没有候选：先在下方点「获取模型列表」</value>
+  </data>
+  <data name="NoWaveformLoaded" xml:space="preserve">
+    <value>未载入波形</value>
+  </data>
+  <data name="NotStarted" xml:space="preserve">
+    <value>未开始</value>
+  </data>
+  <data name="Nov" xml:space="preserve">
+    <value>11 月 28 日</value>
+  </data>
+  <data name="Omit" xml:space="preserve">
+    <value>不发送</value>
+  </data>
+  <data name="OnlyMissingItemsWillBeProcessedChargesMay" xml:space="preserve">
+    <value>只处理这些缺项，可能产生费用。</value>
+  </data>
+  <data name="ApplyModelsConfirmation" xml:space="preserve">
+    <value>{0}
+
+{1}
+此次只保存模型选择。</value>
+  </data>
+  <data name="OpenAICompatible" xml:space="preserve">
+    <value>OpenAI 兼容</value>
+  </data>
+  <data name="OpenAProjectFirst" xml:space="preserve">
+    <value>请先打开项目。</value>
+  </data>
+  <data name="OpenAVideoOnTheProjectPageFirst" xml:space="preserve">
+    <value>请先在项目页打开视频。</value>
+  </data>
+  <data name="OpenRouter" xml:space="preserve">
+    <value>OpenRouter</value>
+  </data>
+  <data name="Overwrite" xml:space="preserve">
+    <value>覆盖</value>
+  </data>
+  <data name="OverwriteSubtitles" xml:space="preserve">
+    <value>确认覆盖字幕</value>
+  </data>
+  <data name="Playhead" xml:space="preserve">
+    <value>播放头</value>
+  </data>
+  <data name="PossibleTranscriptionError" xml:space="preserve">
+    <value>原文疑似识别错误</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="ProcessingFailedCheckTheStageLog" xml:space="preserve">
+    <value>处理失败，请查看阶段日志。</value>
+  </data>
+  <data name="ProcessingTheProjectSubtitlesAreTemporarilyReadOnly" xml:space="preserve">
+    <value>项目正在处理，字幕暂时只读。</value>
+  </data>
+  <data name="Project" xml:space="preserve">
+    <value>项目</value>
+  </data>
+  <data name="ProjectASS.Content" xml:space="preserve">
+    <value>ASS</value>
+  </data>
+  <data name="ProjectActivityLog.Text" xml:space="preserve">
+    <value>运行日志</value>
+  </data>
+  <data name="ProjectAfterOpeningAVideoCheckTheAudioTrack.Text" xml:space="preserve">
+    <value>打开后可以先确认音轨、语言和场景，再开始处理。</value>
+  </data>
+  <data name="ProjectAudio.Text" xml:space="preserve">
+    <value>音频</value>
+  </data>
+  <data name="ProjectAudioTrack.Text" xml:space="preserve">
+    <value>音轨</value>
+  </data>
+  <data name="ProjectAwaitingTranscription.Text" xml:space="preserve">
+    <value>待转写</value>
+  </data>
+  <data name="ProjectCancelCloudBatchJob.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>取消云端批量任务</value>
+  </data>
+  <data name="ProjectCancelCloudBatchJobLabel.Text" xml:space="preserve">
+    <value>取消云端批量任务</value>
+  </data>
+  <data name="ProjectChangeVideo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>更换视频</value>
+  </data>
+  <data name="ProjectChangeVideo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>打开另一个视频</value>
+  </data>
+  <data name="ProjectChangeVideoLabel.Text" xml:space="preserve">
+    <value>更换视频</value>
+  </data>
+  <data name="ProjectChooseVideo.Content" xml:space="preserve">
+    <value>选择视频</value>
+  </data>
+  <data name="ProjectDragAndDropAVideo.Text" xml:space="preserve">
+    <value>動画をここにドロップ</value>
+  </data>
+  <data name="ProjectDropAVideoHere.Text" xml:space="preserve">
+    <value>把视频拖到这里</value>
+  </data>
+  <data name="ProjectDropToOpen.Text" xml:space="preserve">
+    <value>松开即可打开</value>
+  </data>
+  <data name="ProjectDuration.Text" xml:space="preserve">
+    <value>时长</value>
+  </data>
+  <data name="ProjectElapsedTime.Text" xml:space="preserve">
+    <value>已用时间</value>
+  </data>
+  <data name="ProjectExport.Text" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="ProjectModel.Text" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="ProjectPreset.Text" xml:space="preserve">
+    <value>场景</value>
+  </data>
+  <data name="ProjectProcessingOptions.Text" xml:space="preserve">
+    <value>处理选项</value>
+  </data>
+  <data name="ProjectProgressAndResultsAppearHereWhenProcessingStarts.Text" xml:space="preserve">
+    <value>开始处理后，每一步的进度和结果都会记在这里。</value>
+  </data>
+  <data name="ProjectProjectFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>项目目录</value>
+  </data>
+  <data name="ProjectProjectFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>打开存放音频、识别结果和中间文件的目录</value>
+  </data>
+  <data name="ProjectProjectFolderLabel.Text" xml:space="preserve">
+    <value>项目目录</value>
+  </data>
+  <data name="ProjectRecentProjects.Text" xml:space="preserve">
+    <value>最近打开</value>
+  </data>
+  <data name="ProjectSRT.Content" xml:space="preserve">
+    <value>SRT</value>
+  </data>
+  <data name="ProjectShowInFolder.Content" xml:space="preserve">
+    <value>在文件夹中显示</value>
+  </data>
+  <data name="ProjectSource.Text" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="ProjectSpeechRecognition.Text" xml:space="preserve">
+    <value>语音识别</value>
+  </data>
+  <data name="ProjectStopProcessing.Content" xml:space="preserve">
+    <value>停止处理</value>
+  </data>
+  <data name="ProjectStopProcessing.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>停止本机处理；已提交的云端批量任务会继续，下次可收取结果</value>
+  </data>
+  <data name="ProjectSubtitleFiles.Text" xml:space="preserve">
+    <value>字幕文件</value>
+  </data>
+  <data name="ProjectSubtitleLayout.Text" xml:space="preserve">
+    <value>字幕布局</value>
+  </data>
+  <data name="ProjectTotalCost.Text" xml:space="preserve">
+    <value>累计费用</value>
+  </data>
+  <data name="ProjectTotalCost.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>这个视频到目前为止的已知费用，包括语音识别和大模型</value>
+  </data>
+  <data name="ProjectTranscribed.Text" xml:space="preserve">
+    <value>已转写</value>
+  </data>
+  <data name="ProjectTranslate.Text" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="ProjectTranslated.Text" xml:space="preserve">
+    <value>已翻译</value>
+  </data>
+  <data name="ProjectTranslation.Text" xml:space="preserve">
+    <value>译文</value>
+  </data>
+  <data name="ProjectUseModelsFromSettings.Content" xml:space="preserve">
+    <value>改用设置里的模型</value>
+  </data>
+  <data name="ProjectVideo.Text" xml:space="preserve">
+    <value>画面</value>
+  </data>
+  <data name="PromptOnly" xml:space="preserve">
+    <value>仅提示词</value>
+  </data>
+  <data name="ReadFromTheGEMINIAPIKEYEnvironmentVariable" xml:space="preserve">
+    <value>已从环境变量 GEMINI_API_KEY 读取。</value>
+  </data>
+  <data name="ReadFromTheORAPIEnvironmentVariable" xml:space="preserve">
+    <value>已从环境变量 OR_API 读取。</value>
+  </data>
+  <data name="ReadingSpeedCharsSecTranslationLengthCharsLimit" xml:space="preserve">
+    <value>读速 7.1 字/秒，译文 17 字超过 15 字</value>
+  </data>
+  <data name="ReplaceEdits" xml:space="preserve">
+    <value>{0} {1}。</value>
+  </data>
+  <data name="RequestTimeout" xml:space="preserve">
+    <value>请求超时：{0}</value>
+  </data>
+  <data name="RestoreVideoSize" xml:space="preserve">
+    <value>还原画面</value>
+  </data>
+  <data name="Retranslate" xml:space="preserve">
+    <value>重新翻译</value>
+  </data>
+  <data name="RetranslateAction" xml:space="preserve">
+    <value>重译</value>
+  </data>
+  <data name="RetranslateAllAction" xml:space="preserve">
+    <value>重译全片</value>
+  </data>
+  <data name="RetranslateSelected" xml:space="preserve">
+    <value>重新翻译 {0} 条</value>
+  </data>
+  <data name="RetranslatedCost" xml:space="preserve">
+    <value>重译 {0} 条，${1:0.0000}</value>
+  </data>
+  <data name="GlossaryRetranslationSummary" xml:space="preserve">
+    <value>已重译 {0} 条，跳过 {1} 条人工译文，费用 ${2:0.0000}</value>
+  </data>
+  <data name="RetranslationCanceled" xml:space="preserve">
+    <value>已取消重译</value>
+  </data>
+  <data name="RouteDetails" xml:space="preserve">
+    <value>{0}{1}{2}</value>
+  </data>
+  <data name="RunAgain" xml:space="preserve">
+    <value>确认重新处理</value>
+  </data>
+  <data name="RunSegmentationOnTheProjectPageFirst" xml:space="preserve">
+    <value>请先在项目页完成断句。</value>
+  </data>
+  <data name="SampleWaveform" xml:space="preserve">
+    <value>示例波形</value>
+  </data>
+  <data name="CueDurationSeconds" xml:space="preserve">
+    <value>{0:0.0} 秒</value>
+  </data>
+  <data name="SampleExtractDuration" xml:space="preserve">
+    <value>0.9 秒</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>断句</value>
+  </data>
+  <data name="SegmentationTiming" xml:space="preserve">
+    <value>断句与时间轴</value>
+  </data>
+  <data name="SegmentsSec" xml:space="preserve">
+    <value>514 段  4.0 秒</value>
+  </data>
+  <data name="SelectASSOrSRTOnTheProjectPage" xml:space="preserve">
+    <value>请先在项目页选择 ASS 或 SRT。</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>已选 {0} 条</value>
+  </data>
+  <data name="SettingsAIStudioAPIKey.Text" xml:space="preserve">
+    <value>AI Studio 密钥</value>
+  </data>
+  <data name="SettingsAllowMoreTimeForSlowerLocalModelsOne.Text" xml:space="preserve">
+    <value>本机模型慢，可以调长超时；同时发出的请求数，本机建议 1</value>
+  </data>
+  <data name="SettingsAnimePreset.Text" xml:space="preserve">
+    <value>动画预设</value>
+  </data>
+  <data name="SettingsAppearance.Text" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="SettingsAppliesToLanguageModelsEstimatedCostsAreReserved.Text" xml:space="preserve">
+    <value>只算大模型；按预计用量预留，超出时停在当前阶段，下次可续跑</value>
+  </data>
+  <data name="SettingsAsksTheModelToShortenLongerTranslations.Text" xml:space="preserve">
+    <value>超出时让模型精简</value>
+  </data>
+  <data name="SettingsAutoTriesJSONSchemaJSONObjectThenPrompt.Text" xml:space="preserve">
+    <value>自动：依次试 JSON Schema、JSON 对象、仅提示词，端点明确不支持才退一级</value>
+  </data>
+  <data name="SettingsAutomaticallyRetriesInEuIfTheQuotaIs.Text" xml:space="preserve">
+    <value>配额用尽（429）时自动换到 eu 重试</value>
+  </data>
+  <data name="SettingsBatch.Text" xml:space="preserve">
+    <value>批量</value>
+  </data>
+  <data name="SettingsBatchRequiresVertexForTheSameDiscountWith.Text" xml:space="preserve">
+    <value>批量只支持 Vertex。用 AI Studio 时可在档位里选 Flex，同样五折</value>
+  </data>
+  <data name="SettingsBatchStorageBucket.Text" xml:space="preserve">
+    <value>批量存储桶</value>
+  </data>
+  <data name="SettingsBatchesRunInOrderAndIncludeEarlierTranslations.Text" xml:space="preserve">
+    <value>按顺序分批翻译，每批都参考前文已经译好的中文，人名、称呼和语气前后更连贯。高峰期可能被限流，会自动重试。</value>
+  </data>
+  <data name="SettingsBatchesRunInParallelWithSourceOnlyContext.Text" xml:space="preserve">
+    <value>各批同时翻译，只能参考前文原文、看不到已译中文。批次交界处（约每 25 句）的人名和称呼可能前后不一致，导出前建议检查。</value>
+  </data>
+  <data name="SettingsBrowse.Content" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="SettingsCached.PlaceholderText" xml:space="preserve">
+    <value>缓存</value>
+  </data>
+  <data name="SettingsChars.Text" xml:space="preserve">
+    <value>字</value>
+  </data>
+  <data name="SettingsCharsMax.Text" xml:space="preserve">
+    <value>字以内</value>
+  </data>
+  <data name="SettingsCharsSec.Text" xml:space="preserve">
+    <value>字/秒</value>
+  </data>
+  <data name="SettingsChecksTheAPIKeyAndServiceAccountWithout.Text" xml:space="preserve">
+    <value>只检查密钥和服务账号能否使用，不发生成请求，不产生费用</value>
+  </data>
+  <data name="SettingsConcurrentRequests.Text" xml:space="preserve">
+    <value>个并发</value>
+  </data>
+  <data name="SettingsCostLimitPerRun.Text" xml:space="preserve">
+    <value>每次运行费用上限</value>
+  </data>
+  <data name="SettingsCueDuration.Text" xml:space="preserve">
+    <value>每条显示时长</value>
+  </data>
+  <data name="SettingsDefault.Text" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="SettingsDefaultsToProjectIdFromTheServiceAccount.PlaceholderText" xml:space="preserve">
+    <value>默认取服务账号里的 project_id</value>
+  </data>
+  <data name="SettingsDisableExternalUpscaling.Text" xml:space="preserve">
+    <value>外部窗口关闭超分</value>
+  </data>
+  <data name="SettingsEmbeddedInReview.Text" xml:space="preserve">
+    <value>嵌在校对页</value>
+  </data>
+  <data name="SettingsEmbeddedPlaybackRequiresLibmpvDllInstalledCopiesOf.Text" xml:space="preserve">
+    <value>内嵌播放用的 libmpv-2.dll。装了 mpv.net 会自动找到；也可以选 DLL、mpv.net 的目录或 mpvnet.exe</value>
+  </data>
+  <data name="SettingsEncryptAndSave.Content" xml:space="preserve">
+    <value>加密保存</value>
+  </data>
+  <data name="SettingsEnterEnvNAMEToReadAnEnvironmentVariable.Text" xml:space="preserve">
+    <value>填 env:变量名 从环境变量读取；也可以在下面粘贴密钥，用本机账户加密保存</value>
+  </data>
+  <data name="SettingsEnterInputAndOutputPricesToEstimateCosts.Text" xml:space="preserve">
+    <value>输入、输出必填才能算费用；缓存命中可空，按输入价算。本地模型填 0。留空时费用显示未知，设了费用上限就不能开始。</value>
+  </data>
+  <data name="SettingsExternalMpvWindow.Text" xml:space="preserve">
+    <value>外部 mpv 窗口</value>
+  </data>
+  <data name="SettingsExternalPlayer.Text" xml:space="preserve">
+    <value>外部播放器</value>
+  </data>
+  <data name="SettingsExternalTools.Text" xml:space="preserve">
+    <value>外部工具</value>
+  </data>
+  <data name="SettingsFetchModelList.Content" xml:space="preserve">
+    <value>获取模型列表</value>
+  </data>
+  <data name="SettingsFfmpeg.Text" xml:space="preserve">
+    <value>ffmpeg</value>
+  </data>
+  <data name="SettingsFfmpegExe.PlaceholderText" xml:space="preserve">
+    <value>ffmpeg.exe</value>
+  </data>
+  <data name="SettingsFfprobe.Text" xml:space="preserve">
+    <value>ffprobe</value>
+  </data>
+  <data name="SettingsFfprobeExe.PlaceholderText" xml:space="preserve">
+    <value>ffprobe.exe</value>
+  </data>
+  <data name="SettingsFindAutomatically.PlaceholderText" xml:space="preserve">
+    <value>自动查找</value>
+  </data>
+  <data name="SettingsFlagsCuesInReviewWhenTheTranslationExceeds.Text" xml:space="preserve">
+    <value>译文读速超过这个值时，在校对页标出来</value>
+  </data>
+  <data name="SettingsFlexCostsLessButMayTakeMinutesPer.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Flex 五折但单次可能要等 1～15 分钟；Priority 更快但贵 75%～100%。只有 AI Studio 提供</value>
+  </data>
+  <data name="SettingsForUnlimited.Text" xml:space="preserve">
+    <value>0 表示不限</value>
+  </data>
+  <data name="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable.Text" xml:space="preserve">
+    <value>Gemini Developer API。Flex 和 Priority 档位只在这里提供</value>
+  </data>
+  <data name="SettingsGsBucketPrefix.PlaceholderText" xml:space="preserve">
+    <value>gs://桶名/前缀</value>
+  </data>
+  <data name="SettingsHttpsApiExampleComV.PlaceholderText" xml:space="preserve">
+    <value>https://api.example.com/v1</value>
+  </data>
+  <data name="SettingsInput.PlaceholderText" xml:space="preserve">
+    <value>输入</value>
+  </data>
+  <data name="SettingsKeysAreSavedSeparatelyForEachEndpointLocal.Text" xml:space="preserve">
+    <value>每个地址各存一份，换地址不会带上别家的密钥。本机服务一般不需要</value>
+  </data>
+  <data name="SettingsLanguage.Text" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="SettingsLanguageModels.Text" xml:space="preserve">
+    <value>大模型</value>
+  </data>
+  <data name="SettingsLanguageRestart.Text" xml:space="preserve">
+    <value>重启后生效。</value>
+  </data>
+  <data name="SettingsLeaveBlankToSearchPATH.Text" xml:space="preserve">
+    <value>留空时从 PATH 查找</value>
+  </data>
+  <data name="SettingsLeaveBlankToUseGOOGLEAPPLICATIONCREDENTIALS.PlaceholderText" xml:space="preserve">
+    <value>留空则读环境变量 GOOGLE_APPLICATION_CREDENTIALS</value>
+  </data>
+  <data name="SettingsLibmpv.Text" xml:space="preserve">
+    <value>libmpv</value>
+  </data>
+  <data name="SettingsLimit.Text" xml:space="preserve">
+    <value>上限</value>
+  </data>
+  <data name="SettingsList.Content" xml:space="preserve">
+    <value>列表</value>
+  </data>
+  <data name="SettingsList.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>从端点的模型列表里选</value>
+  </data>
+  <data name="SettingsMakesSeekingMoreResponsiveEmbeddedPlaybackUsesIts.Text" xml:space="preserve">
+    <value>跳转更跟手。内嵌播放不读你的 mpv 配置，不受影响</value>
+  </data>
+  <data name="SettingsMaximum.Text" xml:space="preserve">
+    <value>最长</value>
+  </data>
+  <data name="SettingsMinimum.Text" xml:space="preserve">
+    <value>最短</value>
+  </data>
+  <data name="SettingsModel.Text" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="SettingsOff.Text" xml:space="preserve">
+    <value>五折</value>
+  </data>
+  <data name="SettingsOn.OffContent" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="SettingsOn.OnContent" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="SettingsOpenAICompatibleAPIKey.Text" xml:space="preserve">
+    <value>OpenAI 兼容密钥</value>
+  </data>
+  <data name="SettingsOpenAICompatibleEndpoint.Text" xml:space="preserve">
+    <value>OpenAI 兼容端点</value>
+  </data>
+  <data name="SettingsOpenASeparateWindowWithMpvPreviewSupports.Text" xml:space="preserve">
+    <value>点「mpv 预览」时另开窗口，可以全屏，沿用你自己的播放器配置。mpv 和 mpv.net 都可以。</value>
+  </data>
+  <data name="SettingsOpenRouterAPIKey.Text" xml:space="preserve">
+    <value>OpenRouter 密钥</value>
+  </data>
+  <data name="SettingsOpeningReviewLoadsTheVideoInTheUpper.Text" xml:space="preserve">
+    <value>打开校对页就载入视频，画面在右上角。需要 libmpv，装了 mpv.net 就有；找不到时自动改用外部窗口。</value>
+  </data>
+  <data name="SettingsOutput.PlaceholderText" xml:space="preserve">
+    <value>输出</value>
+  </data>
+  <data name="SettingsOutputFormat.Text" xml:space="preserve">
+    <value>输出格式</value>
+  </data>
+  <data name="SettingsPasteAPIKey.PlaceholderText" xml:space="preserve">
+    <value>粘贴密钥</value>
+  </data>
+  <data name="SettingsPathToTheServiceAccountJSONFile.Text" xml:space="preserve">
+    <value>服务账号 JSON 文件的路径</value>
+  </data>
+  <data name="SettingsPerMillionTokens.Text" xml:space="preserve">
+    <value>每百万 token</value>
+  </data>
+  <data name="SettingsPresets.Text" xml:space="preserve">
+    <value>常用</value>
+  </data>
+  <data name="SettingsPreviewMode.Text" xml:space="preserve">
+    <value>预览方式</value>
+  </data>
+  <data name="SettingsPrice.Text" xml:space="preserve">
+    <value>单价 $</value>
+  </data>
+  <data name="SettingsProjectFolder.Text" xml:space="preserve">
+    <value>项目目录</value>
+  </data>
+  <data name="SettingsProjectID.Text" xml:space="preserve">
+    <value>项目 ID</value>
+  </data>
+  <data name="SettingsProvider.Text" xml:space="preserve">
+    <value>服务商</value>
+  </data>
+  <data name="SettingsPurpose.Text" xml:space="preserve">
+    <value>用途</value>
+  </data>
+  <data name="SettingsReadingSpeedAlert.Text" xml:space="preserve">
+    <value>读速提醒</value>
+  </data>
+  <data name="SettingsReadsDurationResolutionAndAudioTracksLeaveBlank.Text" xml:space="preserve">
+    <value>读取时长、分辨率和音轨；留空时从 PATH 查找</value>
+  </data>
+  <data name="SettingsReadsTheEndpointSModelListWithoutGenerating.Text" xml:space="preserve">
+    <value>只读取端点的模型列表，不发生成请求，不产生费用</value>
+  </data>
+  <data name="SettingsRealTime.Text" xml:space="preserve">
+    <value>实时</value>
+  </data>
+  <data name="SettingsReasoningEffort.Text" xml:space="preserve">
+    <value>思考强度</value>
+  </data>
+  <data name="SettingsRegion.Text" xml:space="preserve">
+    <value>区域</value>
+  </data>
+  <data name="SettingsReplaceMidSentenceCommasAndPeriodsWithSpaces.Text" xml:space="preserve">
+    <value>句中逗号、句号换成空格，保留问号、叹号和省略号</value>
+  </data>
+  <data name="SettingsRequiresWordLevelTimestamps.Text" xml:space="preserve">
+    <value>需要支持词级时间戳</value>
+  </data>
+  <data name="SettingsSec.Text" xml:space="preserve">
+    <value>秒</value>
+  </data>
+  <data name="SettingsSegmentationTiming.Text" xml:space="preserve">
+    <value>断句与时间轴</value>
+  </data>
+  <data name="SettingsSelectMpvExeOrMpvnetExeForExternal.Text" xml:space="preserve">
+    <value>外部窗口用它播放，可以选 mpv.exe 或 mpvnet.exe；留空时自动查找</value>
+  </data>
+  <data name="SettingsServiceTier.Text" xml:space="preserve">
+    <value>档位</value>
+  </data>
+  <data name="SettingsSettings.Text" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="SettingsSourceLengthPerCue.Text" xml:space="preserve">
+    <value>原文每条</value>
+  </data>
+  <data name="SettingsSpeechModel.Text" xml:space="preserve">
+    <value>识别模型</value>
+  </data>
+  <data name="SettingsSpeechRecognition.Text" xml:space="preserve">
+    <value>语音识别</value>
+  </data>
+  <data name="SettingsStoresAudioTranscriptsAndIntermediateFilesHereSubtitles.Text" xml:space="preserve">
+    <value>音频、识别结果和中间文件存在这里；字幕导出到视频旁边</value>
+  </data>
+  <data name="SettingsStoresBatchInputAndResultsTemporarilyFilesAre.Text" xml:space="preserve">
+    <value>临时存放批量任务的输入和结果，收集完自动删除</value>
+  </data>
+  <data name="SettingsSubmitTheEntireVideoToVertexAsOne.Text" xml:space="preserve">
+    <value>全片一次提交到 Vertex 后台，价格五折，不受限流。完成时间不固定，可能要等几个小时。</value>
+  </data>
+  <data name="SettingsSubtitlePunctuation.Text" xml:space="preserve">
+    <value>字幕组标点</value>
+  </data>
+  <data name="SettingsSuggested.Text" xml:space="preserve">
+    <value>建议</value>
+  </data>
+  <data name="SettingsTestConnection.Content" xml:space="preserve">
+    <value>测试连接</value>
+  </data>
+  <data name="SettingsTheme.Text" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="SettingsTimeoutAndConcurrency.Text" xml:space="preserve">
+    <value>超时与并发</value>
+  </data>
+  <data name="SettingsTranslationLengthPerCue.Text" xml:space="preserve">
+    <value>译文每条</value>
+  </data>
+  <data name="SettingsTranslationMode.Text" xml:space="preserve">
+    <value>翻译方式</value>
+  </data>
+  <data name="SettingsTriesToSplitAboveTheSuggestedLengthAlways.Text" xml:space="preserve">
+    <value>超过建议值会尽量切开，硬上限必切</value>
+  </data>
+  <data name="SettingsUseEnvGEMINIAPIKEY.Content" xml:space="preserve">
+    <value>改回 env:GEMINI_API_KEY</value>
+  </data>
+  <data name="SettingsUseEnvOPENAIAPIKEY.Content" xml:space="preserve">
+    <value>使用 env:OPENAI_API_KEY</value>
+  </data>
+  <data name="SettingsUseEnvORAPI.Content" xml:space="preserve">
+    <value>改回 env:OR_API</value>
+  </data>
+  <data name="SettingsUseWithoutAKey.PlaceholderText" xml:space="preserve">
+    <value>不使用密钥</value>
+  </data>
+  <data name="SettingsUsedForAllRoutesWithTheOpenAICompatible.Text" xml:space="preserve">
+    <value>服务商选「OpenAI 兼容」的用途都发到这个地址</value>
+  </data>
+  <data name="SettingsVertexServiceAccount.Text" xml:space="preserve">
+    <value>Vertex 服务账号</value>
+  </data>
+  <data name="SettingsViewVideoAndSubtitlesWhileReviewingSelectA.Text" xml:space="preserve">
+    <value>校对时看画面和字幕，点一条字幕就跳到对应位置</value>
+  </data>
+  <data name="SimplifiedChinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="SourceFirst" xml:space="preserve">
+    <value>原文在上</value>
+  </data>
+  <data name="SourceOnly" xml:space="preserve">
+    <value>仅原文</value>
+  </data>
+  <data name="SpeechBoundary" xml:space="preserve">
+    <value>人声边界</value>
+  </data>
+  <data name="SpeechRecognition" xml:space="preserve">
+    <value>语音识别</value>
+  </data>
+  <data name="StagesToRun" xml:space="preserve">
+    <value>下次处理的阶段为{0}。</value>
+  </data>
+  <data name="Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="StartProcessing" xml:space="preserve">
+    <value>开始处理</value>
+  </data>
+  <data name="Stereo" xml:space="preserve">
+    <value>立体声</value>
+  </data>
+  <data name="StopAndExit" xml:space="preserve">
+    <value>停止并退出</value>
+  </data>
+  <data name="StopProcessingAndExit" xml:space="preserve">
+    <value>停止处理并退出</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="StoppedYouCanResumeNextTime" xml:space="preserve">
+    <value>已停止，下次可以继续处理。</value>
+  </data>
+  <data name="SubtitleFilesCreated" xml:space="preserve">
+    <value>已生成 {0} 个字幕文件。</value>
+  </data>
+  <data name="SubtitlesAreTemporarilyReadOnly" xml:space="preserve">
+    <value>字幕暂时只读。</value>
+  </data>
+  <data name="Temperature" xml:space="preserve">
+    <value>（温度 {0}）</value>
+  </data>
+  <data name="TheAudioTrackOrExtractionStatusHasChanged" xml:space="preserve">
+    <value>音轨或抽音状态已变化，正在等待当前音轨的数据。</value>
+  </data>
+  <data name="TheCloudJobIsStillRunningCollectIts" xml:space="preserve">
+    <value>云端任务尚未结束，可稍后收取结果。</value>
+  </data>
+  <data name="CostLimitHint" xml:space="preserve">
+    <value>{0} 当前上限为{1}，可到设置中的「每次运行费用上限」调整。</value>
+  </data>
+  <data name="UnverifiedTranslationHint" xml:space="preserve">
+    <value>{0}。无法核实原译文的全片输入，可选择重译全片并确认费用。</value>
+  </data>
+  <data name="ThePreviousVideoIsStillClosing" xml:space="preserve">
+    <value>上一个视频仍在释放</value>
+  </data>
+  <data name="TheProjectHasChangedConfirmAgain" xml:space="preserve">
+    <value>项目已切换，请重新确认。</value>
+  </data>
+  <data name="TheProjectHasChangedSelectTheCuesTo" xml:space="preserve">
+    <value>当前项目已切换，请重新选择要重译的条目。</value>
+  </data>
+  <data name="TheProjectRootFolderIsWritable" xml:space="preserve">
+    <value>项目根目录可以写入。</value>
+  </data>
+  <data name="DifferentRoute" xml:space="preserve">
+    <value>设置里的{0}路由是 {1}，本项目仍用 {2}。</value>
+  </data>
+  <data name="TheSpeechModelInSettingsIsThisProject" xml:space="preserve">
+    <value>设置里的转写模型是 {0}，本项目仍用 {1}。</value>
+  </data>
+  <data name="TheSubtitlesOrReferenceHaveChangedReloadTo" xml:space="preserve">
+    <value>字幕或全片参考已变化，请重新载入后操作。</value>
+  </data>
+  <data name="ChangedSynopsisOrTone" xml:space="preserve">
+    <value>概要或基调有改动，{0}</value>
+  </data>
+  <data name="TheVideoWasMovedOrDeletedSelectIts" xml:space="preserve">
+    <value>视频已移动或删除，请选择视频的当前位置。</value>
+  </data>
+  <data name="ThisVideoHasNoAvailableAudioTrackChoose" xml:space="preserve">
+    <value>该视频没有可用音轨，请选择含音频的视频。</value>
+  </data>
+  <data name="TraditionalChinese" xml:space="preserve">
+    <value>繁体中文</value>
+  </data>
+  <data name="Transcribe" xml:space="preserve">
+    <value>语音转文字</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="TranslateDialogueInBatches" xml:space="preserve">
+    <value>逐批翻译台词</value>
+  </data>
+  <data name="TranslationFirst" xml:space="preserve">
+    <value>译文在上</value>
+  </data>
+  <data name="TranslationOnly" xml:space="preserve">
+    <value>仅译文</value>
+  </data>
+  <data name="UnknownIdentity" xml:space="preserve">
+    <value>身份未知</value>
+  </data>
+  <data name="UnknownLanguage" xml:space="preserve">
+    <value>未知语言</value>
+  </data>
+  <data name="Unlimited" xml:space="preserve">
+    <value>不限</value>
+  </data>
+  <data name="UnsavedChanges" xml:space="preserve">
+    <value>修改尚未保存</value>
+  </data>
+  <data name="ValidServiceAccount" xml:space="preserve">
+    <value>服务账号有效</value>
+  </data>
+  <data name="VertexAi" xml:space="preserve">
+    <value>Vertex AI</value>
+  </data>
+  <data name="VideoFileNotFound" xml:space="preserve">
+    <value>找不到视频文件：{0}</value>
+  </data>
+  <data name="VideoNotFound" xml:space="preserve">
+    <value>找不到视频</value>
+  </data>
+  <data name="VideoPlaybackIsUnavailableWithSampleData" xml:space="preserve">
+    <value>示例数据不载入视频</value>
+  </data>
+  <data name="VideoTrackDetails" xml:space="preserve">
+    <value>{0} × {1}  {2:0.###} fps</value>
+  </data>
+  <data name="WaitingForCloudBatchResults" xml:space="preserve">
+    <value>等待云端批量结果</value>
+  </data>
+  <data name="WaitingToAutosave" xml:space="preserve">
+    <value>等待自动保存</value>
+  </data>
+  <data name="WaitingToLoadVideo" xml:space="preserve">
+    <value>等待载入视频</value>
+  </data>
+  <data name="WaveformReady" xml:space="preserve">
+    <value>波形就绪</value>
+  </data>
+  <data name="WaveformViewWaveformTimeline.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>波形时间轴</value>
+  </data>
+  <data name="WordBoundary" xml:space="preserve">
+    <value>词边界</value>
+  </data>
+  <data name="WriteFailed" xml:space="preserve">
+    <value>{0}（写入失败）</value>
+  </data>
+  <data name="Yesterday" xml:space="preserve">
+    <value>昨天</value>
+  </data>
+  <data name="YourProgressIsSavedYouCanResumeNext" xml:space="preserve">
+    <value>进度已保存，下次打开可从中断处继续。批量任务会继续在云端运行。</value>
+  </data>
+</root>
