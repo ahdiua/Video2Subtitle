@@ -73,6 +73,35 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public async Task RecentUsesTheLaterOfManifestChangeAndLastOpen()
+    {
+        async Task<ProjectPaths> Create(string name, int daysAgo)
+        {
+            var paths = new ProjectPaths(Path.Combine(temp.FullName, name));
+            var p = new Project { Id = name, VideoPath = Path.Combine(temp.FullName, name + ".mp4") };
+            p.ResetStages();
+            await AtomicJson.WriteAsync(paths.Manifest, p, V2sJsonContext.Default.Project, Ct);
+            File.SetLastWriteTimeUtc(paths.Manifest, DateTime.UtcNow.AddDays(-daysAgo));
+            return paths;
+        }
+        var opened = await Create("opened", 3);
+        await Create("edited", 1);
+        await ProjectOverview.MarkOpenedAsync(opened, Ct);
+        var items = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        Assert.Equal(["opened", "edited"], items.Select(i => i.Title));
+        Assert.Equal(File.GetLastWriteTime(opened.LastOpened).ToString(Localization.Messages.RecentDateFormat,
+            System.Globalization.CultureInfo.CurrentUICulture), items[0].When);
+
+        // 早于清单修改的打开记录不改变顺序
+        File.SetLastWriteTimeUtc(opened.LastOpened, DateTime.UtcNow.AddDays(-5));
+        items = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        Assert.Equal(["edited", "opened"], items.Select(i => i.Title));
+
+        // 项目目录不存在时记录失败也不抛出
+        await ProjectOverview.MarkOpenedAsync(new ProjectPaths(Path.Combine(temp.FullName, "missing")), Ct);
+    }
+
+    [Fact]
     public async Task ReferencesDpapiAndMetadataNeverReturnKeyMaterial()
     {
         var reference = new SecretRef("env:" + env);

@@ -26,9 +26,12 @@ public sealed class ProjectSession
             if (FlushEditor != null) await FlushEditor(ct);
             var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
             var project = await Task.Run(() => store.OpenOrCreateAsync(video, ct), ct);
+            var paths = store.GetPaths(project);
+            // 在切换前记录：取消时不会出现已切换却报失败的情况
+            await ProjectOverview.MarkOpenedAsync(paths, ct);
             if (BeforeSwitch != null) await BeforeSwitch();
             Store = store;
-            Paths = store.GetPaths(project);
+            Paths = paths;
             Refresh(project);
         }
         finally { IsOpening = false; OpeningChanged?.Invoke(); }

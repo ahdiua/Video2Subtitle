@@ -91,13 +91,26 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         return result.ToArray();
     }
 
+    /// <summary>记下界面打开项目的时间，让最近项目按打开排序。写不进去只影响排序，不报错。</summary>
+    public static async Task MarkOpenedAsync(ProjectPaths paths, CancellationToken ct)
+    {
+        try { await File.WriteAllTextAsync(paths.LastOpened, DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture), ct); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     public static async Task<RecentProject[]> RecentAsync(string root, CancellationToken ct)
     {
         if (!Directory.Exists(root)) return [];
+        // 最近 = 清单最后修改与最后一次打开中较晚的那个
+        static DateTime Touched(FileInfo manifest)
+        {
+            var opened = new FileInfo(Path.Combine(manifest.DirectoryName!, ProjectPaths.LastOpenedFile));
+            return opened.Exists && opened.LastWriteTimeUtc > manifest.LastWriteTimeUtc ? opened.LastWriteTimeUtc : manifest.LastWriteTimeUtc;
+        }
         var manifests = Directory.EnumerateDirectories(root).Select(d => new FileInfo(Path.Combine(d, ProjectPaths.ProjectFile)))
-            .Where(f => f.Exists).OrderByDescending(f => f.LastWriteTimeUtc);
+            .Where(f => f.Exists).Select(f => (Manifest: f, Touched: Touched(f))).OrderByDescending(f => f.Touched).ToArray();
         List<RecentProject> result = [];
-        foreach (var manifest in manifests)
+        foreach (var (manifest, touched) in manifests)
         {
             ct.ThrowIfCancellationRequested();
             try
@@ -117,7 +130,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
                     ? Messages.NewProject : UiCulture.Format(Messages.StoppedAt, WorkspaceProgress.Name(first.Value));
                 bool missing = !File.Exists(p.VideoPath);
                 result.Add(new(Path.GetFileNameWithoutExtension(p.VideoPath), missing ? UiCulture.Format(Messages.MissingRecentVideo, summary) : summary,
-                    manifest.LastWriteTime.ToString(Messages.RecentDateFormat, System.Globalization.CultureInfo.CurrentUICulture), p.VideoPath, missing));
+                    touched.ToLocalTime().ToString(Messages.RecentDateFormat, System.Globalization.CultureInfo.CurrentUICulture), p.VideoPath, missing));
                 if (result.Count == 8) break;
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
