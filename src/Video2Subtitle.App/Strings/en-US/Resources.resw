@@ -951,7 +951,7 @@ Only the model selections will be saved.</value>
     <value>Selected: {0}</value>
   </data>
   <data name="SettingsAIStudioAPIKey.Text" xml:space="preserve">
-    <value>AI Studio API key</value>
+    <value>API key</value>
   </data>
   <data name="SettingsAllowMoreTimeForSlowerLocalModelsOne.Text" xml:space="preserve">
     <value>Allow more time for slower local models. One concurrent request is recommended for local use.</value>
@@ -1035,7 +1035,7 @@ Only the model selections will be saved.</value>
     <value>Encrypt and save</value>
   </data>
   <data name="SettingsEnterEnvNAMEToReadAnEnvironmentVariable.Text" xml:space="preserve">
-    <value>Enter env:NAME to read an environment variable, or paste a key below to encrypt it for your Windows account.</value>
+    <value>Shared by speech recognition and OpenRouter language models. Enter env:NAME to read an environment variable, or paste a key below to encrypt it for your Windows account.</value>
   </data>
   <data name="SettingsEnterInputAndOutputPricesToEstimateCosts.Text" xml:space="preserve">
     <value>Enter input and output prices to estimate costs. Cached input defaults to the input price. Enter 0 for local models. Without prices, costs are unknown and a cost limit prevents processing.</value>
@@ -1149,10 +1149,10 @@ Only the model selections will be saved.</value>
     <value>On</value>
   </data>
   <data name="SettingsOpenAICompatibleAPIKey.Text" xml:space="preserve">
-    <value>OpenAI-compatible API key</value>
+    <value>API key</value>
   </data>
   <data name="SettingsOpenAICompatibleEndpoint.Text" xml:space="preserve">
-    <value>OpenAI-compatible endpoint</value>
+    <value>Endpoint URL</value>
   </data>
   <data name="SettingsOpenASeparateWindowWithMpvPreviewSupports.Text" xml:space="preserve">
     <value>Open a separate window with mpv preview. Supports full screen and your own mpv or mpv.net configuration.</value>
@@ -1295,11 +1295,8 @@ Only the model selections will be saved.</value>
   <data name="SettingsUseWithoutAKey.PlaceholderText" xml:space="preserve">
     <value>Use without a key</value>
   </data>
-  <data name="SettingsUsedForAllRoutesWithTheOpenAICompatible.Text" xml:space="preserve">
-    <value>Used for all routes with the OpenAI-compatible provider</value>
-  </data>
   <data name="SettingsVertexServiceAccount.Text" xml:space="preserve">
-    <value>Vertex service account</value>
+    <value>Service account</value>
   </data>
   <data name="SettingsViewVideoAndSubtitlesWhileReviewingSelectA.Text" xml:space="preserve">
     <value>View video and subtitles while reviewing. Select a cue to jump to it.</value>
@@ -1498,6 +1495,9 @@ Only the model selections will be saved.</value>
   </data>
   <data name="SettingsNetwork.Text" xml:space="preserve">
     <value>Network</value>
+  </data>
+  <data name="ProviderUsedFor" xml:space="preserve">
+    <value>Used for {0}</value>
   </data>
   <data name="ProxyDraftNotApplied" xml:space="preserve">
     <value>{0} Still using: {1}</value>

@@ -44,7 +44,24 @@
             <Setter Property="Width" Value="96" />
             <Setter Property="SpinButtonPlacementMode" Value="Compact" />
         </Style>
-
+        <!-- 服务商卡片：左右各外扩 20，内部的标签列、控件列仍与表单其余行对齐 -->
+        <Style x:Key="ProviderCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource V2sLayer1Brush}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Margin" Value="-20,0,-20,0" />
+            <Setter Property="Padding" Value="20,18,20,22" />
+        </Style>
+        <Style x:Key="ProviderUsageStyle" TargetType="TextBlock" BasedOn="{StaticResource V2sCaptionTextStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource V2sInkTertiaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="0,0,0,1" />
+        </Style>
+        <DataTemplate x:Key="ProviderHeaderTemplate" x:DataType="vm:ProviderUse">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="{x:Bind Name, Mode=OneTime}" Style="{StaticResource V2sSectionTextStyle}" />
+                <TextBlock Text="{x:Bind UsedFor, Mode=OneWay}" Style="{StaticResource ProviderUsageStyle}" />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="RouteTemplate" x:DataType="vm:LlmRouteRow">
             <Grid ColumnSpacing="12" Padding="0,10" BorderBrush="{ThemeResource V2sStrokeBrush}" BorderThickness="0,0,0,1">
                 <Grid.ColumnDefinitions>
@@ -218,6 +235,198 @@
                         <TextBlock Margin="0,10,0,0" Text="{x:Bind ViewModel.RouteError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.RouteError), Mode=OneWay}" />
                     </StackPanel>
 
+                    <!-- 服务商：只显示路由表里选中的，标题旁列出用到它的用途。
+                         OpenRouter 的密钥与语音识别共用，放在上面的语音识别里 -->
+                    <Border Style="{StaticResource ProviderCardStyle}" Visibility="{x:Bind app:Ui.ShowOr(ViewModel.OpenAiCompatibleUse.IsUsed, ViewModel.OpenAiEndpointError), Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Spacing="22">
+                            <ContentPresenter Content="{x:Bind ViewModel.OpenAiCompatibleUse, Mode=OneTime}" ContentTemplate="{StaticResource ProviderHeaderTemplate}" Margin="0,0,0,-4" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="SettingsOpenAICompatibleEndpoint" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBox x:Uid="SettingsHttpsApiExampleComV" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenAiBaseUrl, Mode=TwoWay}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <TextBlock x:Uid="SettingsPresets" Style="{StaticResource UnitStyle}" Margin="0,0,6,0" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.OpenAiPresets, Mode=OneTime}">
+                                            <ItemsRepeater.Layout>
+                                                <StackLayout Orientation="Horizontal" Spacing="2" />
+                                            </ItemsRepeater.Layout>
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="settings:EndpointPreset">
+                                                    <Button Content="{x:Bind Name, Mode=OneTime}" Tag="{x:Bind}" Padding="8,3" Style="{StaticResource V2sQuietButtonStyle}" ToolTipService.ToolTip="{x:Bind BaseUrl, Mode=OneTime}" Click="OpenAiPreset_Click" />
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                        </ItemsRepeater>
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind ViewModel.OpenAiEndpointStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiEndpointStatus), Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.OpenAiEndpointError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiEndpointError), Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsOpenAICompatibleAPIKey" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsKeysAreSavedSeparatelyForEachEndpointLocal" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBox x:Uid="SettingsUseWithoutAKey" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenAiKeyRef, Mode=TwoWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.OpenAiKeyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="OpenAiKeyBox" />
+                                        <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveOpenAiKey_Click" />
+                                        <Button x:Uid="SettingsUseEnvOPENAIAPIKEY" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenAiKeyCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsOutputFormat" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsAutoTriesJSONSchemaJSONObjectThenPrompt" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.OpenAiFormats, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.OpenAiFormatIndex, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsTimeoutAndConcurrency" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsAllowMoreTimeForSlowerLocalModelsOne" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <NumberBox Minimum="1" Maximum="86400" SmallChange="30" LargeChange="300" Value="{x:Bind ViewModel.OpenAiTimeoutSeconds, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
+                                        <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.OpenAiMaxConcurrency, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind ViewModel.OpenAiTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiTimeoutError), Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.OpenAiConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConcurrencyError), Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="14">
+                                        <Button x:Uid="SettingsFetchModelList" Command="{x:Bind ViewModel.FetchOpenAiModelsCommand}" />
+                                        <TextBlock x:Uid="SettingsReadsTheEndpointSModelListWithoutGenerating" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind ViewModel.OpenAiConnectionStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConnectionStatus), Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ProviderCardStyle}" Visibility="{x:Bind ViewModel.AiStudioUse.IsUsed, Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Spacing="22">
+                            <ContentPresenter Content="{x:Bind ViewModel.AiStudioUse, Mode=OneTime}" ContentTemplate="{StaticResource ProviderHeaderTemplate}" Margin="0,0,0,-4" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsAIStudioAPIKey" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.AiStudioKeyRef, Mode=TwoWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.AiStudioKeyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="AiStudioKeyBox" />
+                                        <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveAiStudioKey_Click" />
+                                        <Button x:Uid="SettingsUseEnvGEMINIAPIKEY" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvAiStudioKeyCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ProviderCardStyle}" Visibility="{x:Bind ViewModel.VertexUse.IsUsed, Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Spacing="22">
+                            <ContentPresenter Content="{x:Bind ViewModel.VertexUse, Mode=OneTime}" ContentTemplate="{StaticResource ProviderHeaderTemplate}" Margin="0,0,0,-4" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsVertexServiceAccount" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsPathToTheServiceAccountJSONFile" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Uid="SettingsLeaveBlankToUseGOOGLEAPPLICATIONCREDENTIALS" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexCredentialsPath, Mode=TwoWay}" />
+                                        <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseCredentialsCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind ViewModel.VertexCredentialsStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="SettingsProjectID" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Center" />
+                                <TextBox x:Uid="SettingsDefaultsToProjectIdFromTheServiceAccount" Grid.Column="1" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexProjectId, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsRegion" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsAutomaticallyRetriesInEuIfTheQuotaIs" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <TextBox Grid.Column="1" Width="200" HorizontalAlignment="Left" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexLocation, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+                            <Button x:Uid="SettingsTestConnection" Command="{x:Bind ViewModel.TestConnectionsCommand}" />
+                            <ProgressRing Width="18" Height="18" IsActive="{x:Bind ViewModel.IsTesting, Mode=OneWay}" />
+                            <TextBlock x:Uid="SettingsChecksTheAPIKeyAndServiceAccountWithout" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
                     <!-- 翻译方式：实时 / 批量 / 全片上下文，各写明取舍 -->
                     <Grid Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
@@ -284,180 +493,6 @@
                                 <TextBlock x:Uid="SettingsForUnlimited" Style="{StaticResource UnitStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.MaxCostPerRunError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.MaxCostPerRunError), Mode=OneWay}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- OpenAI 兼容端点：服务商选「OpenAI 兼容」的用途都走这里 -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsOpenAICompatibleEndpoint" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsUsedForAllRoutesWithTheOpenAICompatible" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBox x:Uid="SettingsHttpsApiExampleComV" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenAiBaseUrl, Mode=TwoWay}" />
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <TextBlock x:Uid="SettingsPresets" Style="{StaticResource UnitStyle}" Margin="0,0,6,0" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.OpenAiPresets, Mode=OneTime}">
-                                    <ItemsRepeater.Layout>
-                                        <StackLayout Orientation="Horizontal" Spacing="2" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="settings:EndpointPreset">
-                                            <Button Content="{x:Bind Name, Mode=OneTime}" Tag="{x:Bind}" Padding="8,3" Style="{StaticResource V2sQuietButtonStyle}" ToolTipService.ToolTip="{x:Bind BaseUrl, Mode=OneTime}" Click="OpenAiPreset_Click" />
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                            </StackPanel>
-                            <TextBlock Text="{x:Bind ViewModel.OpenAiEndpointStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiEndpointStatus), Mode=OneWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.OpenAiEndpointError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiEndpointError), Mode=OneWay}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsOpenAICompatibleAPIKey" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsKeysAreSavedSeparatelyForEachEndpointLocal" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBox x:Uid="SettingsUseWithoutAKey" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.OpenAiKeyRef, Mode=TwoWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.OpenAiKeyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="OpenAiKeyBox" />
-                                <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveOpenAiKey_Click" />
-                                <Button x:Uid="SettingsUseEnvOPENAIAPIKEY" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvOpenAiKeyCommand}" />
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsOutputFormat" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsAutoTriesJSONSchemaJSONObjectThenPrompt" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <ComboBox Grid.Column="1" Width="200" VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.OpenAiFormats, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.OpenAiFormatIndex, Mode=TwoWay}" />
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsTimeoutAndConcurrency" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsAllowMoreTimeForSlowerLocalModelsOne" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
-                            <StackPanel Orientation="Horizontal">
-                                <NumberBox Minimum="1" Maximum="86400" SmallChange="30" LargeChange="300" Value="{x:Bind ViewModel.OpenAiTimeoutSeconds, Mode=TwoWay}" />
-                                <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
-                                <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.OpenAiMaxConcurrency, Mode=TwoWay}" />
-                                <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
-                            </StackPanel>
-                            <TextBlock Text="{x:Bind ViewModel.OpenAiTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiTimeoutError), Mode=OneWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.OpenAiConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConcurrencyError), Mode=OneWay}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="1" Spacing="6">
-                            <StackPanel Orientation="Horizontal" Spacing="14">
-                                <Button x:Uid="SettingsFetchModelList" Command="{x:Bind ViewModel.FetchOpenAiModelsCommand}" />
-                                <TextBlock x:Uid="SettingsReadsTheEndpointSModelListWithoutGenerating" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <TextBlock Text="{x:Bind ViewModel.OpenAiConnectionStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.OpenAiConnectionStatus), Mode=OneWay}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsVertexServiceAccount" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsPathToTheServiceAccountJSONFile" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="6">
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Uid="SettingsLeaveBlankToUseGOOGLEAPPLICATIONCREDENTIALS" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexCredentialsPath, Mode=TwoWay}" />
-                                <Button x:Uid="SettingsBrowse" Grid.Column="1" Command="{x:Bind ViewModel.BrowseCredentialsCommand}" />
-                            </Grid>
-                            <TextBlock Text="{x:Bind ViewModel.VertexCredentialsStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Uid="SettingsProjectID" Style="{StaticResource RowLabelStyle}" VerticalAlignment="Center" />
-                        <TextBox x:Uid="SettingsDefaultsToProjectIdFromTheServiceAccount" Grid.Column="1" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexProjectId, Mode=TwoWay}" />
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsRegion" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsAutomaticallyRetriesInEuIfTheQuotaIs" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <TextBox Grid.Column="1" Width="200" HorizontalAlignment="Left" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexLocation, Mode=TwoWay}" />
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsAIStudioAPIKey" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsGeminiDeveloperAPIFlexAndPriorityAreAvailable" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBox FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.AiStudioKeyRef, Mode=TwoWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.AiStudioKeyStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" />
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <PasswordBox x:Uid="SettingsPasteAPIKey" x:Name="AiStudioKeyBox" />
-                                <Button x:Uid="SettingsEncryptAndSave" Grid.Column="1" Click="SaveAiStudioKey_Click" />
-                                <Button x:Uid="SettingsUseEnvGEMINIAPIKEY" Grid.Column="2" Style="{StaticResource V2sQuietButtonStyle}" Command="{x:Bind ViewModel.UseEnvAiStudioKeyCommand}" />
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
-                            <Button x:Uid="SettingsTestConnection" Command="{x:Bind ViewModel.TestConnectionsCommand}" />
-                            <ProgressRing Width="18" Height="18" IsActive="{x:Bind ViewModel.IsTesting, Mode=OneWay}" />
-                            <TextBlock x:Uid="SettingsChecksTheAPIKeyAndServiceAccountWithout" Style="{StaticResource StatusStyle}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
                 </StackPanel>

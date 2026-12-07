@@ -951,7 +951,7 @@
     <value>已选 {0} 条</value>
   </data>
   <data name="SettingsAIStudioAPIKey.Text" xml:space="preserve">
-    <value>AI Studio 密钥</value>
+    <value>密钥</value>
   </data>
   <data name="SettingsAllowMoreTimeForSlowerLocalModelsOne.Text" xml:space="preserve">
     <value>本机模型慢，可以调长超时；同时发出的请求数，本机建议 1</value>
@@ -1035,7 +1035,7 @@
     <value>加密保存</value>
   </data>
   <data name="SettingsEnterEnvNAMEToReadAnEnvironmentVariable.Text" xml:space="preserve">
-    <value>填 env:变量名 从环境变量读取；也可以在下面粘贴密钥，用本机账户加密保存</value>
+    <value>语音识别和服务商选 OpenRouter 的大模型共用。填 env:变量名 从环境变量读取；也可以在下面粘贴密钥，用本机账户加密保存</value>
   </data>
   <data name="SettingsEnterInputAndOutputPricesToEstimateCosts.Text" xml:space="preserve">
     <value>输入、输出必填才能算费用；缓存命中可空，按输入价算。本地模型填 0。留空时费用显示未知，设了费用上限就不能开始。</value>
@@ -1149,10 +1149,10 @@
     <value>开</value>
   </data>
   <data name="SettingsOpenAICompatibleAPIKey.Text" xml:space="preserve">
-    <value>OpenAI 兼容密钥</value>
+    <value>密钥</value>
   </data>
   <data name="SettingsOpenAICompatibleEndpoint.Text" xml:space="preserve">
-    <value>OpenAI 兼容端点</value>
+    <value>端点地址</value>
   </data>
   <data name="SettingsOpenASeparateWindowWithMpvPreviewSupports.Text" xml:space="preserve">
     <value>点「mpv 预览」时另开窗口，可以全屏，沿用你自己的播放器配置。mpv 和 mpv.net 都可以。</value>
@@ -1295,11 +1295,8 @@
   <data name="SettingsUseWithoutAKey.PlaceholderText" xml:space="preserve">
     <value>不使用密钥</value>
   </data>
-  <data name="SettingsUsedForAllRoutesWithTheOpenAICompatible.Text" xml:space="preserve">
-    <value>服务商选「OpenAI 兼容」的用途都发到这个地址</value>
-  </data>
   <data name="SettingsVertexServiceAccount.Text" xml:space="preserve">
-    <value>Vertex 服务账号</value>
+    <value>服务账号</value>
   </data>
   <data name="SettingsViewVideoAndSubtitlesWhileReviewingSelectA.Text" xml:space="preserve">
     <value>校对时看画面和字幕，点一条字幕就跳到对应位置</value>
@@ -1498,6 +1495,9 @@
   </data>
   <data name="SettingsNetwork.Text" xml:space="preserve">
     <value>网络</value>
+  </data>
+  <data name="ProviderUsedFor" xml:space="preserve">
+    <value>用于{0}</value>
   </data>
   <data name="ProxyDraftNotApplied" xml:space="preserve">
     <value>{0}当前仍在使用：{1}</value>

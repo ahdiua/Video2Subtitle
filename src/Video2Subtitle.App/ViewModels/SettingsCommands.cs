@@ -44,9 +44,18 @@ public sealed partial class SettingsViewModel
     [ObservableProperty] public partial string RouteError { get; set; } = "";
     [ObservableProperty] public partial string SttModelError { get; set; } = "";
 
-    public SettingsViewModel() { }
+    public SettingsViewModel()
+    {
+        Routes.CollectionChanged += (_, e) =>
+        {
+            if (e.NewItems != null)
+                foreach (LlmRouteRow row in e.NewItems)
+                    row.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(LlmRouteRow.ProviderIndex)) UpdateProviderUse(); };
+            UpdateProviderUse();
+        };
+    }
 
-    internal SettingsViewModel(WorkspaceSettings service, ConnectionTester tester, NetworkProxy proxy)
+    internal SettingsViewModel(WorkspaceSettings service, ConnectionTester tester, NetworkProxy proxy) : this()
     {
         (this.service, this.tester, this.proxy) = (service, tester, proxy);
         var s = service.Current;

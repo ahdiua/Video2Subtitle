@@ -89,6 +89,8 @@ public sealed partial class LlmRouteRow : ObservableObject
     public partial int ProviderIndex { get; set; }
 
     public bool IsAiStudio => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.AiStudio);
+    internal LlmProvider? Provider => (uint)ProviderIndex < (uint)SettingsViewModel.ProviderOrder.Length
+        ? SettingsViewModel.ProviderOrder[ProviderIndex] : null;
     internal bool ChangingProvider { get; private set; }
     public bool IsOpenAiCompatible => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.OpenAiCompatible);
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelCandidates))]
@@ -117,6 +119,26 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     [ObservableProperty]
     public partial int ThinkingIndex { get; set; }
+}
+
+/// <summary>设置页的一个服务商分组：只在有用途选了它时显示，并列出这些用途。</summary>
+public sealed partial class ProviderUse(LlmProvider provider) : ObservableObject
+{
+    public string Name { get; } = SettingsViewModel.ProviderNames[SettingsViewModel.ProviderIndexFor(provider)];
+
+    [ObservableProperty]
+    public partial bool IsUsed { get; private set; }
+
+    /// <summary>「用于翻译、全片分析」，没有用途时为空。</summary>
+    [ObservableProperty]
+    public partial string UsedFor { get; private set; } = "";
+
+    internal void Update(IEnumerable<LlmRouteRow> routes)
+    {
+        string[] purposes = routes.Where(r => r.Provider == provider).Select(r => r.Purpose).ToArray();
+        IsUsed = purposes.Length > 0;
+        UsedFor = IsUsed ? AppText.Format("ProviderUsedFor", string.Join(AppText.Get("ListSeparator"), purposes)) : "";
+    }
 }
 
 public sealed partial class SettingsViewModel : ObservableObject
@@ -157,6 +179,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string[] ThinkingLevels => ThinkingLevelNames;
 
     public ObservableCollection<LlmRouteRow> Routes { get; } = [];
+
+    // 服务商分组跟随路由表：哪个服务商被选中才显示它的设置
+    public ProviderUse OpenAiCompatibleUse { get; } = new(LlmProvider.OpenAiCompatible);
+    public ProviderUse AiStudioUse { get; } = new(LlmProvider.AiStudio);
+    public ProviderUse VertexUse { get; } = new(LlmProvider.Vertex);
+
+    private void UpdateProviderUse()
+    {
+        OpenAiCompatibleUse.Update(Routes);
+        AiStudioUse.Update(Routes);
+        VertexUse.Update(Routes);
+    }
 
     [ObservableProperty]
     public partial string AiStudioKeyRef { get; set; } = "env:GEMINI_API_KEY";

@@ -20,6 +20,10 @@ public static class Ui
     public static Visibility ShowTextUnless(string? value, string? other) =>
         !string.IsNullOrEmpty(value) && string.IsNullOrEmpty(other) ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>条件成立、或文字非空时显示（分组本该隐藏，但里面还有要处理的错误）。</summary>
+    public static Visibility ShowOr(bool value, string? text) =>
+        value || !string.IsNullOrEmpty(text) ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>有选中、且只选了一条。</summary>
     public static Visibility ShowSingle(bool hasSelection, bool multiple) =>
         hasSelection && !multiple ? Visibility.Visible : Visibility.Collapsed;
