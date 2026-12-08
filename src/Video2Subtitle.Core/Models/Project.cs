@@ -40,6 +40,8 @@ public sealed record ProjectOptions
     public string TargetLanguage { get; init; } = "zh-Hans";
     public int AudioIndex { get; init; }
     public SubtitleLayout? Layout { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Style { get; init; }
     public Export.SubtitleFormat? ExportFormat { get; init; }
     public SttRoute Stt { get; init; } = new();
     public LlmRoute Translate { get; init; } = LlmRoute.AnalysisDefault;

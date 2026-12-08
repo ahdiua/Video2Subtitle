@@ -314,6 +314,8 @@
                                 <RowDefinition />
                                 <RowDefinition />
                                 <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
                             </Grid.RowDefinitions>
 
                             <TextBlock x:Uid="ProjectPreset" Style="{StaticResource V2sFieldLabelStyle}" />
@@ -335,6 +337,24 @@
                             <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="4">
                                 <CheckBox x:Uid="ProjectASS" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportAss, Mode=TwoWay}" />
                                 <CheckBox x:Uid="ProjectSRT" MinWidth="88" IsChecked="{x:Bind ViewModel.ExportSrt, Mode=TwoWay}" />
+                            </StackPanel>
+
+                            <TextBlock x:Uid="ProjectSubtitleStyle" Grid.Row="6" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox Grid.Row="6" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Styles, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.StyleIndex, Mode=TwoWay}" />
+
+                            <!-- 样式实际会用的字体；推荐字体没装时说明换用了哪个 -->
+                            <StackPanel Grid.Row="7" Grid.Column="1" Margin="0,-4,0,0" Spacing="2" Visibility="{x:Bind app:Ui.ShowText(ViewModel.StyleFontsText), Mode=OneWay}">
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.StyleFontsText, Mode=OneWay}"
+                                    Style="{StaticResource V2sCaptionTextStyle}"
+                                    Foreground="{ThemeResource V2sInkSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.StyleFontNotesText, Mode=OneWay}"
+                                    Style="{StaticResource V2sCaptionTextStyle}"
+                                    Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind app:Ui.ShowText(ViewModel.StyleFontNotesText), Mode=OneWay}" />
                             </StackPanel>
                         </Grid>
                         </ContentControl>

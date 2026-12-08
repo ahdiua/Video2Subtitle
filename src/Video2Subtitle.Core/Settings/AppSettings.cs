@@ -190,6 +190,8 @@ public sealed record AppSettings
         TranscribeStyle = "clean", NormalizeChinesePunctuation = false };
     public SubtitleLayout Layout { get; init; } = SubtitleLayout.TranslationAbove;
     public string StylePreset { get; init; } = "ass-anime";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? NewProjectStyle { get; init; }
 }
 
 public sealed record AntigravitySettings

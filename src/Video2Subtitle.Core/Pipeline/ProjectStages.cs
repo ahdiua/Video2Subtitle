@@ -84,7 +84,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             case StageName.Export:
                 var export = await new ProjectExport(store, settings) { ExpectedCuesHash = run.TranslatedCuesHash }
                     .RunAsync(video, options.Export ?? new(), force, ct);
-                return new(export.Skipped, Files: export.Files);
+                return new(export.Skipped, Files: export.Files) { Fonts = export.Fonts };
             default:
                 throw new ArgumentOutOfRangeException(nameof(stage));
         }
@@ -129,6 +129,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             SourceLanguage = options.SourceLanguage ?? project.Options.SourceLanguage,
             AudioIndex = options.AudioIndex ?? project.Options.AudioIndex,
             Layout = options.Export?.Layout ?? project.Options.Layout,
+            Style = options.Export?.Style ?? project.Options.Style,
             ExportFormat = options.Export?.Format ?? project.Options.ExportFormat,
             TargetLanguage = options.TargetLanguage ?? project.Options.TargetLanguage
         };
@@ -146,7 +147,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 Preset = updated.Preset, SourceLanguage = updated.SourceLanguage, TargetLanguage = updated.TargetLanguage,
                 Batch = run.Mode == TranslationMode.Batch, Realtime = run.Mode == TranslationMode.Realtime,
                 FullContext = run.Mode == TranslationMode.FullContext,
-                Export = output with { Layout = output.Layout ?? settings.Layout, Style = output.Style ?? settings.StylePreset,
+                Export = output with { Layout = output.Layout ?? settings.Layout, Style = ProjectExport.StylePreset(updated, settings, output),
                     Out = ProjectExport.OutputFiles(source.FullName, output)[0] }
             };
             var inputs = new ForcedRunInputs(effective, project.VideoSize, project.VideoMtimeUtc.UtcTicks);

@@ -1,5 +1,6 @@
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Editing;
+using Video2Subtitle.Core.Export;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
@@ -86,6 +87,42 @@ public sealed class ProjectStoreTests : IDisposable
         var p = await projects.OpenOrCreateAsync(video, Ct);
         Assert.All(new[] { p.Options.Split, p.Options.Analyze, p.Options.Translate },
             r => Assert.Equal("https://example.invalid:8443/Tenant/v1", r.Endpoint));
+    }
+
+    [Theory]
+    [InlineData(null, "ass-default")]
+    [InlineData("ass-serif", "ass-serif")]
+    public async Task NewProjectRecordsItsDefaultAndOldProjectsKeepLegacyFallback(string? newStyle, string expected)
+    {
+        var config = settings with { StylePreset = "ass-default", NewProjectStyle = newStyle };
+        var projects = new ProjectStore(config, new MediaProbe(new(config), runner));
+        var project = await projects.OpenOrCreateAsync(video, Ct);
+        Assert.Equal(expected, project.Options.Style);
+        Assert.Equal(expected, (await projects.OpenOrCreateAsync(video, Ct)).Options.Style);
+
+        project.Options = project.Options with { Style = null };
+        await projects.SaveAsync(project, Ct);
+        var changed = config with { NewProjectStyle = "ass-box" };
+        var existing = await new ProjectStore(changed, new MediaProbe(new(changed), runner)).OpenOrCreateAsync(video, Ct);
+        Assert.Null(existing.Options.Style);
+        Assert.Equal("ass-default", ProjectExport.Inputs(existing, changed, new(), "cues").Preset);
+        Assert.Equal(1, runner.Probes);
+    }
+
+    [Fact]
+    public async Task SettingsRoundTripKnownNewProjectStyleAndIgnoreInvalidValues()
+    {
+        string path = Path.Combine(directory.FullName, "settings.json");
+        var settingsStore = new SettingsStore(path);
+        await settingsStore.SaveAsync(settings with { NewProjectStyle = "ass-shadow" }, Ct);
+        Assert.Equal("ass-shadow", (await settingsStore.LoadAsync(Ct)).NewProjectStyle);
+        await settingsStore.SaveAsync(settings with { NewProjectStyle = "unknown" }, Ct);
+        Assert.DoesNotContain("newProjectStyle", await File.ReadAllTextAsync(path, Ct));
+        Assert.Null((await settingsStore.LoadAsync(Ct)).NewProjectStyle);
+        await File.WriteAllTextAsync(path, """{"newProjectStyle":"unknown"}""", Ct);
+        Assert.Null((await settingsStore.LoadAsync(Ct)).NewProjectStyle);
+        await File.WriteAllTextAsync(path, """{"newProjectStyle":12}""", Ct);
+        Assert.Null((await settingsStore.LoadAsync(Ct)).NewProjectStyle);
     }
 
     [Fact]

@@ -12,7 +12,7 @@ internal static class PipelineCommands
     {
         var video = new Argument<string>("video") { Description = "视频文件路径" };
         var layout = new Option<string?>("--layout") { Description = "translation-above、source-above、translation-only 或 source-only，默认按设置" };
-        var style = new Option<string?>("--style") { Description = "字幕样式 ass-anime 或 ass-default，默认按设置" };
+        var style = new Option<string?>("--style") { Description = $"ASS 字幕样式（{string.Join("、", AssStyle.PresetIds)}），默认沿用项目样式" };
         var format = new Option<string>("--format") { Description = "字幕文件格式", DefaultValueFactory = _ => "ass" };
         format.AcceptOnlyFromAmong("ass", "srt", "both");
         var output = new Option<string?>("--out") { Description = "字幕文件或目录，默认写在视频旁边" };
@@ -50,6 +50,7 @@ internal static class PipelineCommands
                 {
                     var result = await new ProjectExport(store, settings).RunAsync(path, options, ct: ct);
                     Console.WriteLine(result.Skipped ? "输入未变，已跳过导出。" : "导出完成。");
+                    PrintFontNotes(result.Fonts);
                     foreach (string file in result.Files) Console.WriteLine(file);
                     return 0;
                 }
@@ -67,6 +68,7 @@ internal static class PipelineCommands
                 }
                 string unknown = summary.UnknownCostRows == 0 ? "" : $"，另有 {summary.UnknownCostRows} 笔费用未知";
                 Console.WriteLine($"本次已知费用 ${summary.TotalCost:F8}{unknown}，耗时 {summary.Elapsed.TotalSeconds:F2} 秒。");
+                PrintFontNotes(summary.Fonts);
                 foreach (string file in summary.OutputFiles) Console.WriteLine(file);
                 return summary.Outcome == PipelineOutcome.Failed ? 1 : 0;
             }
@@ -77,6 +79,14 @@ internal static class PipelineCommands
             }
         });
         return command;
+    }
+
+    internal static void PrintFontNotes(IReadOnlyList<AssFontUsage> fonts)
+    {
+        foreach (var font in fonts.Where(f => !f.PreferredInstalled))
+            Console.WriteLine(font.UsedInstalled
+                ? $"字体 {font.PreferredFont} 未安装，已改用 {font.UsedFont}"
+                : $"字体 {font.PreferredFont} 未安装，播放器会换用其他字体");
     }
 
     private static SubtitleLayout? ParseLayout(string? value)

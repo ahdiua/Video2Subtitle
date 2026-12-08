@@ -30,7 +30,7 @@ public sealed partial class ProjectViewModel
     private PipelineProgress? last;
     private decimal initialCost;
     private bool opening, managing, batchPending;
-    private int filmVersion, recentVersion;
+    private int filmVersion, recentVersion, styleFontsVersion;
     private CancellationTokenSource? planning;
     private RunPlan? plan;
     private Task? processing;
@@ -76,15 +76,46 @@ public sealed partial class ProjectViewModel
     }
     private async void SettingsChanged()
     {
+        var fonts = RefreshStyleFontsAsync();
         if (settings!.Current.ProjectsRoot != recentRoot) await RefreshRecentAsync();
         if (!IsRunning && !opening) await RefreshPlanAsync();
+        await fonts;
     }
 
     private async void OptionChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (opening || IsRunning || e.PropertyName is not (nameof(PresetIndex) or nameof(AudioTrackIndex) or
-            nameof(SourceLanguageIndex) or nameof(TargetLanguageIndex) or nameof(LayoutIndex) or nameof(ExportAss) or nameof(ExportSrt))) return;
-        await RefreshPlanAsync();
+            nameof(SourceLanguageIndex) or nameof(TargetLanguageIndex) or nameof(LayoutIndex) or nameof(StyleIndex) or
+            nameof(ExportAss) or nameof(ExportSrt))) return;
+        if (e.PropertyName == nameof(StyleIndex) && HasProject && SelectedStyle is { } style &&
+            settings is { IsClosing: false } service && service.Current.NewProjectStyle != style)
+        {
+            service.Update(service.Current with { NewProjectStyle = style }, service.RunError);
+            return;
+        }
+        var fonts = e.PropertyName is nameof(SourceLanguageIndex) or nameof(TargetLanguageIndex) or nameof(LayoutIndex) or nameof(StyleIndex)
+            ? RefreshStyleFontsAsync() : Task.CompletedTask;
+        await Task.WhenAll(fonts, RefreshPlanAsync());
+    }
+
+    private async Task RefreshStyleFontsAsync()
+    {
+        int version = ++styleFontsVersion;
+        if (!HasProject || SelectedStyle is not { } style || (uint)LayoutIndex >= Layouts.Length ||
+            (uint)SourceLanguageIndex >= sourceCodes.Count || (uint)TargetLanguageIndex >= targetCodes.Count)
+        {
+            StyleFontsText = StyleFontNotesText = "";
+            return;
+        }
+        var layout = (SubtitleLayout)LayoutIndex;
+        string source = sourceCodes[SourceLanguageIndex], target = targetCodes[TargetLanguageIndex];
+        var fonts = await Task.Run(() => AssStyle.DescribeFonts(style, layout, source, target));
+        if (version != styleFontsVersion) return;
+        StyleFontsText = AppText.Format("SubtitleStyleFonts",
+            string.Join(AppText.Get("SubtitleStyleFontSeparator"), fonts.Select(f => f.UsedFont).Distinct(StringComparer.OrdinalIgnoreCase)));
+        StyleFontNotesText = string.Join(Environment.NewLine, fonts.Where(f => !f.PreferredInstalled).Select(f => f.UsedInstalled
+            ? AppText.Format("SubtitleStyleFontFallback", f.PreferredFont, f.UsedFont)
+            : AppText.Format("SubtitleStyleFontMissing", f.PreferredFont)));
     }
 
     private PipelineOptions Options()
@@ -94,11 +125,12 @@ public sealed partial class ProjectViewModel
         { AudioIndex = session!.Project!.Media.AudioTracks[AudioTrackIndex].AudioIndex };
     }
 
-    private bool ValidOptions => (ExportAss || ExportSrt) && (uint)AudioTrackIndex < AudioTracks.Length &&
+    private bool ValidOptions => HasExportOptions && (uint)AudioTrackIndex < AudioTracks.Length &&
         (uint)SourceLanguageIndex < sourceCodes.Count && (uint)TargetLanguageIndex < targetCodes.Count &&
-        (uint)PresetIndex < Presets.Length && (uint)LayoutIndex < Layouts.Length;
-    internal bool HasExportOptions => (ExportAss || ExportSrt) && (uint)LayoutIndex < Layouts.Length;
-    internal ExportOptions PreviewOptions() => new((SubtitleLayout)LayoutIndex);
+        (uint)PresetIndex < Presets.Length;
+    private string? SelectedStyle => (uint)StyleIndex < AssStyle.PresetIds.Length ? AssStyle.PresetIds[StyleIndex] : null;
+    internal bool HasExportOptions => (ExportAss || ExportSrt) && (uint)LayoutIndex < Layouts.Length && SelectedStyle != null;
+    internal ExportOptions PreviewOptions() => new((SubtitleLayout)LayoutIndex, SelectedStyle);
     internal ExportOptions CurrentExport() => HasExportOptions
         ? PreviewOptions() with { Format = ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt }
         : throw new InvalidOperationException(AppText.Get("SelectASSOrSRTOnTheProjectPage"));
@@ -167,6 +199,7 @@ public sealed partial class ProjectViewModel
             SourceLanguageIndex = LanguageIndex(o.SourceLanguage, sourceCodes, SourceLanguages);
             TargetLanguageIndex = LanguageIndex(o.TargetLanguage, targetCodes, TargetLanguages);
             LayoutIndex = (int)(o.Layout ?? settings.Current.Layout);
+            StyleIndex = Math.Max(0, AssStyle.PresetIds.IndexOf(o.Style ?? settings.Current.StylePreset));
             ExportAss = o.ExportFormat is not SubtitleFormat.Srt;
             ExportSrt = o.ExportFormat is SubtitleFormat.Both or SubtitleFormat.Srt;
             SetOutputs(project.ExportedFileHashes.Keys.Where(File.Exists).ToArray());
@@ -175,7 +208,7 @@ public sealed partial class ProjectViewModel
             RunCostText = "";
             ElapsedText = "0:00";
             ErrorText = "";
-            await RefreshPlanAsync();
+            await Task.WhenAll(RefreshStyleFontsAsync(), RefreshPlanAsync());
         }
         // 在主页打开失败时，项目视图的错误区看不到，改用对话框；当前项目保持不变
         catch (Exception ex) when (!IsHomeVisible) { Fail(ex); }

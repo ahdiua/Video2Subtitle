@@ -31,6 +31,7 @@ public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary
     PipelineFailure Failure = PipelineFailure.None)
 {
     public string? CorrelationId { get; init; }
+    public IReadOnlyList<AssFontUsage> Fonts { get; init; } = [];
 }
 
 internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
@@ -41,7 +42,10 @@ internal sealed record PipelineRun(string Video, PipelineOptions Options, Transl
     internal string? OptionsHash { get; set; }
 }
 internal sealed record StageOutcome(bool Skipped = false, bool Waiting = false, decimal OtherCost = 0,
-    string[]? Files = null);
+    string[]? Files = null)
+{
+    internal IReadOnlyList<AssFontUsage> Fonts { get; init; } = [];
+}
 internal interface IPipelineStages
 {
     IDisposable? LockRun(string video);
@@ -67,7 +71,7 @@ public sealed class PipelineRunner
         if (options.FromStage is { } from && !Enum.IsDefined(from)) throw new ArgumentException(Messages.UnknownPipelineStage);
         var export = options.Export ?? new();
         ProjectExport.OutputFiles(video, export);
-        AssStyle.Load(export.Style ?? settings.StylePreset);
+        if (export.Style is { } preset) AssStyle.Load(preset);
         var budget = LlmCostBudget.FromLimits(options.MaxCost, settings.MaxCostPerRun);
         var run = new PipelineRun(video, options, mode, budget, Guid.NewGuid().ToString("N")) { LogProgress = progress };
         ct.ThrowIfCancellationRequested();
@@ -77,6 +81,7 @@ public sealed class PipelineRunner
         decimal otherCost = 0;
         StageName? firstForced = null;
         string[] files = [];
+        IReadOnlyList<AssFontUsage> fonts = [];
         foreach (var stage in stages)
         {
             ct.ThrowIfCancellationRequested();
@@ -117,7 +122,7 @@ public sealed class PipelineRunner
                 states[stage] = StageStatus.Done;
                 n = m;
                 Notify(PipelineEvent.Ended, result.Skipped ? Messages.ReusedExistingResults : Messages.StageCompleted);
-                if (result.Files != null) files = result.Files;
+                if (result.Files != null) (files, fonts) = (result.Files, result.Fonts);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -138,6 +143,6 @@ public sealed class PipelineRunner
 
         PipelineResult Result(PipelineOutcome outcome, string? error = null, PipelineFailure failure = PipelineFailure.None) =>
             new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows, timer.Elapsed, files, error, failure)
-                { CorrelationId = run.Correlation };
+                { CorrelationId = run.Correlation, Fonts = fonts };
     }
 }

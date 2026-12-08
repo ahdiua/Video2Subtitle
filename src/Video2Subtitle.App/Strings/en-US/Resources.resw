@@ -1553,4 +1553,37 @@ Log location: {1}</value>
   <data name="ProjectStageRerun.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Rerun from here</value>
   </data>
+  <data name="SubtitleStyleAnime" xml:space="preserve">
+    <value>Anime · orange outline</value>
+  </data>
+  <data name="SubtitleStyleDefault" xml:space="preserve">
+    <value>Standard · black outline</value>
+  </data>
+  <data name="SubtitleStyleSans" xml:space="preserve">
+    <value>Sans · brown outline</value>
+  </data>
+  <data name="SubtitleStyleSerif" xml:space="preserve">
+    <value>Serif · black outline</value>
+  </data>
+  <data name="SubtitleStyleShadow" xml:space="preserve">
+    <value>Clean · soft shadow</value>
+  </data>
+  <data name="SubtitleStyleBox" xml:space="preserve">
+    <value>Box · translucent</value>
+  </data>
+  <data name="SubtitleStyleFonts" xml:space="preserve">
+    <value>Fonts: {0}</value>
+  </data>
+  <data name="SubtitleStyleFontFallback" xml:space="preserve">
+    <value>{0} isn't installed; using {1} instead</value>
+  </data>
+  <data name="SubtitleStyleFontMissing" xml:space="preserve">
+    <value>{0} isn't installed; the player will substitute another font</value>
+  </data>
+  <data name="ProjectSubtitleStyle.Text" xml:space="preserve">
+    <value>Style</value>
+  </data>
+  <data name="SubtitleStyleFontSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
 </root>

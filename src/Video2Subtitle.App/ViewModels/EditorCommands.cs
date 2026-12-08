@@ -56,7 +56,7 @@ public sealed partial class EditorViewModel
         UpdatePlayerMode();
         projectPage.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt))
+            if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.StyleIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt))
             {
                 ExportCommand.NotifyCanExecuteChanged();
                 RefreshPreview();

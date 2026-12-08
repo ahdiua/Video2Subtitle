@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.App.Controls;
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Editing;
+using Video2Subtitle.Core.Export;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Settings;
 
@@ -33,6 +34,12 @@ internal static class SampleData
         vm.DurationText = "23:40";
         vm.VideoText = "1920 × 1080  23.976 fps";
         vm.AudioText = AppText.Get("JapaneseAACStereo");
+        vm.StyleIndex = AssStyle.PresetIds.IndexOf("ass-serif");
+        var style = AssStyle.Load("ass-serif");
+        string fallback = style.FontFallbacks![0];
+        vm.StyleFontsText = AppText.Format("SubtitleStyleFonts",
+            string.Join(AppText.Get("SubtitleStyleFontSeparator"), fallback, style.JapaneseFonts![0]));
+        vm.StyleFontNotesText = AppText.Format("SubtitleStyleFontFallback", style.FontName, fallback);
         vm.DurationMs = Duration;
         vm.Speech = [.. Speech(Duration)];
         vm.Transcribed = [new(0, Duration)];

@@ -68,8 +68,14 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         var paths = store.GetPaths(file.FullName, file.Length);
         bool waiting = false, resumeExtract = false;
         LlmRoute? collectionRoute = null;
-        if (!File.Exists(paths.Manifest)) return From(StageName.Extract);
+        var output = options.Export ?? new();
+        if (!File.Exists(paths.Manifest))
+        {
+            AssStyle.Load(output.Style ?? settings.NewProjectStyle ?? settings.StylePreset);
+            return From(StageName.Extract);
+        }
         p = await store.ReadManifestAsync(paths, file.FullName, false, ct);
+        AssStyle.Load(ProjectExport.StylePreset(p.Options, settings, output));
         updated = ProjectStages.EffectiveOptions(p, options);
         var batch = await ProjectOverview.ReadBatchCollectionAsync(paths, p, ct);
         waiting = batch.Waiting;
@@ -134,7 +140,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         if (missing.Length > 0)
             return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = UiCulture.Format(Messages.MissingCuesToTranslate, missing.Length) };
 
-        var export = ProjectExport.Inputs(p, settings, options.Export ?? new(), ProjectExport.CuesHash(cues));
+        var export = ProjectExport.Inputs(p, settings, output, ProjectExport.CuesHash(cues));
         if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), ct)).Current)
             return From(StageName.Export) with { CuesHash = export.CuesHash };
         return new([], false) { CuesHash = export.CuesHash, PlannedOptions = updated };

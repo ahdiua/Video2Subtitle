@@ -13,7 +13,10 @@ namespace Video2Subtitle.Core.Export;
 public enum SubtitleFormat { Ass, Srt, Both }
 public sealed record ExportOptions(SubtitleLayout? Layout = null, string? Style = null, SubtitleFormat Format = SubtitleFormat.Ass,
     string? Out = null, bool Overwrite = false);
-public sealed record ExportResult(string[] Files, bool Skipped);
+public sealed record ExportResult(string[] Files, bool Skipped)
+{
+    public IReadOnlyList<AssFontUsage> Fonts { get; init; } = [];
+}
 internal sealed record ExportInputs(string CuesHash, SubtitleLayout Layout, string Preset, AssStyle Style, string[] Paths,
     int Width, int Height, int TranslationLimit, string SourceLanguage, string TargetLanguage, int Version);
 
@@ -31,6 +34,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         var project = await store.ReadSegmentedAsync(file, paths, ct);
         if (!File.Exists(paths.Cues) || await Editing.EditorStore.FileHashAsync(paths.Cues, ct) != fileHash)
             throw new Editing.EditorConflictException();
+        options = options with { Style = StylePreset(project.Options, settings, options) };
         project.Options = project.Options with { Layout = options.Layout, ExportFormat = options.Format };
         return await ExportLockedAsync(project, options, true, null, ct);
     }
@@ -75,11 +79,16 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         if (reviewedCues != null && reviewedCues != cuesHash) throw new InvalidOperationException(RunPlan.ChangedMessage);
         if (ExpectedCuesHash != null && ExpectedCuesHash != cuesHash)
             throw new InvalidOperationException(Messages.SubtitlesChangedAfterTranslationExportStoppedRunV);
-        var inputs = Inputs(project, settings, options, cuesHash);
+        var catalog = options.Format != SubtitleFormat.Srt ? InstalledFontCatalog.SystemFonts() : null;
+        var inputs = Inputs(project, settings, options, cuesHash, catalog);
         var files = inputs.Paths;
         string hash = InputHash(inputs);
         var (observed, current) = await InspectOutputsAsync(project, inputs, hash, ct);
-        if (!force && current) return new(files, true);
+        if (!force && current)
+        {
+            if (RecordStyle()) await store.SaveLockedAsync(project, ct);
+            return Result(true);
+        }
         return await store.RunStageAsync(project, StageName.Export, hash, async token =>
         {
             foreach (string file in files)
@@ -90,8 +99,22 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             }
             foreach (string file in files)
                 await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], token);
-            return new ExportResult(files, false);
+            RecordStyle();
+            return Result(false);
         }, ct);
+
+        bool RecordStyle()
+        {
+            if (options.Style == null || project.Options.Style == inputs.Preset) return false;
+            project.Options = project.Options with { Style = inputs.Preset };
+            return true;
+        }
+
+        ExportResult Result(bool skipped) => new(files, skipped)
+        {
+            Fonts = catalog == null ? [] : AssStyle.Load(inputs.Preset).DescribeFonts(inputs.Layout,
+                AssWriter.IsJapanese(inputs.SourceLanguage, cues, true), AssWriter.IsJapanese(inputs.TargetLanguage, cues, false), catalog)
+        };
 
         string Render(string file, CancellationToken token) => IsAss(file)
             ? AssWriter.Write(cues, project.Media, inputs.Layout, inputs.Style, inputs.TranslationLimit, inputs.SourceLanguage, inputs.TargetLanguage, token)
@@ -125,11 +148,17 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             files.All(f => observed[f] != null && recorded.GetValueOrDefault(f) == observed[f]));
     }
 
-    internal static ExportInputs Inputs(Project project, AppSettings settings, ExportOptions options, string cuesHash)
+    internal static string StylePreset(ProjectOptions project, AppSettings settings, ExportOptions options) =>
+        options.Style ?? project.Style ?? settings.StylePreset;
+
+    internal static ExportInputs Inputs(Project project, AppSettings settings, ExportOptions options, string cuesHash,
+        InstalledFontCatalog? catalog = null)
     {
         var files = OutputFiles(project.VideoPath, options);
-        string preset = options.Style ?? settings.StylePreset;
+        string preset = StylePreset(project.Options, settings, options);
         var style = AssStyle.Load(preset);
+        // 只导出 SRT 时不看本机字体，装卸字体不应让 SRT 显示为需要重新导出。
+        if (options.Format != SubtitleFormat.Srt) style = style.ResolveFonts(catalog);
         var layout = options.Layout ?? settings.Layout;
         if (!Enum.IsDefined(layout)) throw new ArgumentException(Messages.UnknownSubtitleLayout);
         int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;

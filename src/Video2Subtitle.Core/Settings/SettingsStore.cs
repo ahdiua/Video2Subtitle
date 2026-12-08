@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Video2Subtitle.Core.Export;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Workspace;
 
@@ -63,6 +64,8 @@ public sealed class SettingsStore(string? filePath = null)
                         price["flexMultiplier"] ??= .5m;
                         price["priorityMultiplier"] ??= 2m;
                     }
+            if (root["newProjectStyle"] is not JsonValue style || !style.TryGetValue<string>(out var id) || !AssStyle.PresetIds.Contains(id))
+                root.Remove("newProjectStyle");
             var settings = root.Deserialize(V2sJsonContext.Default.AppSettings)!;
             settings.Translate.ValidateServiceTier();
             settings.Analyze.ValidateServiceTier();
@@ -75,7 +78,8 @@ public sealed class SettingsStore(string? filePath = null)
 
     public Task SaveAsync(AppSettings settings, CancellationToken ct)
     {
-        settings = settings with { Proxy = settings.Proxy.Normalize() };
+        settings = settings with { Proxy = settings.Proxy.Normalize(),
+            NewProjectStyle = settings.NewProjectStyle is { } id && AssStyle.PresetIds.Contains(id) ? id : null };
         if (SettingsChecks.UsesAntigravity(settings))
         {
             SettingsLimits.ValidateAntigravity(settings.Antigravity);

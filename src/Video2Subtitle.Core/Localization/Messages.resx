@@ -1195,7 +1195,7 @@
     <value>未知字幕布局。</value>
   </data>
   <data name="UnknownSubtitleStyleSelectAssAnimeOrAss" xml:space="preserve">
-    <value>未知字幕样式预设“{0}”，可选 ass-anime 或 ass-default。</value>
+    <value>未知字幕样式预设“{0}”，可选 {1}。</value>
   </data>
   <data name="UnknownTool" xml:space="preserve">
     <value>未知工具</value>

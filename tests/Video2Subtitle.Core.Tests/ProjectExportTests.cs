@@ -1,8 +1,11 @@
 using Video2Subtitle.Core.Export;
+using Video2Subtitle.Core.Editing;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -37,6 +40,91 @@ public sealed class ProjectExportTests : IDisposable
         await store.WriteCuesAsync(project, [cue], Ct);
     }
 
+    [Fact]
+    public void EffectiveStyleUsesOverrideThenProjectThenLegacySettings()
+    {
+        var settings = new AppSettings { StylePreset = "ass-default", NewProjectStyle = "ass-serif" };
+        Assert.Equal("ass-default", ProjectExport.Inputs(project, settings, new(), "cues").Preset);
+        project.Options = project.Options with { Style = "ass-box" };
+        Assert.Equal("ass-box", ProjectExport.Inputs(project, settings, new(), "cues").Preset);
+        var options = new ExportOptions(Style: "ass-shadow");
+        Assert.Equal("ass-shadow", ProjectExport.Inputs(project, settings, options, "cues").Preset);
+        Assert.Equal("ass-shadow", ProjectStages.EffectiveOptions(project, new(Export: options)).Style);
+        Assert.Equal("ass-box", ProjectStages.EffectiveOptions(project, new()).Style);
+    }
+
+    [Fact]
+    public void InstallingPreferredFontChangesExportInputFingerprint()
+    {
+        var options = new ExportOptions(Style: "ass-sans");
+        var settings = new AppSettings();
+        var before = ProjectExport.Inputs(project, settings, options, "cues", new(["Microsoft YaHei", "Yu Gothic Medium"]));
+        var after = ProjectExport.Inputs(project, settings, options, "cues",
+            new(["Microsoft YaHei", "Yu Gothic Medium", "FZLanTingHei-DB-GBK"]));
+        Assert.Equal("Microsoft YaHei", before.Style.FontName);
+        Assert.Equal("FZLanTingHei-DB-GBK", after.Style.FontName);
+        Assert.NotEqual(ProjectExport.InputHash(before), ProjectExport.InputHash(after));
+    }
+
+    [Fact]
+    public async Task SuccessfulDirectAndEditorExportsRecordTheChosenStyle()
+    {
+        await SeedAsync();
+        var first = await export.RunAsync(project.VideoPath, new(), ct: Ct);
+        var skipped = await export.RunAsync(project.VideoPath, new(Style: "ass-anime"), ct: Ct);
+        Assert.True(skipped.Skipped);
+        Assert.Equal("ass-anime", (await store.OpenOrCreateAsync(project.VideoPath, Ct)).Options.Style);
+
+        await File.AppendAllTextAsync(Assert.Single(first.Files), "手工改动", Ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => export.RunAsync(project.VideoPath, new(Style: "ass-box"), ct: Ct));
+        Assert.Equal("ass-anime", (await store.OpenOrCreateAsync(project.VideoPath, Ct)).Options.Style);
+        await export.RunAsync(project.VideoPath, new(Style: "ass-box", Overwrite: true), ct: Ct);
+        Assert.Equal("ass-box", (await store.OpenOrCreateAsync(project.VideoPath, Ct)).Options.Style);
+        Assert.True((await export.RunAsync(project.VideoPath, new(), ct: Ct)).Skipped);
+
+        string fileHash = await EditorStore.FileHashAsync(store.GetPaths(project).Cues, Ct);
+        var edited = await export.ExportEditorAsync(project.VideoPath, new(Style: "ass-shadow"), fileHash, Ct);
+        Assert.Equal("ass-shadow", (await store.OpenOrCreateAsync(project.VideoPath, Ct)).Options.Style);
+        Assert.Contains("&H66000000", await File.ReadAllTextAsync(Assert.Single(edited.Files), Ct));
+    }
+
+    [Fact]
+    public async Task StartupValidatesTheEffectiveStyleBeforeRunningStages()
+    {
+        await SeedAsync();
+        var settings = new AppSettings { StylePreset = "invalid" };
+        var planner = new RunPlanner(store, settings);
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => planner.PlanAsync(project.VideoPath, new(), Ct));
+        Assert.Contains("invalid", error.Message);
+        project.Options = project.Options with { Style = "ass-sans" };
+        await store.SaveAsync(project, Ct);
+        Assert.Equal(StageName.Extract, (await planner.PlanAsync(project.VideoPath, new(), Ct)).First);
+        var options = new PipelineOptions(Export: new(Style: "bad-override"));
+        var overrideError = await Assert.ThrowsAsync<ArgumentException>(() => new PipelineRunner(store, settings)
+            .RunAsync(project.VideoPath, options, ct: Ct));
+        Assert.Contains("bad-override", overrideError.Message);
+    }
+
+    [Fact]
+    public void ForcedRunCheckpointUsesTheEffectiveStyle()
+    {
+        var settings = new AppSettings { StylePreset = "ass-default" };
+        var stages = new ProjectStages(store, settings);
+        var source = new FileInfo(project.VideoPath);
+        string CheckpointHash(string? requested)
+        {
+            bool changed = false;
+            var options = new PipelineOptions(FromStage: StageName.Export, Export: new(Style: requested));
+            var run = new PipelineRun(project.VideoPath, options, TranslationMode.Realtime, new(), "test");
+            stages.PrepareCheckpoint(run, project, source, ref changed);
+            return run.OptionsHash!;
+        }
+        Assert.Equal(CheckpointHash("ass-default"), CheckpointHash(null));
+        project.Options = project.Options with { Style = "ass-box" };
+        Assert.Equal(CheckpointHash("ass-box"), CheckpointHash(null));
+        Assert.NotEqual(CheckpointHash("ass-shadow"), CheckpointHash(null));
+    }
+
     [Theory]
     [InlineData(SubtitleFormat.Ass)]
     [InlineData(SubtitleFormat.Srt)]
@@ -44,7 +132,10 @@ public sealed class ProjectExportTests : IDisposable
     {
         await SeedAsync();
         var options = new ExportOptions(Format: format);
-        string path = Assert.Single((await export.RunAsync(project.VideoPath, options, ct: Ct)).Files);
+        var initial = await export.RunAsync(project.VideoPath, options, ct: Ct);
+        if (format == SubtitleFormat.Ass) Assert.Equal("Noto Sans SC", Assert.Single(initial.Fonts).UsedFont);
+        else Assert.Empty(initial.Fonts);
+        string path = Assert.Single(initial.Files);
         Assert.Equal(Path.ChangeExtension(project.VideoPath, format.ToString().ToLowerInvariant()), path);
         Assert.True((await export.RunAsync(project.VideoPath, options, ct: Ct)).Skipped);
         cue.Translation = "清晨";

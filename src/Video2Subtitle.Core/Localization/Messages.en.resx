@@ -1195,7 +1195,7 @@
     <value>Unknown subtitle layout.</value>
   </data>
   <data name="UnknownSubtitleStyleSelectAssAnimeOrAss" xml:space="preserve">
-    <value>Unknown subtitle style “{0}”. Select ass-anime or ass-default.</value>
+    <value>Unknown subtitle style “{0}”. Select from {1}.</value>
   </data>
   <data name="UnknownTool" xml:space="preserve">
     <value>Unknown tool</value>

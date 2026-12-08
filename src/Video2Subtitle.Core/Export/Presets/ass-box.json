@@ -1,0 +1,24 @@
+{
+  "name": "box",
+  "description": "",
+  "mode": "ass",
+  "font_name": "Microsoft YaHei",
+  "japanese_fonts": ["Yu Gothic Medium"],
+  "font_size": 50,
+  "primary_color": "#ffffff",
+  "outline_color": "#000000",
+  "outline_opacity": 0.65,
+  "outline_width": 8,
+  "box": true,
+  "bold": false,
+  "spacing": 1,
+  "margin_bottom": 40,
+  "secondary": {
+    "font_name": "Microsoft YaHei",
+    "font_size": 36,
+    "color": "#e6e6e6",
+    "outline_color": "#000000",
+    "outline_width": 8,
+    "spacing": 0
+  }
+}

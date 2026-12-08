@@ -1,0 +1,27 @@
+{
+  "name": "serif",
+  "description": "",
+  "mode": "ass",
+  "font_name": "方正准雅宋_GBK",
+  "font_fallbacks": ["Source Han Serif SC", "Noto Serif CJK SC", "SimSun"],
+  "japanese_fonts": ["A-OTF Ryumin Pr5 H-KL", "Source Han Serif JP SemiBold", "Noto Serif CJK JP SemiBold", "Yu Mincho Demibold", "Source Han Serif SC SemiBold", "Yu Gothic Medium"],
+  "font_size": 63,
+  "primary_color": "#ffffff",
+  "outline_color": "#000000",
+  "outline_width": 3.3,
+  "bold": true,
+  "scale_x": 95,
+  "spacing": 3,
+  "margin_bottom": 15,
+  "secondary": {
+    "font_name": "方正准雅宋_GBK",
+    "font_fallbacks": ["Source Han Serif SC", "Noto Serif CJK SC", "SimSun"],
+    "font_size": 60,
+    "color": "#ffffff",
+    "outline_color": "#000000",
+    "outline_width": 3,
+    "bold": false,
+    "scale_x": 100,
+    "spacing": 1
+  }
+}

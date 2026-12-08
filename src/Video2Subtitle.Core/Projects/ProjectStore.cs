@@ -91,7 +91,8 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
             project = new Project
             {
                 Id = Guid.NewGuid().ToString("N"), VideoPath = source.FullName,
-                Options = new() { Stt = settings.Stt, Translate = settings.Translate, Analyze = settings.Analyze, Split = settings.Split }
+                Options = new() { Stt = settings.Stt, Translate = settings.Translate, Analyze = settings.Analyze, Split = settings.Split,
+                    Style = settings.NewProjectStyle ?? settings.StylePreset }
             };
         }
         project.VideoSize = source.Length;

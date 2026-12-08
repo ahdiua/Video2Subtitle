@@ -16,8 +16,9 @@ public static class AssWriter
             ? (1080L * media.Width + media.Height / 2) / media.Height : 1920;
         bool sourceFirst = layout is SubtitleLayout.SourceAbove or SubtitleLayout.SourceOnly;
         var sec = style.SecondaryOrDefault;
-        string sourceFont = Font(sourceLanguage, cues, true, sourceFirst ? style.FontName : sec.FontName);
-        string targetFont = Font(targetLanguage, cues, false, sourceFirst ? sec.FontName : style.FontName);
+        string japaneseFont = style.JapaneseFont ?? style.JapaneseFonts?.FirstOrDefault() ?? AssStyle.DefaultJapaneseFont;
+        string sourceFont = IsJapanese(sourceLanguage, cues, true) ? japaneseFont : sourceFirst ? style.FontName : sec.FontName;
+        string targetFont = IsJapanese(targetLanguage, cues, false) ? japaneseFont : sourceFirst ? sec.FontName : style.FontName;
         string primaryFont = sourceFirst ? sourceFont : targetFont;
         var text = new StringBuilder();
         text.AppendLine("[Script Info]").AppendLine(Marker).AppendLine("ScriptType: v4.00+")
@@ -25,8 +26,8 @@ public static class AssWriter
             .AppendLine("ScaledBorderAndShadow: yes").AppendLine("WrapStyle: 2").AppendLine()
             .AppendLine("[V4+ Styles]")
             .AppendLine("Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding");
-        Style("Default", primaryFont, style.FontSize, style.PrimaryColor, style.OutlineColor, style.Spacing, style.OutlineWidth);
-        Style("Secondary", sourceFirst ? targetFont : sourceFont, style.SecondaryFontSize, sec.Color, sec.OutlineColor, sec.Spacing, sec.OutlineWidth);
+        Style("Default", primaryFont);
+        Style("Secondary", sourceFirst ? targetFont : sourceFont, sec);
         text.AppendLine().AppendLine("[Events]").AppendLine("Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text");
         foreach (var cue in cues.OrderBy(c => c.StartMs))
         {
@@ -42,8 +43,20 @@ public static class AssWriter
         }
         return text.ToString();
 
-        void Style(string name, string font, int size, string color, string outline, decimal spacing, decimal width) =>
-            text.AppendLine(FormattableString.Invariant($"Style: {name},{font},{size},{AssStyle.AssColor(color)},&H000000FF,{AssStyle.AssColor(outline)},&H00000000,{(style.Bold ? -1 : 0)},0,0,0,100,100,{spacing},0,1,{width},0,2,10,10,{style.MarginBottom},1"));
+        void Style(string name, string font, SecondaryStyle? line = null)
+        {
+            int size = line == null ? style.FontSize : style.SecondaryFontSize;
+            string color = AssStyle.AssColor(line?.Color ?? style.PrimaryColor);
+            string outline = AssStyle.AssColor(line?.OutlineColor ?? style.OutlineColor, line?.OutlineOpacity ?? style.OutlineOpacity ?? 1);
+            string back = AssStyle.AssColor(line?.BackColor ?? style.BackColor ?? "#000000", line?.BackOpacity ?? style.BackOpacity ?? 1);
+            int bold = (line?.Bold ?? style.Bold) ? -1 : 0;
+            decimal scaleX = line?.ScaleX ?? style.ScaleX ?? 100;
+            decimal shadow = line?.Shadow ?? style.Shadow ?? 0;
+            decimal spacing = line?.Spacing ?? style.Spacing;
+            decimal outlineWidth = line?.OutlineWidth ?? style.OutlineWidth;
+            int border = style.Box == true ? 3 : 1;
+            text.AppendLine(FormattableString.Invariant($"Style: {name},{font},{size},{color},&H000000FF,{outline},{back},{bold},0,0,0,{scaleX},100,{spacing},0,{border},{outlineWidth},{shadow},2,10,10,{style.MarginBottom},1"));
+        }
 
         string Render(SubtitleLine line)
         {
@@ -59,12 +72,10 @@ public static class AssWriter
 
     private static string Time(long cs) => FormattableString.Invariant($"{cs / 360000}:{cs / 6000 % 60:D2}:{cs / 100 % 60:D2}.{cs % 100:D2}");
 
-    private static string Font(string language, IReadOnlyList<Cue> cues, bool source, string defaultFont)
+    internal static bool IsJapanese(string language, IReadOnlyList<Cue> cues, bool source)
     {
-        bool japanese = language.Split('-')[0].Equals("ja", StringComparison.OrdinalIgnoreCase);
-        if (language.Equals("auto", StringComparison.OrdinalIgnoreCase))
-            japanese = cues.Any(c => (source ? c.SourceFix ?? c.Source : c.Translation)?.Any(
-                ch => ch is >= '\u3041' and <= '\u30ff' or >= '\uff66' and <= '\uff9f') == true);
-        return japanese ? "Noto Sans JP" : defaultFont;
+        if (!language.Equals("auto", StringComparison.OrdinalIgnoreCase)) return AssStyle.IsJapaneseLanguage(language);
+        return cues.Any(c => (source ? c.SourceFix ?? c.Source : c.Translation)?.Any(
+            ch => ch is >= '\u3041' and <= '\u30ff' or >= '\uff66' and <= '\uff9f') == true);
     }
 }

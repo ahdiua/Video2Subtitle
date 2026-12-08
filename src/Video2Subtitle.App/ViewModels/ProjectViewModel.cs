@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.App.Controls;
+using Video2Subtitle.Core.Export;
 using Video2Subtitle.Core.Models;
 
 namespace Video2Subtitle.App.ViewModels;
@@ -120,6 +122,18 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     [ObservableProperty]
     public partial int LayoutIndex { get; set; }
+
+    public string[] Styles { get; } = [.. AssStyle.PresetIds.Select(id =>
+        AppText.Get("SubtitleStyle" + CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id["ass-".Length..])))];
+
+    [ObservableProperty]
+    public partial int StyleIndex { get; set; }
+
+    [ObservableProperty]
+    public partial string StyleFontsText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string StyleFontNotesText { get; set; } = "";
 
     [ObservableProperty]
     public partial bool ExportAss { get; set; } = true;
