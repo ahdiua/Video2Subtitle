@@ -113,9 +113,11 @@ public sealed partial class ProjectTranslationTests
     {
         var reviewed = await ChangedNames();
         var llm = new LlmSplitterTests.Fake(Answer);
-        await new ProjectTranslation(store,settings,llm).TranslateBibleAsync(reviewed,false,"语气坚定",null,Ct);
+        var config = settings with { Translate = settings.Translate with { Model = "revised-model" } };
+        await new ProjectTranslation(store,config,llm).TranslateBibleAsync(reviewed,false,"语气坚定",null,Ct);
         Assert.All(llm.Requests,r =>
         {
+            Assert.Equal(config.Translate, r.Route);
             Assert.Contains("必须遵循",r.System);
             Assert.Contains("current",r.System);
             var body = GeminiClient.RenderRequest(r, LlmSchema.TranslationItems);
@@ -125,6 +127,9 @@ public sealed partial class ProjectTranslationTests
             foreach (string s in new[] {"朝","旧称","新称","新增","塔","删除","舟","以新译名为准","语气坚定"}) Assert.Contains(s,feedback);
             Assert.NotNull(Input(r).Items.Single().Current);
         });
+        var current = await Manifest();
+        Assert.Equal(reviewed.Project.Options.Translate, current.Options.Translate);
+        Assert.Equal(StageStatus.Done, current.Stages[StageName.Translate].Status);
     }
 
     [Theory]

@@ -285,6 +285,36 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Empty(service.RunErrorFor(options, new([StageName.Export], false)));
     }
 
+    [Fact]
+    public void RunChecksKeysForPlannedRequestsInsteadOfRecordedProviders()
+    {
+        Environment.SetEnvironmentVariable(env, Guid.NewGuid().ToString("N"));
+        var settings = new AppSettings { OpenRouterKeyRef = SecretRef.Unconfigured,
+            AiStudio = new() { ApiKey = new("env:" + env) } };
+        var workspace = new WorkspaceSettings(null, settings);
+        var original = new ProjectOptions { Translate = LlmRoute.OpenRouterAnalysis };
+        var next = original with { Translate = new(LlmProvider.AiStudio, "fixture") };
+        var reviewed = new RunPlan([StageName.Translate, StageName.Export], false) { PlannedOptions = next };
+        Assert.Empty(workspace.RunErrorFor(original, reviewed));
+        Assert.Equal(PipelineFailure.OpenRouterKey, workspace.CheckRun(next, reviewed with { PlannedOptions = original }).Failure);
+        Assert.Empty(workspace.RunErrorFor(original, reviewed with { Stages = [StageName.Export], PlannedOptions = original }));
+    }
+
+    [Fact]
+    public void MissingCompatibleBaseUrlShowsConfigurationPrompt()
+    {
+        var settings = new AppSettings { Translate = LlmRoute.Parse("openai:fixture") };
+        var recorded = new ProjectOptions();
+        var plan = new RunPlan([StageName.Translate], false)
+        {
+            PlannedOptions = recorded with { Translate = settings.Translate }
+        };
+        string expected = Localization.Messages.EnterTheBaseUrlForTheOpenAICompatibleEndpoint;
+        Assert.Equal((expected, PipelineFailure.None), WorkspaceSettings.KeyErrorFor(settings, recorded, plan));
+        Assert.Equal(expected, Assert.Throws<ArgumentException>(() =>
+            settings.OpenAiCompatible.CheckRoute(settings.Translate, false)).Message);
+    }
+
     [Theory]
     [InlineData(0, "$0.00")]
     [InlineData(2.014647, "$2.01")]

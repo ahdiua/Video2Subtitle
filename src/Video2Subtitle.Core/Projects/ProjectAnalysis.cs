@@ -48,9 +48,8 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
         bool evaluation, LlmRoute? routeOverride, LlmCostBudget? budget, string correlationPrefix,
         Action<string>? progress, string? reviewedBibleHash, CancellationToken ct, IProgress<Pipeline.PipelineProgress>? logProgress = null)
     {
-        var route = routeOverride ?? project.Options.Analyze;
-        settings.OpenAiCompatible.CheckIdentity(route);
-        var (prompt, parts, hash) = Inputs(project.Options.TargetLanguage, cues, route);
+        var route = ProjectRoutes.Request(settings, StageName.Analyze, routeOverride);
+        var (prompt, parts, hash) = Inputs(project.Options.TargetLanguage, cues, project.Options.Analyze);
         FilmBible? existing = null;
         bool edited = false;
         if (!evaluation && (!force || project.PendingBibleHash != null))
@@ -106,9 +105,14 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             }
             return new(bible, cues, false, false);
         }
-        BeforeGeneration?.Invoke();
-        settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
-        return evaluation ? await Generate(ct) : await store.RunStageAsync(project, StageName.Analyze, hash, Generate, ct);
+        if (!edited)
+        {
+            BeforeGeneration?.Invoke();
+            settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
+            if (route != project.Options.Analyze) (_, _, hash) = Inputs(project.Options.TargetLanguage, cues, route);
+        }
+        return evaluation ? await Generate(ct) :
+            await store.RunStageAsync(project, StageName.Analyze, hash, Generate, ct, edited ? null : route);
     }
 
     // 待提交的清单在内存中恢复；只有真正的运行才写盘。

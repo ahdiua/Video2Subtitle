@@ -36,7 +36,7 @@ public sealed partial class ProjectTranslation
         var budget = SelectionBudget(maxCost);
         try
         {
-            return await TranslateIdsAsync(project, cues, bible, project.Options.Translate, ids, UserFeedback(hint),
+            return await TranslateIdsAsync(project, cues, bible, ProjectRoutes.Request(settings, StageName.Translate), ids, UserFeedback(hint),
                 budget, Guid.NewGuid().ToString("N"), false, progress, null, ct);
         }
         catch (Exception ex)

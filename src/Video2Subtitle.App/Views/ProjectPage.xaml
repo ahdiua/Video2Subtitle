@@ -15,11 +15,28 @@
         <!-- 阶段行：做完的正常亮度，正在做的编号和进度条是琥珀，没开始的整行压暗 -->
         <DataTemplate x:Key="StageTemplate" x:DataType="vm:StageItemViewModel">
             <Grid Height="48" Opacity="{x:Bind app:Ui.StageOpacity(State), Mode=OneWay}">
+                <Grid.Resources>
+                    <!-- 重跑按钮在运行中不可用时只变暗，不出现底色和边框 -->
+                    <ResourceDictionary>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Dark">
+                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Light">
+                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                            </ResourceDictionary>
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </Grid.Resources>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="36" />
                     <ColumnDefinition Width="150" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="200" />
+                    <!-- 行尾留固定宽度给「从这里重跑」，各行的完成标记才对得齐 -->
+                    <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
 
                 <TextBlock
@@ -70,7 +87,18 @@
                         Visibility="{x:Bind app:Ui.ShowStage(State, vm:StageVisualState.Stale), Mode=OneWay}" />
                 </StackPanel>
 
-                <Rectangle Grid.ColumnSpan="4" VerticalAlignment="Bottom" Style="{StaticResource V2sHairlineStyle}" />
+                <!-- 做完的转写、断句、分析、翻译、导出可以从这里重跑；运行中按钮变灰 -->
+                <Button
+                    x:Uid="ProjectStageRerun"
+                    Grid.Column="4"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource V2sRowIconButtonStyle}"
+                    Command="{x:Bind RerunCommand}"
+                    Visibility="{x:Bind app:Ui.Show(IsRerunnable), Mode=OneWay}">
+                    <FontIcon Glyph="&#xE72C;" FontSize="12" />
+                </Button>
+
+                <Rectangle Grid.ColumnSpan="5" VerticalAlignment="Bottom" Style="{StaticResource V2sHairlineStyle}" />
             </Grid>
         </DataTemplate>
 
@@ -329,14 +357,13 @@
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.LlmModelText, Mode=OneWay}" FontSize="13" />
                         </Grid>
 
-                        <!-- 项目沿用创建时的模型；设置里改过时在这里提示，由用户决定是否切换 -->
+                        <!-- 新请求总用设置里的模型；已完成阶段当时用的模型不同时在这里说明 -->
                         <StackPanel Spacing="10" Visibility="{x:Bind app:Ui.ShowText(ViewModel.ModelsDifferText), Mode=OneWay}">
                             <TextBlock
                                 Text="{x:Bind ViewModel.ModelsDifferText, Mode=OneWay}"
                                 Style="{StaticResource V2sCaptionTextStyle}"
                                 Foreground="{ThemeResource V2sInkSecondaryBrush}"
                                 TextWrapping="Wrap" />
-                            <Button x:Uid="ProjectUseModelsFromSettings" Command="{x:Bind ViewModel.UseSettingsModelsCommand}" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

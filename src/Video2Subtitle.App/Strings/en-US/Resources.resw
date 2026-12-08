@@ -33,9 +33,6 @@
   <data name="AllCuesWereDeletedUseUndoToRestore" xml:space="preserve">
     <value>All cues were deleted. Use Undo to restore them.</value>
   </data>
-  <data name="AllCurrentResultsCanBeReused" xml:space="preserve">
-    <value>All current results can be reused.</value>
-  </data>
   <data name="AnalysisComplete" xml:space="preserve">
     <value>Analysis complete</value>
   </data>
@@ -62,12 +59,6 @@
   </data>
   <data name="ApplicationError" xml:space="preserve">
     <value>Application error</value>
-  </data>
-  <data name="ApplyModels" xml:space="preserve">
-    <value>Apply models</value>
-  </data>
-  <data name="ApplyModelsFromSettings" xml:space="preserve">
-    <value>Apply models from settings</value>
   </data>
   <data name="AskVertexToCancelThisProjectSUnfinished" xml:space="preserve">
     <value>Ask Vertex to cancel this project’s unfinished cloud jobs? Work already processed may still incur charges.</value>
@@ -716,12 +707,6 @@ Log location: {1}</value>
   <data name="OnlyMissingItemsWillBeProcessedChargesMay" xml:space="preserve">
     <value>Only missing items will be processed. Charges may apply.</value>
   </data>
-  <data name="ApplyModelsConfirmation" xml:space="preserve">
-    <value>{0}
-
-{1}
-Only the model selections will be saved.</value>
-  </data>
   <data name="OpenAICompatible" xml:space="preserve">
     <value>OpenAI API</value>
   </data>
@@ -890,9 +875,6 @@ Only the model selections will be saved.</value>
   <data name="ProjectTranslation.Text" xml:space="preserve">
     <value>Translation</value>
   </data>
-  <data name="ProjectUseModelsFromSettings.Content" xml:space="preserve">
-    <value>Use models from settings</value>
-  </data>
   <data name="ProjectVideo.Text" xml:space="preserve">
     <value>Video</value>
   </data>
@@ -904,9 +886,6 @@ Only the model selections will be saved.</value>
   </data>
   <data name="ReadFromTheORAPIEnvironmentVariable" xml:space="preserve">
     <value>Read from the OR_API environment variable.</value>
-  </data>
-  <data name="ReplaceEdits" xml:space="preserve">
-    <value>{0} {1}.</value>
   </data>
   <data name="RequestTimeout" xml:space="preserve">
     <value>Request timeout: {0}</value>
@@ -1391,12 +1370,6 @@ Only the model selections will be saved.</value>
   <data name="TheProjectRootFolderIsWritable" xml:space="preserve">
     <value>The project root folder is writable.</value>
   </data>
-  <data name="DifferentRoute" xml:space="preserve">
-    <value>The {0} route in settings is {1}. This project uses {2}.</value>
-  </data>
-  <data name="TheSpeechModelInSettingsIsThisProject" xml:space="preserve">
-    <value>The speech model in settings is {0}. This project uses {1}.</value>
-  </data>
   <data name="TheSubtitlesOrReferenceHaveChangedReloadTo" xml:space="preserve">
     <value>The subtitles or reference have changed. Reload to continue.</value>
   </data>
@@ -1558,5 +1531,26 @@ Only the model selections will be saved.</value>
   </data>
   <data name="CompletedStagesWillUseSubscriptionQuota" xml:space="preserve">
     <value>Completed stages will run again: {0}. This may use Antigravity subscription quota.</value>
+  </data>
+  <data name="CompletedStageModelDiffers" xml:space="preserve">
+    <value>The completed {0} stage used {1}. New requests will use {2} from Settings.</value>
+  </data>
+  <data name="RerunToReplaceCompletedResults" xml:space="preserve">
+    <value>To redo them with the new models, rerun from that stage in the stage list.</value>
+  </data>
+  <data name="RerunFromStageTitle" xml:space="preserve">
+    <value>Rerun from {0}</value>
+  </data>
+  <data name="RerunStage" xml:space="preserve">
+    <value>Rerun</value>
+  </data>
+  <data name="RerunPreservesEditedTranslations" xml:space="preserve">
+    <value>Manually edited translations will be kept.</value>
+  </data>
+  <data name="ProjectStageRerun.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Rerun from here</value>
+  </data>
+  <data name="ProjectStageRerun.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rerun from here</value>
   </data>
 </root>

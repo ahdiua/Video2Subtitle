@@ -729,9 +729,6 @@
   <data name="BatchBudgetExceeded" xml:space="preserve">
     <value>第 {0} 轮预计费用 ${1:F6}，含此前费用将超过预算 ${2}，未提交。</value>
   </data>
-  <data name="RouteUsesEndpointTheCurrentEndpointIsApply" xml:space="preserve">
-    <value>路由 {0} 的端点为 {1}，当前端点为 {2}。请在项目页采用设置中的模型，或改回原端点。</value>
-  </data>
   <data name="Run" xml:space="preserve">
     <value>执行 {0}</value>
   </data>
@@ -1463,5 +1460,11 @@
   </data>
   <data name="LlmLogRetryAndFailureCount" xml:space="preserve">
     <value>（含 {0:N0} 次重试、{1:N0} 次失败）</value>
+  </data>
+  <data name="RerunFromRequestedStage" xml:space="preserve">
+    <value>按要求从{0}重跑</value>
+  </data>
+  <data name="RequestRouteEndpointMismatch" xml:space="preserve">
+    <value>路由 {0} 的端点为 {1}，与当前端点 {2} 不一致。请在设置里重新选择这条路由的模型，或改回原端点。</value>
   </data>
 </root>

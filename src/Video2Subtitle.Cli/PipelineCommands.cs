@@ -8,7 +8,7 @@ using Video2Subtitle.Core.Settings;
 
 internal static class PipelineCommands
 {
-    internal static Command Create(bool run)
+    internal static Command Create(bool run, SettingsStore? settingsStore = null)
     {
         var video = new Argument<string>("video") { Description = "视频文件路径" };
         var layout = new Option<string?>("--layout") { Description = "translation-above、source-above、translation-only 或 source-only，默认按设置" };
@@ -28,7 +28,7 @@ internal static class PipelineCommands
         from.AcceptOnlyFromAmong(Enum.GetNames<StageName>().Select(s => s.ToLowerInvariant()).ToArray());
         var modes = new TranslationModeOptions("使用批量翻译", "使用实时翻译");
         var noWait = new Option<bool>("--no-wait") { Description = "批量翻译提交后返回，下次运行时收集" };
-        var models = new Option<bool>("--use-settings-models") { Description = "将当前设置中的四条模型路由应用并保存到此项目" };
+        var models = new Option<bool>("--use-settings-models") { Hidden = true };
         var maxCost = SplitCommand.MaxCostOption();
         if (run)
         {
@@ -40,7 +40,7 @@ internal static class PipelineCommands
         {
             try
             {
-                var settings = await CliSettings.LoadAsync(ct);
+                var settings = await (settingsStore?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
                 if (r.GetValue(root) is string folder) settings = settings with { ProjectsRoot = Path.GetFullPath(folder) };
                 var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                 string path = r.GetValue(video)!;
@@ -53,10 +53,12 @@ internal static class PipelineCommands
                     foreach (string file in result.Files) Console.WriteLine(file);
                     return 0;
                 }
+                if (r.GetValue(models)) r.InvocationConfiguration.Output.WriteLine(
+                    "模型已默认跟随设置，此选项不再需要；要用新模型重做已完成的阶段，请用 --from-stage");
                 var pipeline = new PipelineOptions(r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null,
                     r.GetValue(src), r.GetValue(tgt), r.GetValue(from) is string f ? Enum.Parse<StageName>(f, true) : null,
                     r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(noWait), r.GetValue(maxCost), options)
-                    { FullContext = r.GetValue(modes.FullContext), UseSettingsModels = r.GetValue(models) };
+                    { FullContext = r.GetValue(modes.FullContext) };
                 var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
                 if (summary.Stages[StageName.Translate] != StageStatus.Pending && summary.CorrelationId is { } correlation)
                 {

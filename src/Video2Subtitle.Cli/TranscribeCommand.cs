@@ -40,6 +40,7 @@ internal sealed class TranscribeCommand : IProgress<TranscriptionProgress>
             var options = new TranscriptionOptions(args.GetValue(minutes) * 60_000L, args.GetValue(concurrency), selected,
                 args.GetValue(lang), args.GetValue(style), args.GetValue(terms), args.GetValue(force));
             var result = await operation.TranscribeAsync(args.GetValue(video)!, options, new TranscribeCommand(), ct);
+            if (result.Skipped) Console.WriteLine("已复用项目中的转写结果。");
             Console.WriteLine($"项目目录 {result.Paths.DirectoryPath}");
             Console.WriteLine($"块数 {result.ChunkCount}，命中缓存 {result.CachedCount}，本次总费用 ${result.Cost:F8}，" +
                 $"token 数 {result.Tokens.Length}，去重 {result.DuplicateCount}");

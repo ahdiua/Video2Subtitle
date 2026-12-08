@@ -47,7 +47,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         var vadTimer = Stopwatch.StartNew();
         var (analysis, vadHash, cached) = await AnalyzeVadAsync(project, paths, options.Vad ?? new(), options.Force, progress, ct);
         progress?.Report(new(StageName.Vad, 1, 1, Cached: cached, Elapsed: vadTimer.Elapsed));
-        return await TranscribeLockedAsync(project, paths, analysis, vadHash, options, false, progress, vadTimer.Elapsed, total, ct);
+        return await TranscribeLockedAsync(project, paths, analysis, vadHash, options, progress, vadTimer.Elapsed, total, null, ct);
     }
 
     internal async Task<bool> RunVadAsync(string video, bool force, CancellationToken ct)
@@ -77,7 +77,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
     }
 
     internal async Task<TranscriptionResult> RunSttAsync(string video, bool force,
-        IProgress<TranscriptionProgress>? progress, CancellationToken ct)
+        IProgress<TranscriptionProgress>? progress, SttRoute? routeOverride, CancellationToken ct)
     {
         var total = Stopwatch.StartNew();
         var source = ProjectStore.SourceFile(video);
@@ -86,33 +86,35 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         var project = await store.OpenAsync(source, paths, ct);
         string vadHash = CompletedHash(project, StageName.Vad);
         var analysis = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
-        return await TranscribeLockedAsync(project, paths, analysis, vadHash, new(Force: force), true, progress, default, total, ct);
+        return await TranscribeLockedAsync(project, paths, analysis, vadHash, new(Force: force), progress, default, total, routeOverride, ct);
     }
 
     private async Task<TranscriptionResult> TranscribeLockedAsync(Project project, ProjectPaths paths, VadResult analysis,
-        string vadHash, TranscriptionOptions options, bool reuseTokens, IProgress<TranscriptionProgress>? progress,
-        TimeSpan vadElapsed, Stopwatch total, CancellationToken ct)
+        string vadHash, TranscriptionOptions options, IProgress<TranscriptionProgress>? progress,
+        TimeSpan vadElapsed, Stopwatch total, SttRoute? routeOverride, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
-        var (stt, hash) = SttInputs(project, settings, vadHash, options);
-        project.Options = project.Options with { Preset = options.Preset ?? project.Options.Preset, SourceLanguage = stt.Language };
-        bool cached = !options.Force && IsDone(project, StageName.Transcribe, hash) && File.Exists(paths.Tokens);
-        if (cached && reuseTokens)
+        var (_, recordedHash) = SttInputs(project, settings, vadHash, options);
+        if (!options.Force && await ReadTokenCacheAsync(project, paths, store, recordedHash, ct) is { } tokens)
         {
-            var tokens = await ReadTokenCacheAsync(project, paths, store, hash, ct);
-            if (tokens != null) return new(paths, tokens, 0, 0, 0, 0, vadElapsed, clock.Elapsed, total.Elapsed) { Skipped = true };
-            cached = false;
+            if (options.Preset is { } preset && preset != project.Options.Preset)
+            {
+                project.Options = project.Options with { Preset = preset };
+                await store.SaveLockedAsync(project, ct);
+            }
+            return new(paths, tokens, 0, 0, 0, 0, vadElapsed, clock.Elapsed, total.Elapsed) { Skipped = true };
         }
-
+        var route = ProjectRoutes.SpeechRequest(settings, routeOverride);
+        var (stt, hash) = SttInputs(project, settings, vadHash, options, route);
+        project.Options = project.Options with { Preset = options.Preset ?? project.Options.Preset, SourceLanguage = stt.Language, Stt = route };
         var plan = ChunkPlanner.Plan(analysis, options.TargetChunkMs);
         var worker = new ChunkTranscription(paths, CompletedHash(project, StageName.Extract), stt, analysis, options, extractor, transcriber, progress, AllowPaidRequests);
-        if (!cached) project.InvalidateAfter(StageName.Transcribe);
+        project.InvalidateAfter(StageName.Transcribe);
         try
         {
             project.Stages[StageName.Transcribe] = new(StageStatus.Running, DateTimeOffset.UtcNow, hash);
             await store.SaveLockedAsync(project, ct);
             var merged = await worker.RunAsync(plan, ct);
-            if (worker.CachedCount < worker.ChunkCount) project.InvalidateAfter(StageName.Transcribe);
             await store.WriteTokensAsync(project, merged.Tokens, ct);
             project.Stages[StageName.Transcribe] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
             await store.SaveLockedAsync(project, ct);

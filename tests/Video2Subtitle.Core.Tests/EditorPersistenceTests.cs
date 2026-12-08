@@ -138,13 +138,11 @@ public sealed partial class ProjectTranslationTests
         await WriteCues(2);
         await store.WriteBibleAsync(project, Bible, Ct);
         var route = new LlmRoute(LlmProvider.OpenRouter, "google/gemini-3.5-flash-lite");
-        project.Options = project.Options with { Translate = route };
-        await store.SaveAsync(project, Ct);
         string env = "V2S_TEST_" + Guid.NewGuid().ToString("N");
         Environment.SetEnvironmentVariable(env, Guid.NewGuid().ToString("N"));
         try
         {
-            var config = settings with { OpenRouterKeyRef = new("env:" + env) };
+            var config = settings with { Translate = route, OpenRouterKeyRef = new("env:" + env) };
             using var http = new HttpClient(new LocalReply());
             var service = new ProjectTranslation(store, config, new LlmRouter(config, Paths, http));
             var result = await service.RetranslateAsync(Video, [1], null, null, null, Ct);
@@ -222,23 +220,24 @@ public sealed partial class ProjectTranslationTests
     }
 
     [Fact]
-    public async Task LocalRetranslationUsesContiguousGroupsContextHintAndProjectTier()
+    public async Task LocalRetranslationUsesContiguousGroupsContextHintAndSettingsTier()
     {
         var cues = await WriteCues(45);
-        project.Options = project.Options with { Translate = new(LlmProvider.AiStudio, "fixture", ServiceTier: ServiceTier.Flex) };
-        await store.SaveAsync(project, Ct);
+        var config = settings with { Translate = new(LlmProvider.AiStudio, "fixture", ServiceTier: ServiceTier.Flex) };
         foreach (var cue in cues) { cue.Translation = $"旧{cue.Id}"; cue.Flags = CueFlags.Edited; }
         await store.WriteCuesAsync(project, cues, Ct);
         await store.WriteBibleAsync(project, Bible, Ct);
         var fake = new LlmSplitterTests.Fake(Answer);
+        await new ProjectTranslation(store, settings, fake).RunAsync(Video, ct: Ct);
+        var previous = await Manifest();
         var log = new ProgressLog();
         int[] ids = [.. Enumerable.Range(8, 26), 40];
-        var result = await new ProjectTranslation(store, settings, fake).RetranslateAsync(Video, ids, "更口语一点", null, log, Ct);
+        var result = await new ProjectTranslation(store, config, fake).RetranslateAsync(Video, ids, "更口语一点", null, log, Ct);
         Assert.Equal(27, result.Applied);
         Assert.Equal(3, fake.Requests.Count);
         Assert.All(fake.Requests, r =>
         {
-            Assert.Equal(project.Options.Translate, r.Route);
+            Assert.Equal(config.Translate, r.Route);
             Assert.Contains(Bible.Tone, r.System);
             Assert.Equal("用户对现有译文不满意，要求：更口语一点。请按要求给出新的译法。", Input(r).Feedback);
             Assert.Contains("current", r.System);
@@ -254,6 +253,9 @@ public sealed partial class ProjectTranslationTests
         Assert.All(log.Events, p => Assert.Equal(StageName.Translate, p.Stage));
         Assert.Contains("Flex", log.Events[0].Message);
         Assert.Equal((27, 27), (log.Events[^1].Completed, log.Events[^1].Total));
+        var current = await Manifest();
+        Assert.Equal(previous.Options.Translate, current.Options.Translate);
+        Assert.Equal(StageStatus.Done, current.Stages[StageName.Translate].Status);
     }
 
     [Fact]

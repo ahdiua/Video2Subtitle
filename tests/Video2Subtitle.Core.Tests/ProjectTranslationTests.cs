@@ -510,7 +510,8 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         Assert.Equal("请 听", (await Run(settings)).Cues[0].Translation);
         Assert.True((await Run(settings)).Skipped);
         var changedRoute = await Run(settings, route);
-        Assert.All(changedRoute.Batches, b => Assert.False(b.Cached));
+        Assert.True(changedRoute.Skipped);
+        Assert.Equal(settings.Translate, (await Manifest()).Options.Translate);
         var cues = changedRoute.Cues;
         cues[0] = cues[0] with { Id = 10 };
         cues[1].StartMs += 250;
@@ -518,6 +519,8 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         await store.WriteCuesAsync(project, cues, Ct);
         var changedSource = await Run(settings, route);
         Assert.All(changedSource.Batches, b => Assert.False(b.Cached));
+        Assert.Equal(route, (await Manifest()).Options.Translate);
+        Assert.All(fake.Requests.Skip(4), r => Assert.Equal(route, r.Route));
         Assert.Contains(fake.Requests.TakeLast(4), r => Input(r).Items[0] is { Id: 2, Dur: 0.60m });
         project = await Manifest();
         project.Options = project.Options with { Preset = Preset.Lecture };
@@ -529,7 +532,7 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         var limited = await Run(strict, route);
         Assert.All(limited.Cues, c => Assert.True(c.Flags.HasFlag(CueFlags.TooLong | CueFlags.TooFast)));
         Assert.True((await Run(strict, route)).Skipped);
-        Assert.Equal(20, fake.Requests.Count);
+        Assert.Equal(16, fake.Requests.Count);
     }
 
     [Fact]

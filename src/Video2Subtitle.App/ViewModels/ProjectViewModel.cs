@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.App.Controls;
+using Video2Subtitle.Core.Models;
 
 namespace Video2Subtitle.App.ViewModels;
 
@@ -23,6 +24,13 @@ public sealed partial class StageItemViewModel : ObservableObject
     public required int Index { get; init; }
 
     public required string Name { get; init; }
+
+    public required StageName Stage { get; init; }
+
+    public required IAsyncRelayCommand RerunCommand { get; init; }
+
+    [ObservableProperty]
+    public partial bool IsRerunnable { get; set; }
 
     [ObservableProperty]
     public partial StageVisualState State { get; set; }

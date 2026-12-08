@@ -46,11 +46,12 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 return new(await Transcription().RunVadAsync(video, force, ct));
             case StageName.Transcribe:
                 var stt = await Transcription(run.Budget.Limit != 0).RunSttAsync(video, force,
-                    new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, UiCulture.Format(Messages.TranscribingChunks, p.Completed, p.Total), p.TotalCost, PipelineSignal.Transcribing)), ct);
+                    new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, UiCulture.Format(Messages.TranscribingChunks, p.Completed, p.Total), p.TotalCost, PipelineSignal.Transcribing)),
+                    options.Stt, ct);
                 return new(stt.Skipped, OtherCost: stt.Cost);
             case StageName.Segment:
                 var split = await new ProjectSegmentation(store, settings, Llm) { BatchProgress = Count, LogProgress = run.LogProgress }.RunAsync(video,
-                    options.Preset, false, SplitFormat.Ids, force, ct, budget: run.Budget, correlationPrefix: run.Correlation);
+                    options.Preset, false, SplitFormat.Ids, force, ct, routeOverride: options.Split, budget: run.Budget, correlationPrefix: run.Correlation);
                 return new(split.Skipped);
             case StageName.Analyze:
                 var analysis = await new ProjectAnalysis(store, settings, Llm) { PartProgress = Count, LogProgress = run.LogProgress }.RunAsync(video,
@@ -107,22 +108,13 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         var source = ProjectStore.SourceFile(run.Video);
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = ProjectStore.Lock(paths);
+        var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
+        if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
+        if (WorkspaceSettings.KeyErrorFor(settings, new(), current) is { Message.Length: > 0 } error)
+            throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
+        if (current.WaitingForBatch) run.Mode = TranslationMode.Batch;
         var project = await store.OpenAsync(source, paths, ct);
-        var updated = EffectiveOptions(project, options, settings);
-        // 以锁内清单中的路由校验。已完成的翻译无需满足新执行方式的供应商条件。
-        bool invalidKey = !SettingsChecks.ValidReference(settings.OpenRouterKeyRef) || !SettingsChecks.ValidReference(settings.AiStudio.ApiKey);
-        LlmRoute[] routes = [updated.Translate, updated.Analyze, updated.Split];
-        bool compatible = routes.Any(r => r.Provider == LlmProvider.OpenAiCompatible);
-        bool agyMissing = routes.Any(r => r.Provider == LlmProvider.Antigravity) && !File.Exists(new ToolLocator(settings).Find("agy"));
-        if (Reviewed != null || invalidKey || compatible || agyMissing || run.Mode == TranslationMode.Batch && updated.Translate.Provider != LlmProvider.Vertex)
-        {
-            var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
-            if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
-            if (agyMissing && current.Stages.Any(stage => WorkspaceSettings.StageProvider(updated, stage) == LlmProvider.Antigravity))
-                throw new InvalidOperationException(Messages.AntigravityNotFound);
-            if ((Reviewed != null || invalidKey) && WorkspaceSettings.KeyErrorFor(settings, updated, current) is { Message.Length: > 0 } error)
-                throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
-        }
+        var updated = EffectiveOptions(project, options);
         bool changed = updated != project.Options;
         project.Options = updated;
         var first = PrepareCheckpoint(run, project, source, ref changed);
@@ -130,16 +122,12 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         return first;
     }
 
-    internal static ProjectOptions EffectiveOptions(Project project, PipelineOptions options, AppSettings settings) =>
+    internal static ProjectOptions EffectiveOptions(Project project, PipelineOptions options) =>
         project.Options with
         {
             Preset = options.Preset ?? project.Options.Preset,
             SourceLanguage = options.SourceLanguage ?? project.Options.SourceLanguage,
             AudioIndex = options.AudioIndex ?? project.Options.AudioIndex,
-            Stt = options.Stt ?? (options.UseSettingsModels ? settings.Stt : project.Options.Stt),
-            Split = options.Split ?? (options.UseSettingsModels ? settings.Split : project.Options.Split),
-            Analyze = options.UseSettingsModels ? settings.Analyze : project.Options.Analyze,
-            Translate = options.UseSettingsModels ? settings.Translate : project.Options.Translate,
             Layout = options.Export?.Layout ?? project.Options.Layout,
             ExportFormat = options.Export?.Format ?? project.Options.ExportFormat,
             TargetLanguage = options.TargetLanguage ?? project.Options.TargetLanguage
@@ -177,11 +165,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             run.TranslatedCuesHash = checkpoint.TranslatedCuesHash;
             var state = project.Stages.GetValueOrDefault(checkpoint.NextStage);
             // 阶段已提交，但调用者可能还没来得及推进检查点。用执行前状态区分上一轮的 Done。
-            // 全片上下文一旦进入本次强制翻译，已另开缓存目录；让 Translate 正常续跑，仍强制 Export。
-            bool resumeChain = first == StageName.Translate && run.Mode == TranslationMode.FullContext &&
+            // 进入本次强制在线翻译后已有独立的缓存代；在该代续跑，仍强制 Export。
+            bool resumeOnline = first == StageName.Translate && run.Mode != TranslationMode.Batch &&
                 state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
             if (checkpoint.Started && state != checkpoint.Before &&
-                (state?.Status == StageStatus.Done || resumeChain || first == StageName.Translate &&
+                (state?.Status == StageStatus.Done || resumeOnline || first == StageName.Translate &&
                     run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
                 first = first == StageName.Export ? null : first + 1;
         }
@@ -194,6 +182,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = await ProjectStore.LockAsync(paths, ct);
         var project = await store.OpenAsync(source, paths, ct);
+        if (nextStage == null && project.ForcedRun == null) return;
         project.ForcedRun = nextStage.HasValue ? new(run.OptionsHash!, nextStage.Value, starting,
             starting ? project.Stages.GetValueOrDefault(nextStage.Value) : null,
             nextStage == StageName.Export ? run.TranslatedCuesHash : null) : null;

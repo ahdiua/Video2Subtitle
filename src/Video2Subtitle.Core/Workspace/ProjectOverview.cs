@@ -4,6 +4,8 @@ using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
+using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Translation;
 
 namespace Video2Subtitle.Core.Workspace;
 
@@ -15,6 +17,18 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
     public bool IsNew => Project == null;
     // 保留相接的人声区间的分界，供校对吸附。Speech 是整片概览使用的并集。
     public SpeechInterval[] VadSpeech { get; internal init; } = [];
+
+    public StageName[] CompletedModelDifferences(AppSettings settings)
+    {
+        if (Project?.Options is not { } recorded) return [];
+        return Stages.Where(s => s.State == WorkspaceStageState.Done && s.Stage switch
+        {
+            StageName.Transcribe => recorded.Stt != settings.Stt,
+            >= StageName.Segment and <= StageName.Translate =>
+                ProjectRoutes.ForStage(recorded, s.Stage) != ProjectRoutes.Request(settings, s.Stage),
+            _ => false
+        }).Select(s => s.Stage).ToArray();
+    }
 
     public static bool BatchPending(Project project) =>
         project.Stages.GetValueOrDefault(StageName.Translate) is { Status: StageStatus.Running, InputHash: { } hash }
@@ -70,9 +84,20 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
     internal static async Task<bool> HasBatchAsync(ProjectPaths paths, Project project, CancellationToken ct)
     {
         if (BatchPending(project)) return true;
-        var runs = await ProjectTranslation.ReadRunsAsync(Path.Combine(paths.DirectoryPath, "batch"), ct);
-        return runs.Any(r => ProjectTranslation.IsOutstanding(r.Run) && r.Run.Rounds.Count > 0);
+        return (await ReadBatchCollectionAsync(paths, project, ct)).Waiting;
     }
+
+    internal static async Task<(bool Waiting, LlmRoute? ReceiptRoute)> ReadBatchCollectionAsync(
+        ProjectPaths paths, Project project, CancellationToken ct)
+    {
+        var runs = await ProjectTranslation.ReadRunsAsync(Path.Combine(paths.DirectoryPath, "batch"), ct);
+        return BatchCollection(project, runs.Where(r => ProjectTranslation.IsOutstanding(r.Run)).ToArray());
+    }
+
+    internal static (bool Waiting, LlmRoute? ReceiptRoute) BatchCollection(Project project,
+        (string Path, TranslationBatchRun Run)[] outstanding) =>
+        (BatchPending(project) || outstanding.Any(r => r.Run.Rounds.Count > 0),
+            outstanding is [var receipt] ? receipt.Run.Route : null);
 
     private static async Task<T?> ReadArtifact<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type,
         CancellationToken ct) where T : class

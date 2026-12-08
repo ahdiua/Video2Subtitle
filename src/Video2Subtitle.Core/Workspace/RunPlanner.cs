@@ -8,7 +8,7 @@ using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Workspace;
 
-internal enum InputChange { Upstream, TargetLanguage, SourceLanguage, AudioTrack, Preset }
+internal enum InputChange { Upstream, Forced, TargetLanguage, SourceLanguage, AudioTrack, Preset }
 
 public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool ResumeExtract = false)
 {
@@ -41,20 +41,6 @@ public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool Resu
 
 public sealed class RunPlanner(ProjectStore store, AppSettings settings)
 {
-    public async Task<Project> ApplySettingsModelsAsync(string video, PipelineOptions options, RunPlan reviewed, CancellationToken ct)
-    {
-        var file = ProjectStore.SourceFile(video);
-        var paths = store.GetPaths(file.FullName, file.Length);
-        using var run = ProjectStore.Lock(paths, ".pipeline.lock");
-        using var lease = ProjectStore.Lock(paths);
-        var next = await PlanAsync(video, options with { UseSettingsModels = true }, ct);
-        if (!reviewed.SameWork(next)) throw new InvalidOperationException(RunPlan.ChangedMessage);
-        var project = await store.OpenAsync(file, paths, ct);
-        project.Options = ProjectStages.EffectiveOptions(project, new() { UseSettingsModels = true }, settings);
-        await store.SaveLockedAsync(project, ct);
-        return project;
-    }
-
     // 各阶段成功写回时都会使后续阶段失效。第一个未命中之后不再读取旧产物。
     public async Task<RunPlan> PlanAsync(string video, PipelineOptions options, CancellationToken ct)
     {
@@ -76,21 +62,24 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         ct.ThrowIfCancellationRequested();
         var budget = LlmCostBudget.FromLimits(options.MaxCost, settings.MaxCostPerRun);
         var mode = settings.SelectTranslationMode(options.Batch, options.Realtime, options.FullContext);
-        var route = settings.Translate;
         Project? p = null;
         ProjectOptions? saved = null, updated = null;
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
         bool waiting = false, resumeExtract = false;
+        LlmRoute? collectionRoute = null;
         if (!File.Exists(paths.Manifest)) return From(StageName.Extract);
         p = await store.ReadManifestAsync(paths, file.FullName, false, ct);
-        updated = ProjectStages.EffectiveOptions(p, options, settings);
-        route = updated.Translate;
-        foreach (var pinned in new[] { updated.Split, updated.Analyze, updated.Translate })
-            settings.OpenAiCompatible.CheckIdentity(pinned);
+        updated = ProjectStages.EffectiveOptions(p, options);
+        var batch = await ProjectOverview.ReadBatchCollectionAsync(paths, p, ct);
+        waiting = batch.Waiting;
+        if (waiting)
+        {
+            mode = TranslationMode.Batch;
+            collectionRoute = batch.ReceiptRoute ?? updated.Translate;
+        }
         if (p.VideoMtimeUtc != file.LastWriteTimeUtc || p.VideoSize != file.Length) return From(StageName.Extract);
         resumeExtract = p.Stages.GetValueOrDefault(StageName.Extract) is { Status: not StageStatus.Done, InputHash: not null };
-        waiting = mode == TranslationMode.Batch && await ProjectOverview.HasBatchAsync(paths, p, ct);
         saved = p.Options;
         bool changed = updated != p.Options;
         p.Options = updated;
@@ -120,6 +109,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         var bible = await store.ReadBibleAsync(p, ct);
         var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
         bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
+        var route = ProjectRoutes.Request(settings, StageName.Translate, collectionRoute);
         RunPlan BibleHint(RunPlan result) => changedBible ? result with
         {
             GlossaryChanged = true,
@@ -151,20 +141,31 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
 
         RunPlan From(StageName first, bool fill = false)
         {
-            if (first <= StageName.Translate && !fill) settings.ResolveTranslationMode(options.Batch, options.Realtime, route, options.FullContext);
+            if (waiting && first < StageName.Translate)
+                throw new InvalidOperationException(Messages.CollectOrCancelTheExistingBatchJobFirst);
             var stages = Enum.GetValues<StageName>().Where(s => s >= first).ToArray();
-            foreach (var stage in stages)
-                settings.OpenAiCompatible.CheckRoute(PlannedRoute(stage), budget.IsLimited);
+            var recorded = updated ?? new ProjectOptions();
+            var planned = ProjectRoutes.Planned(recorded, settings, options, stages, collectionRoute);
+            if (first <= StageName.Translate && !fill)
+                settings.ResolveTranslationMode(mode == TranslationMode.Batch, mode == TranslationMode.Realtime, planned.Translate,
+                    mode == TranslationMode.FullContext);
+            foreach (var stage in stages.Where(s => s is >= StageName.Segment and <= StageName.Translate))
+            {
+                if (waiting && stage == StageName.Translate) continue;
+                settings.OpenAiCompatible.CheckRoute(ProjectRoutes.ForStage(planned, stage), budget.IsLimited);
+            }
             var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Translate &&
                 p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray();
-            bool UsesSubscription(StageName s) => PlannedRoute(s)?.Provider == LlmProvider.Antigravity;
+            bool UsesSubscription(StageName s) => s != StageName.Transcribe &&
+                ProjectRoutes.ForStage(planned, s).Provider == LlmProvider.Antigravity;
             var change = saved?.TargetLanguage != updated?.TargetLanguage ? InputChange.TargetLanguage :
                 saved?.SourceLanguage != updated?.SourceLanguage ? InputChange.SourceLanguage :
                 saved?.AudioIndex != updated?.AudioIndex ? InputChange.AudioTrack :
-                saved?.Preset != updated?.Preset ? InputChange.Preset : InputChange.Upstream;
+                saved?.Preset != updated?.Preset ? InputChange.Preset :
+                options.FromStage.HasValue ? InputChange.Forced : InputChange.Upstream;
             return new(stages, waiting, resumeExtract)
             {
-                PlannedOptions = updated,
+                PlannedOptions = planned,
                 Change = change,
                 RerunReason = change switch
                 {
@@ -172,19 +173,12 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                     InputChange.SourceLanguage => Messages.SourceLanguageChanged,
                     InputChange.AudioTrack => Messages.AudioTrackChanged,
                     InputChange.Preset => Messages.PresetChanged,
+                    InputChange.Forced => UiCulture.Format(Messages.RerunFromRequestedStage, WorkspaceProgress.Name(options.FromStage!.Value)),
                     _ => UiCulture.Format(Messages.UpstreamChanged, WorkspaceProgress.Name(first))
                 },
                 PaidReruns = reruns.Where(s => !UsesSubscription(s)).ToArray(),
                 SubscriptionReruns = reruns.Where(UsesSubscription).ToArray()
             };
         }
-
-        LlmRoute? PlannedRoute(StageName stage) => stage switch
-        {
-            StageName.Segment => updated?.Split ?? options.Split ?? settings.Split,
-            StageName.Analyze => updated?.Analyze ?? settings.Analyze,
-            StageName.Translate => route,
-            _ => null
-        };
     }
 }

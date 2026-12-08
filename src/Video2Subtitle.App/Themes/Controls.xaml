@@ -83,15 +83,18 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- 行尾的删除按钮：小而淡 -->
-    <Style x:Key="V2sRowRemoveButtonStyle" TargetType="Button" BasedOn="{StaticResource V2sQuietButtonStyle}">
+    <!-- 行尾的小图标按钮（删除、从这里重跑）：小而淡，悬停才浮起 -->
+    <Style x:Key="V2sRowIconButtonStyle" TargetType="Button" BasedOn="{StaticResource V2sQuietButtonStyle}">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{ThemeResource V2sInkTertiaryBrush}" />
+    </Style>
+
+    <Style x:Key="V2sRowRemoveButtonStyle" TargetType="Button" BasedOn="{StaticResource V2sRowIconButtonStyle}">
+        <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
 
     <!-- 字幕表格行 -->

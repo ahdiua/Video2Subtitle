@@ -31,13 +31,19 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 | `--realtime` / `--batch` / `--full-context` | 翻译方式，三选一，不写时按设置 |
 | `--no-wait` | 批量翻译提交后立即返回，下次运行时再收取结果 |
 | `--max-cost <美元>` | 本次运行的大模型费用上限，见下文「费用上限」 |
-| `--use-settings-models` | 把设置里的模型应用到这个项目并保存（项目默认沿用第一次处理时的模型） |
+| `--use-settings-models` | 已不需要，只为兼容旧脚本保留：模型默认跟随设置，见下文 |
 | `--layout` | `translation-above`、`source-above`、`translation-only` 或 `source-only` |
 | `--style` | `ass-anime` 或 `ass-default` |
 | `--format ass\|srt\|both` | 字幕格式，默认 `ass` |
 | `--out <路径>` | 字幕文件或目录，默认写在视频旁边 |
 | `--overwrite` | 允许覆盖不是本项目导出的字幕文件 |
 | `--projects-root <目录>` | 本次命令使用的项目根目录 |
+
+**模型跟随设置**：
+
+- 已完成的阶段按当时用的模型核对，设置里换了模型也不会重跑。
+- 需要执行的阶段、补译缺失行和 `retranslate`，用设置里（或 `--route` 指定）的模型。
+- 要用新模型重做已完成的阶段，加 `--from-stage`。
 
 ### 只导出：`export`
 

@@ -33,9 +33,6 @@
   <data name="AllCuesWereDeletedUseUndoToRestore" xml:space="preserve">
     <value>字幕已全部删除，可撤销恢复。</value>
   </data>
-  <data name="AllCurrentResultsCanBeReused" xml:space="preserve">
-    <value>当前结果均可复用。</value>
-  </data>
   <data name="AnalysisComplete" xml:space="preserve">
     <value>全片分析完成</value>
   </data>
@@ -62,12 +59,6 @@
   </data>
   <data name="ApplicationError" xml:space="preserve">
     <value>应用遇到错误</value>
-  </data>
-  <data name="ApplyModels" xml:space="preserve">
-    <value>应用模型</value>
-  </data>
-  <data name="ApplyModelsFromSettings" xml:space="preserve">
-    <value>应用设置中的模型</value>
   </data>
   <data name="AskVertexToCancelThisProjectSUnfinished" xml:space="preserve">
     <value>这会向 Vertex 请求取消本项目未完成的云端任务。已经处理的部分仍可能计费。</value>
@@ -716,12 +707,6 @@
   <data name="OnlyMissingItemsWillBeProcessedChargesMay" xml:space="preserve">
     <value>只处理这些缺项，可能产生费用。</value>
   </data>
-  <data name="ApplyModelsConfirmation" xml:space="preserve">
-    <value>{0}
-
-{1}
-此次只保存模型选择。</value>
-  </data>
   <data name="OpenAICompatible" xml:space="preserve">
     <value>OpenAI 兼容</value>
   </data>
@@ -890,9 +875,6 @@
   <data name="ProjectTranslation.Text" xml:space="preserve">
     <value>译文</value>
   </data>
-  <data name="ProjectUseModelsFromSettings.Content" xml:space="preserve">
-    <value>改用设置里的模型</value>
-  </data>
   <data name="ProjectVideo.Text" xml:space="preserve">
     <value>画面</value>
   </data>
@@ -904,9 +886,6 @@
   </data>
   <data name="ReadFromTheORAPIEnvironmentVariable" xml:space="preserve">
     <value>已从环境变量 OR_API 读取。</value>
-  </data>
-  <data name="ReplaceEdits" xml:space="preserve">
-    <value>{0} {1}。</value>
   </data>
   <data name="RequestTimeout" xml:space="preserve">
     <value>请求超时：{0}</value>
@@ -1391,12 +1370,6 @@
   <data name="TheProjectRootFolderIsWritable" xml:space="preserve">
     <value>项目根目录可以写入。</value>
   </data>
-  <data name="DifferentRoute" xml:space="preserve">
-    <value>设置里的{0}路由是 {1}，本项目仍用 {2}。</value>
-  </data>
-  <data name="TheSpeechModelInSettingsIsThisProject" xml:space="preserve">
-    <value>设置里的转写模型是 {0}，本项目仍用 {1}。</value>
-  </data>
   <data name="TheSubtitlesOrReferenceHaveChangedReloadTo" xml:space="preserve">
     <value>字幕或全片参考已变化，请重新载入后操作。</value>
   </data>
@@ -1558,5 +1531,26 @@
   </data>
   <data name="CompletedStagesWillUseSubscriptionQuota" xml:space="preserve">
     <value>已完成的{0}将重新执行，可能消耗 Antigravity 订阅额度。</value>
+  </data>
+  <data name="CompletedStageModelDiffers" xml:space="preserve">
+    <value>已完成的{0}用的是 {1}，之后的新请求用设置里的 {2}。</value>
+  </data>
+  <data name="RerunToReplaceCompletedResults" xml:space="preserve">
+    <value>要整体换成新模型，可在阶段列表里从该阶段重跑。</value>
+  </data>
+  <data name="RerunFromStageTitle" xml:space="preserve">
+    <value>从「{0}」重跑</value>
+  </data>
+  <data name="RerunStage" xml:space="preserve">
+    <value>重跑</value>
+  </data>
+  <data name="RerunPreservesEditedTranslations" xml:space="preserve">
+    <value>已手动修改的译文会保留。</value>
+  </data>
+  <data name="ProjectStageRerun.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>从这里重跑</value>
+  </data>
+  <data name="ProjectStageRerun.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>从这里重跑</value>
   </data>
 </root>

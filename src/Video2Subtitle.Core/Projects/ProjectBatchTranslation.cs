@@ -4,6 +4,7 @@ using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
+using Video2Subtitle.Core.Workspace;
 
 namespace Video2Subtitle.Core.Projects;
 
@@ -49,9 +50,8 @@ public sealed partial class ProjectTranslation
         async Task<BatchTranslationResult> StepAsync()
         {
             var project = await store.ReadSegmentedAsync(file, paths, ct);
-            var route = routeOverride ?? project.Options.Translate;
-            settings.OpenAiCompatible.CheckIdentity(route);
-            settings.OpenAiCompatible.CheckIdentity(project.Options.Analyze);
+            var recorded = project.Options.Translate;
+            var request = ProjectRoutes.Request(settings, StageName.Translate, routeOverride);
             var timing = project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
             string folder = Path.Combine(paths.DirectoryPath, "batch");
             var states = await ReadRunsAsync(folder, ct);
@@ -59,14 +59,17 @@ public sealed partial class ProjectTranslation
             if (resumeMissing && states.Length == 0)
                 throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : Messages.NoVBatchHistoryIsAvailableToResume);
             var outstanding = states.Where(s => IsOutstanding(s.Run)).ToArray();
-            if (!force && !resumeMissing && outstanding.Length == 0 && File.Exists(paths.Bible) &&
+            var batch = ProjectOverview.BatchCollection(project, outstanding);
+            bool collecting = waitingHash != null || batch.Waiting;
+            var route = collecting ? batch.ReceiptRoute ?? recorded : request;
+            if (!force && !resumeMissing && !collecting && outstanding.Length == 0 && File.Exists(paths.Bible) &&
                 project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done)
             {
                 var savedCues = await store.ReadCuesAsync(project, ct);
                 var savedBible = await store.ReadBibleAsync(project, ct);
                 var (_, _, analysisHash) = ProjectAnalysis.Inputs(project.Options.TargetLanguage, savedCues, project.Options.Analyze);
                 if (project.PendingBibleHash == null && ProjectAnalysis.InspectExisting(project, savedBible, ref analysisHash, out _) &&
-                    await MatchesInputsAsync(project, paths, savedCues, savedBible, route, timing, true, ct))
+                    await MatchesInputsAsync(project, paths, savedCues, savedBible, recorded, timing, true, ct))
                 {
                     if (savedCues.Any(IsMissing))
                     {
@@ -138,6 +141,7 @@ public sealed partial class ProjectTranslation
                     done.InputHash != fingerprint || cues.Any(IsMissing))
                 {
                     cues = await WriteResultsAsync(project, cues, legacyResult, options, chinese, ct);
+                    project.Options = ProjectRoutes.Record(project.Options, StageName.Translate, route);
                     project.InvalidateAfter(StageName.Translate);
                     project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, fingerprint)
                     { TranslationInputHash = CompletionHash(project, cues, bible, route, timing) };
@@ -220,6 +224,7 @@ public sealed partial class ProjectTranslation
             }
             if (stage?.Status != StageStatus.Running || stage.InputHash != writeHash)
             {
+                if (!collecting) project.Options = ProjectRoutes.Record(project.Options, StageName.Translate, route);
                 project.InvalidateAfter(StageName.Translate);
                 await SetStage(StageStatus.Running);
             }
@@ -244,6 +249,12 @@ public sealed partial class ProjectTranslation
                 }
                 if (advance != BatchAdvance.Ready) return new(job, null, active.Discarded, false);
                 var committed = await WriteResultsAsync(project, cues, active, options, chinese, ct);
+                if (project.Options.Translate != route)
+                {
+                    // 先修正旧清单，保证收据标为已收回后仍能恢复写回。
+                    project.Options = ProjectRoutes.Record(project.Options, StageName.Translate, route);
+                    await store.SaveLockedAsync(project, CancellationToken.None);
+                }
                 active.Committed = true;
                 active.AppliedCloudHash = Identity(committed);
                 await Save();

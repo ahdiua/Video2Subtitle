@@ -180,7 +180,7 @@ public sealed class ProjectSegmentationTests : IAsyncLifetime
         using var http = new HttpClient(handler);
         var injected = new VertexGeminiClient(settings, new(false, Paths), http,
             (_, _, _) => Task.FromResult(new LlmEndpoint(new("https://example.invalid"), "test")));
-        var operation = new ProjectSegmentation(store, settings, injected);
+        var operation = new ProjectSegmentation(store, settings with { Split = LlmRoute.SplitDefault }, injected);
         await Assert.ThrowsAsync<LlmBudgetException>(() =>
             operation.RunAsync(Video, null, false, SplitFormat.Ids, false, Ct, budget: new(0)));
         Assert.Equal(0, handler.Calls);

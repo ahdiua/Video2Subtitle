@@ -280,7 +280,7 @@ public sealed partial class LlmClientTests
     }
 
     [Fact]
-    public async Task UnknownOrDifferentPinnedEndpointRejectsBeforeHttp()
+    public async Task UnknownOrDifferentRequestEndpointRejectsBeforeHttp()
     {
         var current = CompatibleEndpoint with { BaseUrl = "https://current.invalid/v1" };
         var handler = new Handler((_, _) => Task.FromResult(Reply(ChatResponse())));
@@ -292,7 +292,7 @@ public sealed partial class LlmClientTests
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(router, request));
             Assert.Contains(id ?? "身份未知", ex.Message);
             Assert.Contains(current.Identity!, ex.Message);
-            Assert.Contains("在项目页采用设置中的模型", ex.Message);
+            Assert.Contains("在设置里重新选择这条路由的模型", ex.Message);
         }
         Assert.Equal(0, handler.Count);
     }

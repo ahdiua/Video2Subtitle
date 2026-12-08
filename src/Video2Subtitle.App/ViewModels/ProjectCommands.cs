@@ -33,6 +33,7 @@ public sealed partial class ProjectViewModel
     private int filmVersion, recentVersion;
     private CancellationTokenSource? planning;
     private RunPlan? plan;
+    private Task? processing;
     private string[] outputs = [];
     private string recentRoot = "";
 
@@ -42,7 +43,14 @@ public sealed partial class ProjectViewModel
     {
         (this.settings, this.session, this.host) = (settings, session, host);
         foreach (var stage in Enum.GetValues<StageName>())
-            Stages.Add(new() { Index = (int)stage + 1, Name = WorkspaceProgress.Name(stage) });
+        {
+            var item = new StageItemViewModel
+            {
+                Stage = stage, Index = (int)stage + 1, Name = WorkspaceProgress.Name(stage),
+                RerunCommand = new AsyncRelayCommand(() => RerunAsync(stage), () => CanRerun(stage))
+            };
+            Stages.Add(item);
+        }
         settings.Changed += SettingsChanged;
         host.RunningChanged += _ => CommandsChanged();
         settings.ClosingChanged += _ => CommandsChanged();
@@ -104,11 +112,13 @@ public sealed partial class ProjectViewModel
     }
     private bool CanOpen() => settings?.IsClosing != true && host?.Active == null && !opening && !IsRunning && !managing;
     private bool CanStart() => settings != null && CanOpen() && HasProject && ValidOptions && plan != null && settings.RunErrorFor(session!.Project!.Options, plan).Length == 0;
+    private bool CanRerun(StageName stage) => settings is { RunError.Length: 0 } && CanOpen() && HasProject &&
+        ValidOptions && !batchPending && Stages[(int)stage].IsRerunnable;
     private bool CanAbandon() => settings?.IsClosing != true && !opening && !managing && (IsRunning ? waitingSince.HasValue : batchPending);
     private void CommandsChanged()
     {
         StartCommand.NotifyCanExecuteChanged();
-        UseSettingsModelsCommand.NotifyCanExecuteChanged();
+        foreach (var item in Stages) item.RerunCommand.NotifyCanExecuteChanged();
         OpenVideoCommand.NotifyCanExecuteChanged();
         GoHomeCommand.NotifyCanExecuteChanged();
         AbandonBatchCommand.NotifyCanExecuteChanged();
@@ -215,7 +225,8 @@ public sealed partial class ProjectViewModel
         plan = null;
         CommandsChanged();
         var s = settings!.Current;
-        ShowModels(session.Project!.Options, s);
+        SttModelText = s.Stt.Model;
+        LlmModelText = RouteName(s.Translate);
         AudioText = AudioTracks.ElementAtOrDefault(AudioTrackIndex) ?? AppText.Get("NoAvailableAudioTracks");
         var paths = session.Paths!;
         var planner = new RunPlanner(session.Store!, s);
@@ -239,11 +250,8 @@ public sealed partial class ProjectViewModel
             else if (!preserveError) ErrorText = runError.Length > 0 ? AppText.Format("CheckYourSettingsFirst", runError) :
                 AudioTracks.Length == 0 ? AppText.Get("ThisVideoHasNoAvailableAudioTrackChoose") : "";
             ApplyFilm(overview);
-            if (overview.Project != null)
-            {
-                session.Refresh(overview.Project);
-                ShowModels(overview.Project.Options, s);
-            }
+            if (overview.Project != null) session.Refresh(overview.Project);
+            ShowModelDifferences(overview, s);
             HasCloudJob = batchPending = overview.HasPendingBatch;
             initialCost = overview.KnownCost;
             CostText = WorkspaceProgress.Cost(initialCost);
@@ -251,6 +259,7 @@ public sealed partial class ProjectViewModel
             {
                 var item = Stages[(int)stage.Stage];
                 item.State = Visual(stage.State);
+                item.IsRerunnable = stage.State == WorkspaceStageState.Done && stage.Stage >= StageName.Transcribe;
                 item.Progress = stage.State == WorkspaceStageState.Done ? 1 : 0;
                 item.Detail = stage.State switch
                 {
@@ -296,19 +305,24 @@ public sealed partial class ProjectViewModel
             AppText.Format("Endpoint", route.Endpoint ?? AppText.Get("UnknownIdentity")) : "",
             route.Temperature == null ? "" : AppText.Format("Temperature", route.Temperature));
 
-    private void ShowModels(ProjectOptions project, AppSettings defaults)
+    private void ShowModelDifferences(ProjectOverview overview, AppSettings current)
     {
-        SttModelText = project.Stt.Model;
-        LlmModelText = RouteName(project.Translate);
-        List<string> differences = [];
-        if (project.Stt != defaults.Stt) differences.Add(AppText.Format("TheSpeechModelInSettingsIsThisProject", defaults.Stt.Model, project.Stt.Model));
-        foreach (var (purpose, saved, current) in new[] { (AppText.Get("Segment"), project.Split, defaults.Split),
-            (AppText.Get("Analyze"), project.Analyze, defaults.Analyze), (AppText.Get("Translate"), project.Translate, defaults.Translate) })
-            if (saved != current) differences.Add(AppText.Format("DifferentRoute", purpose, RouteName(current), RouteName(saved)));
-        ModelsDifferText = string.Join(Environment.NewLine, differences);
+        var differences = overview.CompletedModelDifferences(current);
+        if (differences.Length == 0) { ModelsDifferText = ""; return; }
+        var recorded = overview.Project!.Options;
+        ModelsDifferText = string.Join(Environment.NewLine, differences.Select(stage =>
+        {
+            (string saved, string next) = stage switch
+            {
+                StageName.Transcribe => (recorded.Stt.Model, current.Stt.Model),
+                StageName.Segment => (RouteName(recorded.Split), RouteName(current.Split)),
+                StageName.Analyze => (RouteName(recorded.Analyze), RouteName(current.Analyze)),
+                _ => (RouteName(recorded.Translate), RouteName(current.Translate))
+            };
+            return AppText.Format("CompletedStageModelDiffers", WorkspaceProgress.Name(stage), saved, next);
+        }).Append(AppText.Get("RerunToReplaceCompletedResults")));
     }
 
-    private bool CanUseModels() => settings != null && CanOpen() && HasProject && ValidOptions && ModelsDifferText.Length > 0;
     private static string StageNames(StageName[] stages) => string.Join(AppText.Get("ListSeparator"), stages.Select(WorkspaceProgress.Name));
 
     private static string RerunCostHint(RunPlan plan)
@@ -324,38 +338,49 @@ public sealed partial class ProjectViewModel
         return string.Join(" ", messages);
     }
 
-    [RelayCommand(CanExecute = nameof(CanUseModels))]
-    private async Task UseSettingsModelsAsync()
+    private async Task RerunAsync(StageName stage)
     {
-        if (!CanUseModels()) return;
-        managing = true;
-        CommandsChanged();
+        if (!CanRerun(stage)) return;
         try
         {
+            if (!await FlushEditorAsync() || !CanRerun(stage)) return;
             var s = settings!.Current;
-            if (session?.FlushEditor != null) await session.FlushEditor(CancellationToken.None);
+            string video = FilePath;
             var planner = new RunPlanner(session!.Store!, s);
-            var options = Options() with { UseSettingsModels = true };
-            var next = await Task.Run(() => planner.PlanAsync(FilePath, options, CancellationToken.None));
-            string steps = next.Stages.Length == 0 ? AppText.Get("AllCurrentResultsCanBeReused") : AppText.Format("StagesToRun", StageNames(next.Stages));
-            string costs = RerunCostHint(next);
-            if (costs.Length > 0 || next.ReplacedEditCount > 0) steps = AppText.Format("ReplaceEdits", steps, next.RerunReason);
-            if (costs.Length > 0) steps += " " + costs;
-            if (await DesktopDialogs.ShowAsync(AppText.Get("ApplyModelsFromSettings"), AppText.Format("ApplyModelsConfirmation", ModelsDifferText, steps), AppText.Get("ApplyModels")) &&
-                !settings.IsClosing && settings.Current == s)
-                await Task.Run(() => planner.ApplySettingsModelsAsync(FilePath, options, next, CancellationToken.None));
+            var options = Options() with { FromStage = stage };
+            var reviewed = await Task.Run(() => planner.PlanAsync(video, options, CancellationToken.None));
+            bool CanRunReviewed() => CanRerun(stage) && video == FilePath && settings.Current == s &&
+                options == (Options() with { FromStage = stage });
+            if (!CanRunReviewed()) return;
+            string error = settings.RunErrorFor(session.Project!.Options, reviewed);
+            if (error.Length > 0) { Fail(error); return; }
+            List<string> details = [AppText.Format("StagesToRun", StageNames(reviewed.Stages))];
+            var costs = RerunCostHint(reviewed);
+            if (costs.Length > 0) details.Add(costs);
+            if (reviewed.ReplacedEditCount > 0) details.Add(reviewed.RerunReason);
+            if (reviewed.Stages.Contains(StageName.Translate) && !reviewed.Stages.Contains(StageName.Segment))
+                details.Add(AppText.Get("RerunPreservesEditedTranslations"));
+            bool accepted = await DesktopDialogs.ShowAsync(AppText.Format("RerunFromStageTitle", WorkspaceProgress.Name(stage)),
+                string.Join(Environment.NewLine, details), AppText.Get("RerunStage"));
+            if (accepted && CanRunReviewed()) await RunReviewedAsync(s, options, reviewed);
         }
         catch (Exception ex) { Fail(ex); }
-        finally { managing = false; await RefreshPlanAsync(preserveError: true); }
+    }
+
+    private async Task<bool> FlushEditorAsync()
+    {
+        try
+        {
+            if (session?.FlushEditor != null) await session.FlushEditor(CancellationToken.None);
+            return true;
+        }
+        catch (Exception ex) { Fail(ex); return false; }
     }
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync()
     {
-        if (!CanStart()) return;
-        try { if (session?.FlushEditor != null) await session.FlushEditor(CancellationToken.None); }
-        catch (Exception ex) { Fail(ex); return; }
-        if (!CanStart()) return;
+        if (!CanStart() || !await FlushEditorAsync() || !CanStart()) return;
         var options = Options();
         var reviewed = plan!;
         if (reviewed.PaidReruns.Length > 0 || reviewed.SubscriptionReruns.Length > 0 || reviewed.ReplacedEditCount > 0)
@@ -364,9 +389,19 @@ public sealed partial class ProjectViewModel
             bool accepted = await DesktopDialogs.ShowAsync(AppText.Get("RunAgain"), AppText.Format("ConfirmRerunMessage", reviewed.RerunReason, work), AppText.Get("Continue"));
             if (!accepted || !CanStart() || reviewed != plan || options != Options()) return;
         }
+        await RunReviewedAsync(settings!.Current, options, reviewed);
+    }
+
+    private async Task RunReviewedAsync(AppSettings snapshot, PipelineOptions options, RunPlan reviewed)
+    {
+        try { await (processing = RunProjectAsync(snapshot, options, reviewed)); }
+        finally { processing = null; }
+    }
+
+    private async Task RunProjectAsync(AppSettings s, PipelineOptions options, RunPlan reviewed)
+    {
         IsRunning = true;
         CommandsChanged();
-        var s = settings!.Current;
         ErrorText = "";
         RunCostText = WorkspaceProgress.RunCost(0);
         SetOutputs([]);
@@ -410,11 +445,13 @@ public sealed partial class ProjectViewModel
             {
                 var item = Stages[(int)stopped.Value];
                 item.State = StageVisualState.Stopped;
+                item.IsRerunnable = false;
                 item.Detail = AppText.Get("Stopped");
             }
             if (failed is { } stage)
             {
                 Stages[(int)stage].State = StageVisualState.Failed;
+                Stages[(int)stage].IsRerunnable = false;
                 Stages[(int)stage].Detail = ErrorText;
             }
             waitingSince = null;
@@ -492,7 +529,7 @@ public sealed partial class ProjectViewModel
         try
         {
             if (!await DesktopDialogs.ShowAsync(AppText.Get("CancelCloudBatchJob"), AppText.Get("AskVertexToCancelThisProjectSUnfinished"), AppText.Get("CancelCloudJob")) || settings!.IsClosing) return;
-            if (IsRunning && StartCommand.ExecutionTask is { } local)
+            if (IsRunning && processing is { } local)
             {
                 host!.Cancel();
                 await local;

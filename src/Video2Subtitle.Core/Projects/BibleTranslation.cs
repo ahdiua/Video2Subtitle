@@ -62,7 +62,7 @@ public sealed partial class ProjectTranslation
         string correlation = attempt.RunId.ToString("N");
         var staging = new TranslationBatchCache(Path.Combine(paths.DirectoryPath, "translate", "bible", correlation), []);
         var result = ids.Length == 0 ? new RetranslationResult(initial.Cues, 0, 0, []) :
-            await TranslateIdsAsync(initial.Project, initial.Cues, initial.Bible!, initial.Project.Options.Translate, ids, feedback,
+            await TranslateIdsAsync(initial.Project, initial.Cues, initial.Bible!, ProjectRoutes.Request(settings, StageName.Translate), ids, feedback,
                 budget, correlation, false, progress, staging, ct);
         ct.ThrowIfCancellationRequested();
         using var manifest = ProjectStore.Lock(paths);

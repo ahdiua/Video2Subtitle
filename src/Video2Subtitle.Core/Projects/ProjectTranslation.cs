@@ -6,6 +6,7 @@ using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Translation;
+using Video2Subtitle.Core.Workspace;
 
 namespace Video2Subtitle.Core.Projects;
 
@@ -52,9 +53,9 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         var paths = store.GetPaths(file.FullName, file.Length);
         using var lease = ProjectStore.Lock(paths);
         var project = await store.ReadSegmentedAsync(file, paths, ct);
-        var route = routeOverride ?? project.Options.Translate;
-        route.ValidateServiceTier();
-        settings.OpenAiCompatible.CheckIdentity(route);
+        if (!evaluation && await ProjectOverview.HasBatchAsync(paths, project, ct))
+            throw new InvalidOperationException(Messages.CollectOrCancelTheExistingBatchJobFirst);
+        var route = ProjectRoutes.Request(settings, StageName.Translate, routeOverride);
         var cues = await store.ReadCuesAsync(project, ct);
         if (cues.Select(c => c.Id).Distinct().Count() != cues.Length)
             throw new InvalidDataException(Messages.TheSubtitlesContainDuplicateIDs);
@@ -77,7 +78,11 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         var llm = client ?? new LlmRouter(settings, logPaths);
         await using var callLog = LlmProgress.Start(settings, logProgress, logPaths.Llm, LlmPurpose.Translate, correlationPrefix);
         // 评测使用固定 bible。缺失时只在内存里分析，预算与翻译共享。
-        void CheckRoute() => settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
+        void CheckRoute()
+        {
+            route.ValidateServiceTier();
+            settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
+        }
         var analysis = new ProjectAnalysis(store, settings, llm) { BeforeGeneration = CheckRoute, LogProgress = logProgress };
         FilmBible bible = evaluation && File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) :
             (await analysis.RunLockedAsync(project, paths, cues, false, evaluation,
@@ -91,7 +96,7 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
         string system = Render(template);
         var inputs = Inputs(cues, route, system, options, normalize);
         string hash = TranslationText.Hash(inputs, TranslationJson.Default.TranslationInputs);
-        if (!evaluation && !force && await MatchesInputsAsync(project, paths, cues, bible, route, options, false, ct))
+        if (!evaluation && !force && await MatchesInputsAsync(project, paths, cues, bible, project.Options.Translate, options, false, ct))
         {
             if (!cues.Any(IsMissing)) return new(cues, [], true);
             CheckRoute();
@@ -99,7 +104,11 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             return new(fill.Cues, fill.Batches, false);
         }
         CheckRoute();
-        if (force && !evaluation) project.TranslationCacheGeneration = Guid.NewGuid();
+        if (force && !evaluation)
+        {
+            project.TranslationCacheGeneration = Guid.NewGuid();
+            project.EditorCacheFallback = null;
+        }
         TranslationBatchCache? cache = null;
         if (!evaluation)
         {
@@ -108,13 +117,21 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
                 string path = Path.Combine(paths.DirectoryPath, "translate", key, project.TranslationCacheGeneration.ToString("N"));
                 return fullContext ? Path.Combine(path, "full-context") : path;
             }
-            // 仅兼容 1e.1 的空值提示；仍须逐一匹配输入、路由、参考、版本及每批的实际上下文。
+            // 1e.1 的空值提示用旧目录键查找，批次仍须匹配实际内容。
             string old = template.Replace("没有识别错误时 src_fix 为 null。", "其余只返回 id 和 zh，或将 src_fix 设为 null。");
             var previous = new[] { "\n", "\r\n" }.Select(eol => inputs with
                 { Version = 2, PromptHash = TranslationText.Hash(Render(old.ReplaceLineEndings(eol))) })
                 .Select(v => DirectoryFor(TranslationText.Hash(v, TranslationJson.Default.TranslationInputs))).Where(Directory.Exists).ToArray();
-            if (!force && project.EditorCacheFallback is { } fallback && fallback.DestinationHash == hash)
-                previous = [.. previous, .. fallback.SourceHashes.Where(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)).Select(DirectoryFor)];
+            string[] SourcesFor(string key) => project.EditorCacheFallback is { } fallback && fallback.DestinationHash == key
+                ? fallback.SourceHashes : [];
+            if (!force && project.Stages.GetValueOrDefault(StageName.Translate) is
+                { Status: not StageStatus.Done, InputHash: { Length: 64 } prior } &&
+                prior != hash && prior.All(char.IsAsciiHexDigit))
+            {
+                // 和 Running 一起保存来源，换模型后再次中断也能找回尚未迁入新目录的批次。
+                project.EditorCacheFallback = new(hash, [.. SourcesFor(hash).Prepend(prior).Concat(SourcesFor(prior)).Distinct()]);
+            }
+            previous = [.. previous, .. SourcesFor(hash).Where(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)).Select(DirectoryFor)];
             cache = new(DirectoryFor(hash), previous);
         }
         async Task<TranslationResult> Generate(CancellationToken token)
@@ -163,6 +180,6 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             }
             return new(cues, batches, false);
         }
-        return evaluation ? await Generate(ct) : await store.RunStageAsync(project, StageName.Translate, hash, Generate, ct);
+        return evaluation ? await Generate(ct) : await store.RunStageAsync(project, StageName.Translate, hash, Generate, ct, route);
     }
 }

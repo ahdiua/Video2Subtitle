@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.App.Controls;
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Editing;
@@ -44,17 +45,20 @@ internal static class SampleData
             new(1_065_000, 1_236_000),
         ];
 
-        vm.Stages.Add(new() { Index = 1, Name = AppText.Get("ExtractAudio"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleExtractDuration") });
-        vm.Stages.Add(new() { Index = 2, Name = AppText.Get("DetectSpeech"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SegmentsSec") });
-        vm.Stages.Add(new() { Index = 3, Name = AppText.Get("Transcribe"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("ChunksSec") });
-        vm.Stages.Add(new() { Index = 4, Name = AppText.Get("Segment"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("Cues") });
-        vm.Stages.Add(new() { Index = 5, Name = AppText.Get("Analyze"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleAnalysisCounts") });
-        vm.Stages.Add(new() { Index = 6, Name = AppText.Get("Translate"), State = StageVisualState.Running, Progress = 0.62, Detail = AppText.Get("Batches") });
-        vm.Stages.Add(new() { Index = 7, Name = AppText.Get("Export"), State = StageVisualState.Pending, Progress = 0, Detail = "" });
+        var rerun = new AsyncRelayCommand(() => Task.CompletedTask, () => false);
+        vm.Stages.Add(new() { Index = 1, Stage = StageName.Extract, RerunCommand = rerun, Name = AppText.Get("ExtractAudio"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleExtractDuration") });
+        vm.Stages.Add(new() { Index = 2, Stage = StageName.Vad, RerunCommand = rerun, Name = AppText.Get("DetectSpeech"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SegmentsSec") });
+        vm.Stages.Add(new() { Index = 3, Stage = StageName.Transcribe, RerunCommand = rerun, IsRerunnable = true, Name = AppText.Get("Transcribe"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("ChunksSec") });
+        vm.Stages.Add(new() { Index = 4, Stage = StageName.Segment, RerunCommand = rerun, IsRerunnable = true, Name = AppText.Get("Segment"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("Cues") });
+        vm.Stages.Add(new() { Index = 5, Stage = StageName.Analyze, RerunCommand = rerun, IsRerunnable = true, Name = AppText.Get("Analyze"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleAnalysisCounts") });
+        vm.Stages.Add(new() { Index = 6, Stage = StageName.Translate, RerunCommand = rerun, Name = AppText.Get("Translate"), State = StageVisualState.Running, Progress = 0.62, Detail = AppText.Get("Batches") });
+        vm.Stages.Add(new() { Index = 7, Stage = StageName.Export, RerunCommand = rerun, Name = AppText.Get("Export"), State = StageVisualState.Pending, Progress = 0, Detail = "" });
 
         vm.AudioTracks = [AppText.Get("JapaneseAACStereo")];
         vm.SttModelText = "MAI-Transcribe 2.5";
         vm.LlmModelText = "Gemini 4 Argon";
+        vm.ModelsDifferText = AppText.Format("CompletedStageModelDiffers", AppText.Get("Analyze"), "Gemini 4 Argon", "Gemini 4 Hydrogen")
+            + Environment.NewLine + AppText.Get("RerunToReplaceCompletedResults");
         vm.IsRunning = true;
         vm.ElapsedText = "2:47";
         vm.CostText = "$0.31";

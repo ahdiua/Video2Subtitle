@@ -68,9 +68,10 @@ internal static class TranslationCommands
     {
         public void Report(Video2Subtitle.Core.Pipeline.PipelineProgress value) => Console.WriteLine(value.Message);
     }
-    internal static Command Translate(SettingsStore? settingsStore = null) => Create(analyze: false, settingsStore);
+    internal static Command Translate(SettingsStore? settingsStore = null, ILlmClient? client = null) =>
+        Create(analyze: false, settingsStore, client);
 
-    private static Command Create(bool analyze, SettingsStore? settingsStore = null)
+    private static Command Create(bool analyze, SettingsStore? settingsStore = null, ILlmClient? client = null)
     {
         var video = new Argument<string>("video");
         var force = new Option<bool>("--force") { Description = analyze ? "重新生成全片参考，包括人工编辑的内容" : "重译自动译文，保留已编辑译文" };
@@ -125,7 +126,7 @@ internal static class TranslationCommands
                 }
                 else
                 {
-                    var service = new ProjectTranslation(store, settings);
+                    var service = new ProjectTranslation(store, settings, client);
                     if (useBatch)
                     {
                         var result = r.GetValue(resume)

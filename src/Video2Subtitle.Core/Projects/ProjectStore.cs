@@ -163,8 +163,9 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     }
 
     internal async Task<T> RunStageAsync<T>(Project project, StageName stage, string inputHash,
-        Func<CancellationToken, Task<T>> run, CancellationToken ct)
+        Func<CancellationToken, Task<T>> run, CancellationToken ct, LlmRoute? route = null)
     {
+        if (route != null) project.Options = ProjectRoutes.Record(project.Options, stage, route);
         project.InvalidateAfter(stage);
         project.Stages[stage] = new(StageStatus.Running, DateTimeOffset.UtcNow, inputHash);
         await SaveLockedAsync(project, ct);

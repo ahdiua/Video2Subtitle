@@ -92,7 +92,9 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
     public Task<PipelineResult> RunAsync(ProjectSession session, AppSettings settings, PipelineOptions options,
         RunPlan reviewed, IProgress<PipelineProgress> progress, CancellationToken ct)
     {
-        if (workspace?.CheckRun(session.Project?.Options ?? new(), reviewed) is { Message.Length: > 0 } error)
+        var recorded = session.Project?.Options ?? new();
+        if ((workspace?.CheckRun(recorded, reviewed) ?? WorkspaceSettings.KeyErrorFor(settings, recorded, reviewed))
+            is { Message.Length: > 0 } error)
             throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
         var video = session.Video ?? throw new InvalidOperationException(Messages.OpenAVideoFirst);
         if (reviewed.First is null or StageName.Export)

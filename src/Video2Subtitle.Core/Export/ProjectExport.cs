@@ -58,8 +58,14 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             reviewed.CuesHash == null || reviewed.CuesHash != current.CuesHash)
             throw new InvalidOperationException(RunPlan.ChangedMessage);
         var project = await store.ReadSegmentedAsync(file, paths, ct);
-        project.Options = ProjectStages.EffectiveOptions(project, options, settings);
-        return await ExportLockedAsync(project, options.Export ?? new(), true, reviewed.CuesHash, ct);
+        project.Options = ProjectStages.EffectiveOptions(project, options);
+        var result = await ExportLockedAsync(project, options.Export ?? new(), true, reviewed.CuesHash, ct);
+        if (project.ForcedRun != null)
+        {
+            project.ForcedRun = null;
+            await store.SaveLockedAsync(project, CancellationToken.None);
+        }
+        return result;
     }
 
     private async Task<ExportResult> ExportLockedAsync(Project project, ExportOptions options, bool force, string? reviewedCues, CancellationToken ct)

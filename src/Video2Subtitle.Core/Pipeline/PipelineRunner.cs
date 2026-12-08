@@ -18,8 +18,6 @@ public sealed record PipelineOptions(Preset? Preset = null, string? SourceLangua
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LlmRoute? Split { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    public bool UseSettingsModels { get; init; }
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool FullContext { get; init; }
 }
 public enum PipelineEvent { Started, Progress, Ended, Log }
@@ -37,6 +35,7 @@ public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary
 
 internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
 {
+    public TranslationMode Mode { get; set; } = Mode;
     internal IProgress<PipelineProgress>? LogProgress { get; init; }
     internal string? TranslatedCuesHash { get; set; }
     internal string? OptionsHash { get; set; }
@@ -106,7 +105,7 @@ public sealed class PipelineRunner
                 if (force) await services.SaveCheckpointAsync(run, stage, true, ct);
                 var result = await services.ExecuteAsync(stage, run, force, Report, ct);
                 // 等待中的 Translate 仍须正常收集；已经发起过的强制工作无需再次发起。
-                if (options.FromStage.HasValue && (force || stage == StageName.Export || stage == StageName.Translate && !result.Waiting))
+                if (stage == StageName.Export || options.FromStage.HasValue && (force || stage == StageName.Translate && !result.Waiting))
                     await services.SaveCheckpointAsync(run, stage == StageName.Export ? null : stage + 1, false, CancellationToken.None);
                 otherCost += result.OtherCost;
                 currentCost = 0;

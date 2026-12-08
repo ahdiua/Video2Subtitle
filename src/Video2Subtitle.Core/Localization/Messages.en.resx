@@ -729,9 +729,6 @@
   <data name="BatchBudgetExceeded" xml:space="preserve">
     <value>Round {0} would cost an estimated ${1:F6}. Including previous costs, this exceeds the ${2} budget. Submission stopped.</value>
   </data>
-  <data name="RouteUsesEndpointTheCurrentEndpointIsApply" xml:space="preserve">
-    <value>Route {0} uses endpoint {1}. The current endpoint is {2}. Apply the models from Settings on the Project page or switch back to the original endpoint.</value>
-  </data>
   <data name="Run" xml:space="preserve">
     <value>run {0}</value>
   </data>
@@ -1463,5 +1460,11 @@
   </data>
   <data name="LlmLogRetryAndFailureCount" xml:space="preserve">
     <value> (retries: {0:N0}, failures: {1:N0})</value>
+  </data>
+  <data name="RerunFromRequestedStage" xml:space="preserve">
+    <value>Rerun from {0} as requested</value>
+  </data>
+  <data name="RequestRouteEndpointMismatch" xml:space="preserve">
+    <value>Route {0} uses endpoint {1}, which differs from the current endpoint {2}. Select the model for this route again in Settings, or switch back to the original endpoint.</value>
   </data>
 </root>

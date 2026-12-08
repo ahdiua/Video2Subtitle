@@ -120,9 +120,9 @@ public sealed record OpenAiEndpointSettings
     internal void CheckIdentity(LlmRoute route)
     {
         if (route.Provider != LlmProvider.OpenAiCompatible) return;
-        if (BaseUrlError != null) throw new ArgumentException(BaseUrlError);
-        if (route.Endpoint == null || route.Endpoint != Identity)
-            throw new InvalidOperationException(UiCulture.Format(Messages.RouteUsesEndpointTheCurrentEndpointIsApply, route, route.Endpoint ?? Messages.UnknownIdentity, Identity ?? Messages.NotConfigured));
+        if (Identity is not { } identity) throw new ArgumentException(BaseUrlError ?? Messages.EnterTheBaseUrlForTheOpenAICompatibleEndpoint);
+        if (route.Endpoint != identity)
+            throw new InvalidOperationException(UiCulture.Format(Messages.RequestRouteEndpointMismatch, route, route.Endpoint ?? Messages.UnknownIdentity, identity));
     }
 
     public void CheckRoute(LlmRoute? route, bool limited)

@@ -1,6 +1,7 @@
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Pipeline;
+using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Workspace;
@@ -29,27 +30,30 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
 
     internal static (string Message, PipelineFailure Failure) KeyErrorFor(AppSettings settings, ProjectOptions options, RunPlan plan)
     {
+        options = plan.PlannedOptions ?? options;
         foreach (var stage in plan.Stages)
         {
-            var provider = StageProvider(options, stage);
+            var route = stage is >= StageName.Segment and <= StageName.Translate ? ProjectRoutes.ForStage(options, stage) : null;
+            var provider = stage == StageName.Transcribe ? LlmProvider.OpenRouter : route?.Provider;
             if (provider == LlmProvider.OpenRouter && !SettingsChecks.HasKey(settings.OpenRouterKeyRef))
                 return (UiCulture.Format(Messages.OpenRouterKeyUnavailable, SettingsChecks.Key(settings.OpenRouterKeyRef)), PipelineFailure.OpenRouterKey);
             if (provider == LlmProvider.AiStudio && !SettingsChecks.HasKey(settings.AiStudio.ApiKey))
                 return (UiCulture.Format(Messages.AiStudioKeyUnavailable, SettingsChecks.Key(settings.AiStudio.ApiKey)), PipelineFailure.AiStudioKey);
-            if (provider == LlmProvider.OpenAiCompatible && settings.OpenAiCompatible.Identity == null)
-                return (settings.OpenAiCompatible.BaseUrlError ?? Messages.EnterTheBaseUrlForTheOpenAICompatibleEndpoint, PipelineFailure.None);
+            if (provider == LlmProvider.OpenAiCompatible)
+            {
+                var endpoint = settings.OpenAiCompatible;
+                if (endpoint.Identity == null)
+                    return (endpoint.BaseUrlError ?? Messages.EnterTheBaseUrlForTheOpenAICompatibleEndpoint, PipelineFailure.None);
+                try { endpoint.CheckIdentity(route!); _ = endpoint.Token(); }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+                { return (ex.Message, PipelineErrors.Classify(ex)); }
+            }
             if (provider == LlmProvider.Antigravity && !File.Exists(new ToolLocator(settings).Find("agy")))
                 return (Messages.AntigravityNotFound, PipelineFailure.None);
         }
         return ("", PipelineFailure.None);
     }
 
-    internal static LlmProvider? StageProvider(ProjectOptions options, StageName stage) => stage switch
-    {
-        StageName.Transcribe => LlmProvider.OpenRouter, StageName.Segment => options.Split.Provider,
-        StageName.Analyze => options.Analyze.Provider, StageName.Translate => options.Translate.Provider,
-        _ => null
-    };
     private readonly SemaphoreSlim writer = new(1);
     private CancellationTokenSource? debounce;
     private AppSettings saved = initial;

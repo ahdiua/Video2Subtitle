@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Segmentation;
+using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
 using Xunit;
 
@@ -219,10 +222,23 @@ public sealed partial class ProjectTranslationTests
     {
         await WriteCues(2);
         await store.WriteBibleAsync(project, Bible, Ct);
+        var config = BatchSettings;
+        string audio = ProjectExtraction.InputHash(project, project.Options.AudioIndex);
+        string vadHash = ProjectTranscription.VadHash(audio, new());
+        var vad = new VadResult(0, SileroVad.FrameMs, [], []);
+        await File.WriteAllBytesAsync(Paths.Audio, [1], Ct);
+        await AtomicJson.WriteAsync(Paths.Vad, vad, SttJsonContext.Default.VadResult, Ct);
+        await store.WriteTokensAsync(project, [], Ct);
+        var split = ProjectSegmentation.Inputs([], vad, config.Anime, LlmSplitter.LoadPrompt(SplitFormat.Ids),
+            project.Options.Split, SplitFormat.Ids, [], project.Media);
+        foreach (var (stage, hash) in new[] { (StageName.Extract, audio), (StageName.Vad, vadHash),
+            (StageName.Transcribe, ProjectTranscription.SttInputs(project, config, vadHash, new()).Hash),
+            (StageName.Segment, ProjectSegmentation.InputHash(split)) })
+            project.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
+        await store.SaveAsync(project, Ct);
         var fake = new LlmSplitterTests.Fake(Answer);
         var cloud = new BatchHandler();
         using var http = new HttpClient(cloud);
-        var config = BatchSettings;
         var options = new PipelineOptions(FromStage: StageName.Translate, Batch: batch, NoWait: batch);
         string output = Path.ChangeExtension(Video, ".ass");
         if (!cancelAfterTranslate) await File.WriteAllTextAsync(output, "手工文件", Ct);

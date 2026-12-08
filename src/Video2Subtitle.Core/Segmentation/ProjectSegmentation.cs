@@ -49,14 +49,13 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         if (options.SourceSoftLimit < 1 || options.SourceHardLimit < options.SourceSoftLimit ||
             options.MinDurationMs < 1 || options.MaxDurationMs < options.MinDurationMs || options.MinGapFrames < 0 ||
             options.StartLeadMs < 0 || options.LlmSplitMinLength < 0) throw new ArgumentException(Messages.InvalidSegmentationSettings);
-        var route = routeOverride ?? project.Options.Split;
-        if (!noLlm) settings.OpenAiCompatible.CheckIdentity(route);
+        var route = ProjectRoutes.Request(settings, StageName.Segment, routeOverride);
         var tokens = await store.ReadTokensAsync(project, ct);
         var vad = await AtomicJson.ReadAsync(paths.Vad, SttJsonContext.Default.VadResult, ct);
         if (!vad.IsComplete()) throw new InvalidDataException(Messages.TheVADCacheIsIncomplete);
         var groups = Groups(tokens, options);
         string? prompt = noLlm ? null : LoadPrompt(format);
-        var inputs = Inputs(tokens, vad, options, prompt, route, format, groups, project.Media);
+        var inputs = Inputs(tokens, vad, options, prompt, project.Options.Split, format, groups, project.Media);
         string hash = InputHash(inputs);
         var state = project.Stages.GetValueOrDefault(StageName.Segment);
         if (!evaluation && !force && IsCurrent(state, paths, hash, inputs, selected, options))
@@ -71,9 +70,16 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
             return new(await store.ReadCuesAsync(project, ct), [], [], [], [], true);
         }
 
+        if (!noLlm)
+        {
+            settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
+            inputs = inputs with { Model = inputs.Model! with { Route = route } };
+            hash = InputHash(inputs);
+        }
         if (!evaluation)
         {
             project.Options = project.Options with { Preset = selected };
+            if (!noLlm) project.Options = ProjectRoutes.Record(project.Options, StageName.Segment, route);
             project.InvalidateAfter(StageName.Segment);
             await SetState(StageStatus.Running, ct);
         }
