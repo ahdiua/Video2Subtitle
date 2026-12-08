@@ -1,4 +1,4 @@
-using Video2Subtitle.Core.Export;
+﻿using Video2Subtitle.Core.Export;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Settings;
 using Xunit;
@@ -19,10 +19,10 @@ public sealed class SubtitleWriterTests
     private const string Prefix = "Dialogue: 0,0:00:01.01,0:00:02.04,Default,,0,0,0,,";
 
     [Theory]
-    [InlineData(SubtitleLayout.TranslationAbove, @"蓝纸\N{\rSecondary}青い紙", "Noto Sans SC", "Noto Sans JP")]
-    [InlineData(SubtitleLayout.SourceAbove, @"青い紙\N{\rSecondary}蓝纸", "Noto Sans JP", "Noto Sans SC")]
-    [InlineData(SubtitleLayout.TranslationOnly, "蓝纸", "Noto Sans SC", "Noto Sans JP")]
-    [InlineData(SubtitleLayout.SourceOnly, "青い紙", "Noto Sans JP", "Noto Sans SC")]
+    [InlineData(SubtitleLayout.TranslationAbove, @"蓝纸\N{\rSecondary}青い紙", "Noto Sans CJK SC", "Noto Sans CJK JP")]
+    [InlineData(SubtitleLayout.SourceAbove, @"青い紙\N{\rSecondary}蓝纸", "Noto Sans CJK JP", "Noto Sans CJK SC")]
+    [InlineData(SubtitleLayout.TranslationOnly, "蓝纸", "Noto Sans CJK SC", "Noto Sans CJK JP")]
+    [InlineData(SubtitleLayout.SourceOnly, "青い紙", "Noto Sans CJK JP", "Noto Sans CJK SC")]
     public void AssLayoutSnapshot(SubtitleLayout layout, string dialogue, string main, string secondary)
     {
         string expected = $"""
@@ -80,7 +80,7 @@ public sealed class SubtitleWriterTests
         var missing = Line("未", "  ");
         var placeholder = Line("誤り", "誤り") with { SourceFix = "訂正", Flags = CueFlags.NeedsReview };
         var valid = Line("誤り", "已修正") with { SourceFix = "訂正", Flags = CueFlags.NeedsReview };
-        Assert.Equal([Prefix + @"{\fnNoto Sans JP}未", Prefix + @"{\fnNoto Sans JP}訂正",
+        Assert.Equal([Prefix + @"{\fnNoto Sans CJK JP}未", Prefix + @"{\fnNoto Sans CJK JP}訂正",
             Prefix + @"已修正\N{\rSecondary}訂正"], Events(Ass([missing, placeholder, valid])));
         Assert.Equal(Prefix + "已修正", Assert.Single(Events(Ass([missing, placeholder, valid], SubtitleLayout.TranslationOnly))));
     }

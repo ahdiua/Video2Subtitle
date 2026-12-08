@@ -113,9 +113,14 @@ public sealed partial class ProjectViewModel
         if (version != styleFontsVersion) return;
         StyleFontsText = AppText.Format("SubtitleStyleFonts",
             string.Join(AppText.Get("SubtitleStyleFontSeparator"), fonts.Select(f => f.UsedFont).Distinct(StringComparer.OrdinalIgnoreCase)));
-        StyleFontNotesText = string.Join(Environment.NewLine, fonts.Where(f => !f.PreferredInstalled).Select(f => f.UsedInstalled
-            ? AppText.Format("SubtitleStyleFontFallback", f.PreferredFont, f.UsedFont)
-            : AppText.Format("SubtitleStyleFontMissing", f.PreferredFont)));
+        var notes = fonts.Where(f => !f.PreferredInstalled).Select(f => (f.PreferredIsVariable, f.UsedInstalled) switch
+        {
+            (true, true) => AppText.Format("SubtitleStyleFontVariable", f.PreferredFont, f.UsedFont),
+            (true, false) => AppText.Format("SubtitleStyleFontVariableMissing", f.PreferredFont),
+            (false, true) => AppText.Format("SubtitleStyleFontFallback", f.PreferredFont, f.UsedFont),
+            _ => AppText.Format("SubtitleStyleFontMissing", f.PreferredFont)
+        });
+        StyleFontNotesText = string.Join(Environment.NewLine, notes);
     }
 
     private PipelineOptions Options()

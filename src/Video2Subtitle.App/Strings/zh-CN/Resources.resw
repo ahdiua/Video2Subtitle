@@ -1586,4 +1586,10 @@
   <data name="SubtitleStyleFontSeparator" xml:space="preserve">
     <value>、</value>
   </data>
+  <data name="SubtitleStyleFontVariable" xml:space="preserve">
+    <value>{0} 是可变字体，字幕里粗细会出错，已改用 {1}</value>
+  </data>
+  <data name="SubtitleStyleFontVariableMissing" xml:space="preserve">
+    <value>{0} 是可变字体，字幕里粗细会出错，播放器会换用其他字体</value>
+  </data>
 </root>

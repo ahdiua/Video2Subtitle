@@ -26,26 +26,27 @@ public sealed class AssStyleTests
         Assert.Contains(string.Join(", ", expected), message);
     }
 
-    [Theory]
-    [InlineData("ass-anime", "c5e26268f40cfed9d8d2e8fce991329b0c4de6c2bdae3b28777cb533955ca706",
-        "ae78a2231b47c094d1ba4cf2b1fb6bdbb1bee241c6cfad88b04a9005682fcc4e",
-        "4c5020313368cf3f8e76aa2ef92bc46c7bd2531f04621e855cf7971ae440c878")]
-    [InlineData("ass-default", "f28aabd251a4786289d42d19b5de91e7f41decd7967686e882b6516e7ef019d9",
-        "571c77a2d5a87f297124cbc1c50406411d9199bbb77a7851bf90bd1888271b90",
-        "ae66fbc9490b5bd046c120230f6e763a4afc1d72b1173e7abca7854977f708a7")]
-    public void LegacyPresetMatchesHead(string preset, string inputsHash, string lfHash, string crlfHash)
+    // Windows 11 自带的 Noto Sans SC、Noto Serif SC 是可变字体，libass 只取到最细的默认实例再假粗，预设不能引用它们。
+    [Fact]
+    public void PresetsAvoidWindowsVariableNotoAndFallBackToStaticSystemFonts()
     {
-        var cues = new Cue[] { new() { Id = 1, Source = "おはよう", Translation = "早上好", StartMs = 1234, EndMs = 5678 } };
-        var media = new MediaInfo { Width = 1280, Height = 960 };
-        var project = new Project { Id = "legacy", VideoPath = Path.GetFullPath("sample.mkv"), Media = media,
-            Options = new() { SourceLanguage = "auto", TargetLanguage = "zh" } };
-        var input = ProjectExport.Inputs(project, new(), new(SubtitleLayout.TranslationAbove, preset), ProjectExport.CuesHash(cues))
-            with { Paths = ["sample.ass"] };
-        string ass = AssWriter.Write(cues, media, input.Layout, input.Style, input.TranslationLimit, input.SourceLanguage,
-            input.TargetLanguage, Ct);
-        Assert.Equal(inputsHash, ProjectExport.InputHash(input));
-        Assert.Equal(OperatingSystem.IsWindows() ? crlfHash : lfHash,
-            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ass))));
+        string[] variable = ["Noto Sans SC", "Noto Serif SC"];
+        foreach (string id in AssStyle.PresetIds)
+        {
+            var style = AssStyle.Load(id);
+            string[] names = [style.FontName, .. style.FontFallbacks ?? [], .. style.JapaneseFonts ?? [],
+                .. style.Secondary is { } line ? [line.FontName, .. line.FontFallbacks ?? []] : (string[])[]];
+            Assert.DoesNotContain(names, name => variable.Contains(name, StringComparer.OrdinalIgnoreCase));
+        }
+        // 只有 Windows 11 自带字体时，旧的两套样式用微软雅黑和 Yu Gothic 的真粗体。
+        var windows = new InstalledFontCatalog(["Noto Sans SC", "Noto Serif SC", "Microsoft YaHei", "Yu Gothic"]);
+        foreach (string id in (string[])["ass-anime", "ass-default"])
+        {
+            var resolved = AssStyle.Load(id).ResolveFonts(windows);
+            Assert.True(resolved.Bold);
+            Assert.Equal(("Microsoft YaHei", "Microsoft YaHei", "Yu Gothic"),
+                (resolved.FontName, resolved.Secondary!.FontName, resolved.JapaneseFont));
+        }
     }
 
     [Theory]
@@ -109,6 +110,49 @@ public sealed class AssStyleTests
     }
 
     [Fact]
+    public void SkipsVariableFontsInBothChainsAndReportsThePreferredFont()
+    {
+        var catalog = new InstalledFontCatalog(["Microsoft YaHei", "Yu Gothic"],
+            ["noto sans cjk sc", "Source Han Sans SC", "Noto Sans CJK JP", "Source Han Sans JP", "Noto Sans JP"]);
+        var style = AssStyle.Load("ass-anime").ResolveFonts(catalog);
+        Assert.Equal("Microsoft YaHei", style.FontName);
+        Assert.Equal("Microsoft YaHei", style.Secondary!.FontName);
+        Assert.Equal("Yu Gothic", style.JapaneseFont);
+
+        var fonts = AssStyle.DescribeFonts("ass-anime", SubtitleLayout.TranslationAbove, "ja", "zh", catalog);
+        Assert.Equal(["Microsoft YaHei", "Yu Gothic"], fonts.Select(f => f.UsedFont));
+        Assert.All(fonts, f =>
+        {
+            Assert.True(f.PreferredIsVariable);
+            Assert.False(f.PreferredInstalled);
+            Assert.True(f.UsedInstalled);
+        });
+    }
+
+    [Fact]
+    public void StaticFontWithTheSameNameRemainsUsable()
+    {
+        var catalog = new InstalledFontCatalog(["Noto Sans CJK SC"], ["noto sans cjk sc"]);
+        var font = Assert.Single(AssStyle.DescribeFonts("ass-anime", SubtitleLayout.TranslationOnly, "ja", "zh", catalog));
+        Assert.Equal(font.PreferredFont, font.UsedFont);
+        Assert.True(font.PreferredInstalled);
+        Assert.True(font.UsedInstalled);
+        Assert.False(font.PreferredIsVariable);
+    }
+
+    [Fact]
+    public void KeepsThePreferredFontNameWhenTheChainHasNoUsableFont()
+    {
+        var catalog = new InstalledFontCatalog([], ["Noto Sans CJK SC", "Source Han Sans SC"]);
+        var font = Assert.Single(AssStyle.DescribeFonts("ass-default", SubtitleLayout.TranslationOnly, "ja", "zh", catalog));
+        Assert.Equal(font.PreferredFont, AssStyle.Load("ass-default").ResolveFonts(catalog).FontName);
+        Assert.Equal(font.PreferredFont, font.UsedFont);
+        Assert.True(font.PreferredIsVariable);
+        Assert.False(font.PreferredInstalled);
+        Assert.False(font.UsedInstalled);
+    }
+
+    [Fact]
     public void WriterUsesResolvedJapanesePrimaryAndSecondaryFontsByLanguageAndPosition()
     {
         var style = AssStyle.Load("ass-sans");
@@ -137,6 +181,7 @@ public sealed class AssStyleTests
         Assert.Equal("FZLanTingHei-DB-GBK", target.PreferredFont);
         Assert.Equal("Microsoft YaHei", target.UsedFont);
         Assert.False(target.PreferredInstalled);
+        Assert.False(target.PreferredIsVariable);
         Assert.True(target.UsedInstalled);
         var source = Assert.Single(Fonts(SubtitleLayout.SourceOnly, "AUTO", "zh"));
         Assert.Equal("FOT-UDKakugo_Large Pr6N B", source.PreferredFont);
@@ -154,6 +199,7 @@ public sealed class AssStyleTests
         var unknown = Assert.Single(AssStyle.DescribeFonts("ass-sans", SubtitleLayout.SourceOnly, "auto", "zh", new(null)));
         Assert.Equal(unknown.PreferredFont, unknown.UsedFont);
         Assert.False(unknown.PreferredInstalled);
+        Assert.False(unknown.PreferredIsVariable);
         Assert.False(unknown.UsedInstalled);
     }
 
@@ -164,6 +210,20 @@ public sealed class AssStyleTests
         var fonts = InstalledFontCatalog.SystemFonts();
         Assert.True(fonts.IsInstalled("arial") || fonts.IsInstalled("segoe ui"));
         Assert.False(fonts.IsInstalled(Guid.NewGuid().ToString("N")));
+    }
+
+    [Fact]
+    public void WindowsDirectoryDetectsVariableNotoSansScWhenPresent()
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Skip("仅 Windows 提供 DirectWrite 字体目录");
+        const string name = "Noto Sans SC";
+        // 预设已移除该字体，专为实测加入检查名单。
+        var namesToCheck = new HashSet<string>(AssStyle.PresetFontNames, StringComparer.OrdinalIgnoreCase) { name };
+        var fonts = DirectWriteFonts.ReadCatalog(namesToCheck);
+        Assert.True(fonts.IsInstalled("Segoe UI") || fonts.IsInstalled("Arial"));
+        if (!fonts.IsVariable(name) && !fonts.IsInstalled(name)) Assert.Skip("系统字体目录没有 Noto Sans SC");
+        Assert.True(fonts.IsVariable(name));
+        Assert.False(fonts.IsInstalled(name));
     }
 
     private static string Write(AssStyle style) => AssWriter.Write([], new(), SubtitleLayout.TranslationAbove, style, 20, "en", "zh", Ct);

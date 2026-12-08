@@ -1586,4 +1586,10 @@ Log location: {1}</value>
   <data name="SubtitleStyleFontSeparator" xml:space="preserve">
     <value>, </value>
   </data>
+  <data name="SubtitleStyleFontVariable" xml:space="preserve">
+    <value>{0} is a variable font and renders at the wrong weight in subtitles; using {1} instead</value>
+  </data>
+  <data name="SubtitleStyleFontVariableMissing" xml:space="preserve">
+    <value>{0} is a variable font and renders at the wrong weight in subtitles; the player will substitute another font</value>
+  </data>
 </root>

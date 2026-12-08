@@ -84,9 +84,13 @@ internal static class PipelineCommands
     internal static void PrintFontNotes(IReadOnlyList<AssFontUsage> fonts)
     {
         foreach (var font in fonts.Where(f => !f.PreferredInstalled))
-            Console.WriteLine(font.UsedInstalled
-                ? $"字体 {font.PreferredFont} 未安装，已改用 {font.UsedFont}"
-                : $"字体 {font.PreferredFont} 未安装，播放器会换用其他字体");
+            Console.WriteLine((font.PreferredIsVariable, font.UsedInstalled) switch
+            {
+                (true, true) => $"字体 {font.PreferredFont} 是可变字体，字幕里粗细会出错，已改用 {font.UsedFont}",
+                (true, false) => $"字体 {font.PreferredFont} 是可变字体，字幕里粗细会出错，播放器会换用其他字体",
+                (false, true) => $"字体 {font.PreferredFont} 未安装，已改用 {font.UsedFont}",
+                _ => $"字体 {font.PreferredFont} 未安装，播放器会换用其他字体"
+            });
     }
 
     private static SubtitleLayout? ParseLayout(string? value)

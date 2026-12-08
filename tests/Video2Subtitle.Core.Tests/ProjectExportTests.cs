@@ -133,7 +133,8 @@ public sealed class ProjectExportTests : IDisposable
         await SeedAsync();
         var options = new ExportOptions(Format: format);
         var initial = await export.RunAsync(project.VideoPath, options, ct: Ct);
-        if (format == SubtitleFormat.Ass) Assert.Equal("Noto Sans SC", Assert.Single(initial.Fonts).UsedFont);
+        if (format == SubtitleFormat.Ass)
+            Assert.Contains(Assert.Single(initial.Fonts).UsedFont, (string[])["Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei"]);
         else Assert.Empty(initial.Fonts);
         string path = Assert.Single(initial.Files);
         Assert.Equal(Path.ChangeExtension(project.VideoPath, format.ToString().ToLowerInvariant()), path);

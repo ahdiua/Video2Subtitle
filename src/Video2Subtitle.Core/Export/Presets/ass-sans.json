@@ -4,7 +4,7 @@
   "mode": "ass",
   "font_name": "FZLanTingHei-DB-GBK",
   "font_fallbacks": ["Source Han Sans SC Medium", "Noto Sans CJK SC Medium", "Microsoft YaHei"],
-  "japanese_fonts": ["FOT-UDKakugo_Large Pr6N B", "A-OTF UD Shin Go Pr6N DB", "Source Han Sans JP Medium", "Noto Sans CJK JP Medium", "Yu Gothic Medium"],
+  "japanese_fonts": ["FOT-UDKakugo_Large Pr6N B", "A-OTF UD Shin Go Pr6N DB", "Source Han Sans JP Medium", "Noto Sans CJK JP Medium", "Noto Sans JP Medium", "Yu Gothic Medium"],
   "font_size": 72,
   "primary_color": "#ffffff",
   "outline_color": "#633016",

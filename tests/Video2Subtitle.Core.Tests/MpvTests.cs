@@ -417,7 +417,7 @@ public sealed class MpvTests : IDisposable
         Assert.DoesNotContain("初稿", content);
         Assert.DoesNotContain("原文", content);
         Assert.Equal(1, reloads);
-        Assert.Equal(AssWriter.Write([latest with { StartMs = 90, EndMs = 1990 }], p.Media, SubtitleLayout.TranslationOnly, AssStyle.Load("ass-default"),
+        Assert.Equal(AssWriter.Write([latest with { StartMs = 90, EndMs = 1990 }], p.Media, SubtitleLayout.TranslationOnly, AssStyle.Load("ass-default").ResolveFonts(null),
             new AppSettings().Anime.TranslationLimit, p.Options.SourceLanguage, p.Options.TargetLanguage, Ct), content);
         await subs.CloseAsync();
         Assert.False(File.Exists(subs.Path));

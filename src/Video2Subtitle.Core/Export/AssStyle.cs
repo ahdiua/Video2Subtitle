@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
@@ -27,6 +28,7 @@ public sealed record SecondaryStyle(int? FontSize, string Color, string OutlineC
 public sealed record AssFontUsage(IReadOnlyList<string> FontChain, string UsedFont, bool PreferredInstalled, bool UsedInstalled)
 {
     public string PreferredFont => FontChain[0];
+    public bool PreferredIsVariable { get; init; }
 }
 
 public sealed record AssStyle(int FontSize, string PrimaryColor, string OutlineColor, decimal OutlineWidth,
@@ -35,6 +37,11 @@ public sealed record AssStyle(int FontSize, string PrimaryColor, string OutlineC
     internal const string DefaultJapaneseFont = "Noto Sans JP";
     public static ImmutableArray<string> PresetIds { get; } =
         ["ass-anime", "ass-default", "ass-sans", "ass-serif", "ass-shadow", "ass-box"];
+
+    private static readonly Lazy<FrozenSet<string>> presetFontNames = new(() => PresetIds.Select(Load)
+        .SelectMany(style => FontChain(style.FontName, style.FontFallbacks).Concat(style.SecondaryChain()).Concat(style.JapaneseChain()))
+        .ToFrozenSet(StringComparer.OrdinalIgnoreCase));
+    internal static IReadOnlySet<string> PresetFontNames => presetFontNames.Value;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? FontFallbacks { get; init; }
@@ -93,7 +100,8 @@ public sealed record AssStyle(int FontSize, string PrimaryColor, string OutlineC
             var chain = japanese ? JapaneseChain() : secondary ? SecondaryChain() : FontChain(FontName, FontFallbacks);
             if (fonts.Any(f => f.FontChain.SequenceEqual(chain, StringComparer.OrdinalIgnoreCase))) return;
             string used = SelectFont(chain, catalog);
-            fonts.Add(new(chain, used, catalog.IsInstalled(chain[0]), catalog.IsInstalled(used)));
+            fonts.Add(new(chain, used, catalog.IsInstalled(chain[0]), catalog.IsInstalled(used))
+                { PreferredIsVariable = catalog.IsVariable(chain[0]) });
         }
     }
 

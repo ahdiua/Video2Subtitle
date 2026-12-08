@@ -4,7 +4,7 @@
   "mode": "ass",
   "font_name": "Source Han Sans SC Medium",
   "font_fallbacks": ["Noto Sans CJK SC Medium", "Microsoft YaHei"],
-  "japanese_fonts": ["Source Han Sans JP Medium", "Noto Sans CJK JP Medium", "Yu Gothic Medium"],
+  "japanese_fonts": ["Source Han Sans JP Medium", "Noto Sans CJK JP Medium", "Noto Sans JP Medium", "Yu Gothic Medium"],
   "font_size": 56,
   "primary_color": "#ffffff",
   "outline_color": "#000000",
