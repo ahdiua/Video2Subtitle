@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace Video2Subtitle.Core.Players;
@@ -36,6 +37,7 @@ internal sealed class MpvNativeApi : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int LogFn(nint ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string level);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate nint WaitFn(nint ctx, double seconds);
 
+    private static readonly MpvApiCache<MpvNativeApi> Cache = new(path => new(path));
     private readonly nint library;
     internal Version Version { get; }
     internal readonly CreateFn Create;
@@ -48,6 +50,11 @@ internal sealed class MpvNativeApi : IDisposable
     internal readonly WaitFn Wait;
     internal readonly ErrorFn ErrorString;
     internal readonly ReleaseFn Destroy, Free, Wakeup;
+
+    // libmpv 的 Win32 渲染模块会在主进程注册窗口类且不注销，卸载后重载会导致窗口初始化失败；
+    // 用于播放的 DLL 句柄在进程内按路径常驻复用，直到进程退出由系统回收。
+    internal static MpvNativeApi Acquire(string path) => Cache.Acquire(path);
+    internal static bool TryGetCached(string path, [NotNullWhen(true)] out MpvNativeApi? api) => Cache.TryGet(path, out api);
 
     internal MpvNativeApi(string path)
     {
@@ -78,20 +85,43 @@ internal sealed class MpvNativeApi : IDisposable
     public void Dispose() => NativeLibrary.Free(library);
 }
 
+internal sealed class MpvApiCache<T>(Func<string, T> load) where T : class
+{
+    private readonly object sync = new();
+    private readonly Dictionary<string, T> loaded = new(StringComparer.OrdinalIgnoreCase);
+
+    internal T Acquire(string path)
+    {
+        string key = Path.GetFullPath(path);
+        lock (sync)
+        {
+            if (loaded.TryGetValue(key, out var existing)) return existing;
+            var created = load(key);
+            loaded[key] = created;
+            return created;
+        }
+    }
+
+    internal bool TryGet(string path, [NotNullWhen(true)] out T? api)
+    {
+        string key = Path.GetFullPath(path);
+        lock (sync) return loaded.TryGetValue(key, out api);
+    }
+}
+
 internal sealed class MpvNativeClient : IMpvClient
 {
     [StructLayout(LayoutKind.Sequential)] private struct Event { internal MpvEventId Id; internal int Error; internal ulong IdTag; internal nint Data; }
     [StructLayout(LayoutKind.Sequential)] private struct Property { internal nint Name; internal MpvFormat Format; internal nint Data; }
     [StructLayout(LayoutKind.Sequential)] private struct Log { internal nint Prefix, Level, Text; }
     private readonly MpvNativeApi api;
-    private readonly nint handle;
+    private nint handle;
 
     internal MpvNativeClient(string path)
     {
-        api = new(path);
+        api = MpvNativeApi.Acquire(path);
         handle = api.Create();
         if (handle != 0) return;
-        api.Dispose();
         throw new IOException(Messages.CouldnTCreateTheLibmpvPlayer);
     }
 
@@ -157,7 +187,7 @@ internal sealed class MpvNativeClient : IMpvClient
 
     public void Dispose()
     {
-        api.Destroy(handle);
-        api.Dispose();
+        var current = Interlocked.Exchange(ref handle, 0);
+        if (current != 0) api.Destroy(current);
     }
 }

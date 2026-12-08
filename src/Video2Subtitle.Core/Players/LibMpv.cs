@@ -69,6 +69,8 @@ public static class LibMpv
 
     private static (Version Api, string? Build) Inspect(string path)
     {
+        if (MpvNativeApi.TryGetCached(path, out var cached))
+            return (cached.Version, FileVersionInfo.GetVersionInfo(path).FileVersion);
         using var api = new MpvNativeApi(path);
         return (api.Version, FileVersionInfo.GetVersionInfo(path).FileVersion);
     }

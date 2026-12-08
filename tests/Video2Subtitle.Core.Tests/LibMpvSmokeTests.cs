@@ -53,6 +53,14 @@ public sealed class LibMpvSmokeTests
             await Task.Delay(120, ct);
             Assert.InRange(stopped, 1400, 1800);
             Assert.Equal(stopped, player.State.PositionMs);
+            await player.DisposeAsync();
+            // 销毁播放器后 DLL 句柄仍保持常驻，再次创建新会话直接复用。
+            Assert.True(MpvNativeApi.TryGetCached(lib.Path, out var cached));
+            await using var reopened = new EmbeddedMpvPlayer(() => new MpvNativeClient(lib.Path), 0, headless: true);
+            await reopened.StartAsync(video, ass, 0, ct);
+            Assert.True(reopened.State.Connected);
+            Assert.True(MpvNativeApi.TryGetCached(lib.Path, out var cachedAgain));
+            Assert.Same(cached, cachedAgain);
         }
         finally { dir.Delete(true); }
     }

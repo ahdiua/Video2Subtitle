@@ -138,7 +138,7 @@ public sealed class EmbeddedMpvTests : IDisposable
             await Until(() => player.State is { Muted: true, PositionMs: 1375 });
             await player.ReloadAsync(Ct);
             await Task.WhenAll(player.DisposeAsync().AsTask(), player.DisposeAsync().AsTask());
-            string[] options = ["wid=42", "config=no", "vo=gpu-next,gpu", "hwdec=auto-safe", "keep-open=yes",
+            string[] options = ["wid=42", "config=no", "vo=gpu-next,gpu", "gpu-context=d3d11", "hwdec=auto-safe", "keep-open=yes",
                 "idle=yes", "force-window=yes", "pause=yes", "sub-auto=no", "sid=no", "osc=no", "osd-level=0",
                 "input-default-bindings=no", "input-vo-keyboard=no", "load-scripts=no", "ytdl=no",
                 "save-position-on-quit=no", "start=1.25"];
@@ -215,7 +215,43 @@ public sealed class EmbeddedMpvTests : IDisposable
         await using var player = new EmbeddedMpvPlayer(() => fake, 42);
         await player.StartAsync(FileInProject("film"), FileInProject("subs"), 0, Ct);
         await player.DisposeAsync();
-        Assert.Contains("option vo=gpu", fake.Calls.TakeWhile(c => c != "initialize"));
+        var beforeInit = fake.Calls.TakeWhile(c => c != "initialize").ToList();
+        Assert.Contains("option vo=gpu", beforeInit);
+        Assert.Contains("option gpu-context=d3d11", beforeInit);
+    }
+
+    [Fact]
+    public void ApiCacheReusesNormalizedPathAndDoesNotCacheFailures()
+    {
+        int loads = 0;
+        bool failNext = true;
+        var cache = new MpvApiCache<object>(path =>
+        {
+            loads++;
+            if (failNext)
+            {
+                failNext = false;
+                throw new DllNotFoundException(path);
+            }
+            return new object();
+        });
+        string first = Path.Combine(dir.FullName, "libmpv-2.dll");
+        string variant = Path.Combine(dir.FullName, ".", "LIBMPV-2.DLL");
+        string other = Path.Combine(dir.FullName, "alt", "libmpv-2.dll");
+
+        Assert.False(cache.TryGet(first, out _));
+        Assert.Throws<DllNotFoundException>(() => cache.Acquire(first));
+        Assert.False(cache.TryGet(first, out _));
+
+        var loaded = cache.Acquire(first);
+        Assert.Same(loaded, cache.Acquire(variant));
+        Assert.True(cache.TryGet(variant, out var cached));
+        Assert.Same(loaded, cached);
+        Assert.Equal(2, loads);
+
+        var second = cache.Acquire(other);
+        Assert.NotSame(loaded, second);
+        Assert.Equal(3, loads);
     }
 
     [Fact]

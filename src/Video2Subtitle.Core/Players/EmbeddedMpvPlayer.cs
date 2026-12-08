@@ -66,6 +66,8 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
             // 某些精简构建在解析列表时便拒绝未编译的驱动。
             try { client.Option("vo", "gpu-next,gpu"); }
             catch (IOException) { client.Option("vo", "gpu"); }
+            // 固定使用 Direct3D 11，避免自动探测回退到其它渲染上下文掩盖问题或触发异常后端。
+            client.Option("gpu-context", "d3d11");
         }
         client.Option("hwdec", "auto-safe");
         client.Option("keep-open", "yes");
@@ -181,7 +183,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
             }
             finally
             {
-                // 原生唤醒也持有句柄，先在工作线程等它返回，再卸载 DLL。
+                // 原生唤醒也持有句柄，先在工作线程等它返回，再销毁 mpv 实例。
                 try { wakeup.GetAwaiter().GetResult(); }
                 finally { client?.Dispose(); }
             }
