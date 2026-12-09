@@ -45,8 +45,13 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
     }
 
     // 单条用户消息：先写输出约束，再用固定的 INSTRUCTIONS / INPUT 标签依次放入原始 System 和 User。
+    // agy 的 --json-schema 靠内置的 finish 工具交结果；写「不要用工具」会让模型先输出文字，
+    // agy 再追加一轮催它调用 finish，每次请求多调一次模型。
+    internal const string Preamble =
+        "Call the finish tool once with the final result matching the supplied JSON schema. Do not use any other tools.\n\n";
+
     private static string Prompt(string system, string user) =>
-        "Do not use tools. Return only the result matching the supplied JSON schema.\n\n" +
+        Preamble +
         "[INSTRUCTIONS]\n" + system + "\n\n[INPUT]\n" + user;
 
     private async Task<(LlmResult<T>? Result, TimeSpan Delay)> RunAttemptAsync<T>(string executable, LlmRoute route,

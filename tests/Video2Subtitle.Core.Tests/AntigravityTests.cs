@@ -99,7 +99,7 @@ public sealed class AntigravityTests : IDisposable
             Assert.Contains("月が出た。", line);
             using var json = JsonDocument.Parse(line);
             Assert.Equal("user", json.RootElement.GetProperty("event").GetString());
-            Assert.Equal("Do not use tools. Return only the result matching the supplied JSON schema.\n\n" +
+            Assert.Equal("Call the finish tool once with the final result matching the supplied JSON schema. Do not use any other tools.\n\n" +
                 "[INSTRUCTIONS]\n请翻译字幕。\n\n[INPUT]\n1. 月が出た。\n次の行。",
                 json.RootElement.GetProperty("message").GetProperty("content").GetString());
 
