@@ -233,6 +233,7 @@
                             <TextBlock x:Uid="SettingsServiceTier" Grid.Column="4" Style="{StaticResource V2sCaptionTextStyle}" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
                         </Grid>
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Routes, Mode=OneTime}" ItemTemplate="{StaticResource RouteTemplate}" />
+                        <TextBlock x:Uid="SettingsReasoningEffortAdvice" Style="{StaticResource RowHintStyle}" Margin="0,10,24,0" />
                         <TextBlock Margin="0,10,0,0" Text="{x:Bind ViewModel.RouteError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.RouteError), Mode=OneWay}" />
                     </StackPanel>
 

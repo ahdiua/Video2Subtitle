@@ -1214,6 +1214,9 @@
   <data name="SettingsReasoningEffort.Text" xml:space="preserve">
     <value>思考强度</value>
   </data>
+  <data name="SettingsReasoningEffortAdvice.Text" xml:space="preserve">
+    <value>翻译选 MEDIUM 就够了，调高通常不会译得更好。hydrogen、neon 不发送强度时默认最高档，思考很费额度，建议手动选 MEDIUM。</value>
+  </data>
   <data name="SettingsRegion.Text" xml:space="preserve">
     <value>区域</value>
   </data>

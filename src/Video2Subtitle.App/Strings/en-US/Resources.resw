@@ -1214,6 +1214,9 @@ Log location: {1}</value>
   <data name="SettingsReasoningEffort.Text" xml:space="preserve">
     <value>Reasoning effort</value>
   </data>
+  <data name="SettingsReasoningEffortAdvice.Text" xml:space="preserve">
+    <value>MEDIUM is enough for translation; higher effort rarely translates better. Hydrogen and Neon default to their highest level when no effort is sent, and thinking uses a lot of quota, so pick MEDIUM explicitly.</value>
+  </data>
   <data name="SettingsRegion.Text" xml:space="preserve">
     <value>Region</value>
   </data>
