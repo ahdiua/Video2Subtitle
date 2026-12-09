@@ -72,6 +72,20 @@ public sealed class AntigravityTests : IDisposable
     }
 
     [Fact]
+    public async Task OutputTokensThatAlreadyIncludeThinkingAreNotCountedTwice()
+    {
+        // agy 1.5.26 的 usage：total = input + output，output 已含思考。
+        var fake = new FakeProcess(request => request.ArgumentList[0] == "conversations"
+            ? new(0, "Deleted 1 conversation(s).", "")
+            : Output($$$"""
+                {"conversation_id":"result-id","status":"SUCCESS","structured_output":{{{Structured}}},
+                 "usage":{"input_tokens":20717,"output_tokens":3062,"thinking_tokens":2999,"cache_read_tokens":0,"total_tokens":23779}}
+                """.ReplaceLineEndings("")));
+        var result = await Generate(fake);
+        Assert.Equal(new LlmUsage(20717, 63, 2999, 0), result.Usage);
+    }
+
+    [Fact]
     public async Task SendsNdjsonAndStrictSchemaReportsZeroCostAndCleansLastConversation()
     {
         string? schemaFile = null;

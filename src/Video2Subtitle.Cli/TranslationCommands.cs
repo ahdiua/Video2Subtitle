@@ -100,7 +100,14 @@ internal static class TranslationCommands
                 paths = store.GetPaths(file.FullName, file.Length);
                 bool forced = r.GetValue(force);
                 var project = await store.ReadSegmentedAsync(source, ct);
-                if (!forced && project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done)
+                // 上次校对中断（有输入哈希但没完成）时，同一条命令接着跑，复用已完成批次，不换缓存代。
+                bool unfinished = project.Stages.GetValueOrDefault(StageName.Proofread) is { InputHash: not null, Status: not StageStatus.Done };
+                if (unfinished)
+                {
+                    forced = false;
+                    output.WriteLine("上次校对没有完成，接着上次的进度继续。");
+                }
+                else if (!forced && project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done)
                 {
                     output.WriteLine("这个项目已经翻译过，翻译时已给出原文修正。要重新校对请加 --force。");
                     return 1;

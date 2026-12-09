@@ -185,7 +185,11 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         long Count(string field) => usage.Field(field) is { ValueKind: JsonValueKind.Number } value &&
             value.TryGetInt64(out long count) ? Math.Max(0, count) : 0;
         long input = Count("input_tokens"), cached = Count("cache_read_tokens");
-        return new(input + Math.Min(cached, long.MaxValue - input), Count("output_tokens"), Count("thinking_tokens"), cached);
+        long output = Count("output_tokens"), thinking = Count("thinking_tokens"), total = Count("total_tokens");
+        // 新版 agy 的 output_tokens 已含思考（total = input + output）；旧版分开计（total 另加 thinking）。用 total 区分，避免思考算两遍。
+        if (thinking > 0 && output >= thinking && (total == input + output || total == input + cached + output))
+            output -= thinking;
+        return new(input + Math.Min(cached, long.MaxValue - input), output, thinking, cached);
     }
 
     private sealed class Events

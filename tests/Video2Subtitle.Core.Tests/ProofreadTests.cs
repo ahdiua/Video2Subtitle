@@ -547,6 +547,41 @@ public sealed class ProofreadTests : IDisposable
     }
 
     [Fact]
+    public async Task CliProofreadResumesUnfinishedForcedRunWithoutNewGeneration()
+    {
+        var cues = Enumerable.Range(1, 120).Select(i => new Cue { Id = i, StartMs = i * 1000, EndMs = i * 1000 + 800, Source = $"台詞{i}" }).ToArray();
+        var project = await SeedSegmentedAsync(cues);
+        project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, "translated-hash");
+        await store.SaveAsync(project, Ct);
+        var cliSettings = new SettingsStore(Path.Combine(dir.FullName, "cli-resume-settings.json"));
+        await cliSettings.SaveAsync(settings, Ct);
+
+        bool failSecond = true;
+        var fake = new LlmSplitterTests.Fake(r =>
+        {
+            if (r.Purpose == LlmPurpose.Analyze) return DefaultBibleJson;
+            if (failSecond && r.CorrelationId!.EndsWith("/proofread/100", StringComparison.Ordinal)) throw new IOException("网络中断");
+            return """{"fixes":[]}""";
+        });
+        var root = new RootCommand { TranslationCommands.Proofread(cliSettings, fake) };
+
+        using var out1 = new StringWriter();
+        Assert.NotEqual(0, await root.Parse(["proofread", video, "--force"]).InvokeAsync(new() { Output = out1, Error = new StringWriter() }, Ct));
+        var generation = (await store.OpenOrCreateAsync(video, Ct)).ProofreadCacheGeneration;
+        int firstBatchCalls = fake.Requests.Count(r => r.CorrelationId!.EndsWith("/proofread/0", StringComparison.Ordinal));
+
+        // 用同一条命令重跑：接着上次的进度，批 0 命中缓存，不换缓存代。
+        failSecond = false;
+        using var out2 = new StringWriter();
+        Assert.Equal(0, await root.Parse(["proofread", video, "--force"]).InvokeAsync(new() { Output = out2, Error = new StringWriter() }, Ct));
+        Assert.Contains("上次校对没有完成，接着上次的进度继续。", out2.ToString());
+        Assert.Equal(firstBatchCalls, fake.Requests.Count(r => r.CorrelationId!.EndsWith("/proofread/0", StringComparison.Ordinal)));
+        var done = await store.OpenOrCreateAsync(video, Ct);
+        Assert.Equal(generation, done.ProofreadCacheGeneration);
+        Assert.Equal(StageStatus.Done, done.Stages[StageName.Proofread].Status);
+    }
+
+    [Fact]
     public async Task EndToEndSourceOnlyProofreadExportsCorrectedSourceAndChecksRoutesAndReruns()
     {
         api.Response = """{"words":[{"word":"機能の会議で決まった","start":1,"end":3}],"segments":[{"start":0,"end":4}],"usage":{"seconds":20,"cost":0.01}}""";
