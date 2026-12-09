@@ -66,7 +66,7 @@ v2s export movie.mkv --format srt --layout translation-only
 | `v2s transcribe <视频>` | 人声检测加语音识别，生成 `tokens.json`。可用 `--keyterm` 传入术语，`--dump` 打印带时间的转写文本 |
 | `v2s split <视频>` | 断句。`--no-llm` 只用规则，`--dump` 打印结果 |
 | `v2s analyze <视频>` | 全片分析，生成概要、角色和术语。`--force` 会覆盖人工编辑 |
-| `v2s proofread <视频>` | 校对原文：需要时先做全片分析，再找出听错的行，写成原文修正（导出时自动采用）。不看布局和设置开关。项目已翻译过时要加 `--force` 才会重新校对。也支持 `--max-cost`、`--route`、`--projects-root`。结束时汇总修正数、请求数、用量和费用 |
+| `v2s proofread <视频>` | 校对原文：需要时先做全片分析，再找出听错的行，写成原文修正（导出时自动采用）。不看布局和设置开关。项目已翻译过时要加 `--force` 才会重新校对。中途失败（例如网络错误）后，用同一条命令重跑会接着上次的进度，已完成的批次不再请求。也支持 `--max-cost`、`--route`、`--projects-root`。结束时汇总修正数、请求数、用量和费用 |
 | `v2s translate <视频>` | 翻译。`--force` 重译机器译文，人工译文保留；`--route` 临时指定模型；`--realtime`、`--batch`、`--full-context` 指定翻译方式。结束时汇总本次翻译的请求数、输入、缓存命中、输出和费用 |
 | `v2s retranslate <视频> --ids 12,15-18 [--hint 说明]` | 只重译指定的字幕，id 来自 `cues.json` |
 
