@@ -313,7 +313,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
                                     <StackPanel Orientation="Horizontal">
-                                        <NumberBox Minimum="1" Maximum="86400" SmallChange="30" LargeChange="300" Value="{x:Bind ViewModel.OpenAiTimeoutSeconds, Mode=TwoWay}" />
+                                        <NumberBox Width="140" Minimum="1" Maximum="86400" SmallChange="30" LargeChange="300" Value="{x:Bind ViewModel.OpenAiTimeoutSeconds, Mode=TwoWay}" />
                                         <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
                                         <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.OpenAiMaxConcurrency, Mode=TwoWay}" />
                                         <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
@@ -455,7 +455,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
                                     <StackPanel Orientation="Horizontal">
-                                        <NumberBox Minimum="1" Maximum="86400" SmallChange="60" LargeChange="300" Value="{x:Bind ViewModel.AgyTimeoutSeconds, Mode=TwoWay}" />
+                                        <NumberBox Width="140" Minimum="1" Maximum="86400" SmallChange="60" LargeChange="300" Value="{x:Bind ViewModel.AgyTimeoutSeconds, Mode=TwoWay}" />
                                         <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
                                         <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.AgyMaxConcurrency, Mode=TwoWay}" />
                                         <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
