@@ -1602,6 +1602,6 @@ Log location: {1}</value>
     <value>Proofread source-only subtitles</value>
   </data>
   <data name="SettingsProofreadSourceOnlyHint.Text" xml:space="preserve">
-    <value>With the source-only layout, the video is analyzed first, then the translation model finds and fixes misheard words. This uses the language model; you can review or ignore each fix in the editor before exporting.</value>
+    <value>With the source-only layout, the translation model finds and fixes misheard words</value>
   </data>
 </root>

@@ -1602,6 +1602,6 @@
     <value>只出原文时校对</value>
   </data>
   <data name="SettingsProofreadSourceOnlyHint.Text" xml:space="preserve">
-    <value>布局选「仅原文」时，先通读全片生成参考，再用翻译模型找出听错的词并自动改正。会产生大模型费用；导出前可在校对页逐条查看或忽略。</value>
+    <value>布局为「仅原文」时，用翻译模型找出听错的词并自动改正</value>
   </data>
 </root>
