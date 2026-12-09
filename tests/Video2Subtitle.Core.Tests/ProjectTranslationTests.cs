@@ -25,10 +25,14 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
     private static readonly FilmBible Bible = new("从早到晚", "轻快", [new("七海", "小七", "女", "对老师用敬语")],
         [new("岬", "海角", "地名")]);
 
+    // 流水线预检要求 STT 的 OpenRouter 密钥；用本类专属的假密钥，不依赖本机或 CI 的 OR_API。
+    private readonly string keyVariable = "V2S_TEST_OR_" + Guid.NewGuid().ToString("N");
+
     public ProjectTranslationTests()
     {
+        Environment.SetEnvironmentVariable(keyVariable, Guid.NewGuid().ToString("N"));
         settings = new() { ProjectsRoot = directory.FullName, LlmMaxConcurrency = 1, Translate = LlmRoute.AnalysisDefault,
-            Analyze = LlmRoute.AnalysisDefault, Split = LlmRoute.SplitDefault };
+            Analyze = LlmRoute.AnalysisDefault, Split = LlmRoute.SplitDefault, OpenRouterKeyRef = new("env:" + keyVariable) };
         store = new(settings, new MediaProbe(new(settings), new ProcessRunner()));
     }
 
@@ -570,6 +574,7 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
 
     public ValueTask DisposeAsync()
     {
+        Environment.SetEnvironmentVariable(keyVariable, null);
         directory.Delete(true);
         return ValueTask.CompletedTask;
     }
