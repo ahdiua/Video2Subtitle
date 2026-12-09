@@ -1191,6 +1191,228 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Equal(completed.OutputFiles, result.Files);
     }
 
+    [Fact]
+    public async Task BilingualPlanApplicableContainsAllSevenStages()
+    {
+        StageName[] all = Enum.GetValues<StageName>();
+        var planner = new RunPlanner(store, settings);
+        var fresh = await planner.PlanAsync(video, new(), Ct);
+        Assert.Equal(all, fresh.Applicable);
+        Assert.Equal(all, fresh.Stages);
+
+        using var http = new HttpClient(new BatchHandler());
+        var completed = await OfflineRunner(settings, OfflineLlm(), http).RunAsync(video, new(), ct: Ct);
+        Assert.Equal(PipelineOutcome.Completed, completed.Outcome);
+        Assert.Equal(all, completed.Stages.Keys);
+        var done = await planner.PlanAsync(video, new(), Ct);
+        Assert.Equal(all, done.Applicable);
+        Assert.Empty(done.Stages);
+    }
+
+    [Fact]
+    public async Task SourceOnlyPlanExecutionAndCliSkipAnalysisAndTranslation()
+    {
+        StageName[] expected = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+        var sourceOnly = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+
+        // 1. 批量模式 + OpenRouter 路由（平时会报「批量只支持 Vertex」），仅原文计划不报错；
+        //    无密钥的 OpenAI 兼容端点和缺 agy 的 Antigravity 翻译/分析路由在仅原文下也不报错。
+        var batchOpenRouter = settings with
+        {
+            TranslationMode = TranslationMode.Batch,
+            Split = LlmRoute.OpenRouterSplit,
+            Analyze = LlmRoute.OpenRouterAnalysis,
+            Translate = LlmRoute.OpenRouterAnalysis
+        };
+        var batchPlan = await new RunPlanner(store, batchOpenRouter).PlanAsync(video, sourceOnly, Ct);
+        Assert.Equal(expected, batchPlan.Stages);
+        Assert.Equal(expected, batchPlan.Applicable);
+        Assert.Empty(batchPlan.PaidReruns);
+        Assert.Empty(batchPlan.SubscriptionReruns);
+        await Assert.ThrowsAsync<ArgumentException>(() => new RunPlanner(store, batchOpenRouter).PlanAsync(video, new(), Ct));
+
+        var missingCompatible = settings with
+        {
+            Split = LlmRoute.OpenRouterSplit,
+            Analyze = LlmRoute.Parse("openai:fixture"),
+            Translate = LlmRoute.Parse("openai:fixture"),
+            OpenAiCompatible = new()
+        };
+        var compatiblePlan = await new RunPlanner(store, missingCompatible).PlanAsync(video, sourceOnly, Ct);
+        Assert.Equal(expected, compatiblePlan.Stages);
+        Assert.Equal("", WorkspaceSettings.KeyErrorFor(missingCompatible, new(), compatiblePlan).Message);
+
+        var missingAgy = settings with
+        {
+            Split = LlmRoute.OpenRouterSplit,
+            Analyze = LlmRoute.Parse("antigravity:gemini-4-hydrogen"),
+            Translate = LlmRoute.Parse("antigravity:gemini-4-hydrogen"),
+            Antigravity = new() { AgyPath = Path.Combine(dir.FullName, "missing-agy.exe") }
+        };
+        var agyPlan = await new RunPlanner(store, missingAgy).PlanAsync(video, sourceOnly, Ct);
+        Assert.Equal(expected, agyPlan.Stages);
+        Assert.Equal("", WorkspaceSettings.KeyErrorFor(missingAgy, new(), agyPlan).Message);
+
+        // 2. FromStage 为 Analyze 或 Translate 时，RunPlanner 与 PipelineRunner 均抛 StageNotNeededForSourceOnly。
+        foreach (var skipped in new[] { StageName.Analyze, StageName.Translate })
+        {
+            string message = $"当前布局只出原文，不需要{WorkspaceProgress.Name(skipped)}。";
+            var plannerError = await Assert.ThrowsAsync<ArgumentException>(() =>
+                new RunPlanner(store, settings).PlanAsync(video, sourceOnly with { FromStage = skipped }, Ct));
+            Assert.Equal(message, plannerError.Message);
+
+            using var unusedHttp = new HttpClient(new BatchHandler());
+            var runnerError = await Assert.ThrowsAsync<ArgumentException>(() =>
+                OfflineRunner(settings, OfflineLlm(), unusedHttp).RunAsync(video, sourceOnly with { FromStage = skipped }, ct: Ct));
+            Assert.Equal(message, runnerError.Message);
+        }
+
+        // 3. 执行仅原文流水线：不调用 Analyze / Translate，ConsoleStages 不打印它们，导出仅原文字幕。
+        var llm = OfflineLlm();
+        using var http = new HttpClient(new BatchHandler());
+        using var consoleOut = new StringWriter();
+        var runResult = await OfflineRunner(missingAgy, llm, http).RunAsync(video, sourceOnly, new PipelineCommands.ConsoleStages(consoleOut), Ct);
+        Assert.True(runResult.Outcome == PipelineOutcome.Completed, runResult.Error);
+        Assert.Equal(expected, runResult.Stages.Keys);
+        Assert.DoesNotContain(StageName.Analyze, runResult.Stages.Keys);
+        Assert.DoesNotContain(StageName.Translate, runResult.Stages.Keys);
+        Assert.DoesNotContain(llm.Requests, r => r.Purpose is LlmPurpose.Analyze or LlmPurpose.Translate);
+        Assert.DoesNotContain("Analyze", consoleOut.ToString());
+        Assert.DoesNotContain("Translate", consoleOut.ToString());
+        string assPath = Assert.Single(runResult.OutputFiles);
+        string ass = await File.ReadAllTextAsync(assPath, Ct);
+        Assert.Contains("Hello!", ass);
+        Assert.DoesNotContain("你好", ass);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        Assert.False(File.Exists(store.GetPaths(project).Bible));
+        Assert.Equal(SubtitleLayout.SourceOnly, project.Options.Layout);
+
+        // 4. 已完成的仅原文项目强制从 Transcribe 重跑时，PaidReruns 不含 Analyze 和 Translate。
+        var rerunPlan = await new RunPlanner(store, settings).PlanAsync(video, sourceOnly with { FromStage = StageName.Transcribe }, Ct);
+        Assert.Equal([StageName.Transcribe, StageName.Segment, StageName.Export], rerunPlan.Stages);
+        Assert.Equal([StageName.Transcribe, StageName.Segment], rerunPlan.PaidReruns);
+        Assert.Empty(rerunPlan.SubscriptionReruns);
+
+        // 5. CLI：run --help 说明、--from-stage 报错、run --layout source-only 命中缓存正常退出、单独 translate 不受布局影响。
+        var cliSettings = new SettingsStore(Path.Combine(dir.FullName, "cli-settings.json"));
+        await cliSettings.SaveAsync(settings, Ct);
+        var root = new RootCommand { PipelineCommands.Create(true, cliSettings) };
+        using var helpOut = new StringWriter();
+        var helpInv = new InvocationConfiguration { Output = helpOut, Error = helpOut };
+        Assert.Equal(0, await root.Parse(["run", "--help"]).InvokeAsync(helpInv, Ct));
+        Assert.Contains("source-only 不做全片分析和翻译", helpOut.ToString());
+
+        Assert.Equal(1, await root.Parse(["run", video, "--layout", "source-only", "--from-stage", "translate"]).InvokeAsync(null, Ct));
+        Assert.Equal(0, await root.Parse(["run", video, "--layout", "source-only", "--max-cost", "0"]).InvokeAsync(null, Ct));
+
+        await store.WriteBibleAsync(project, new("简介", "平和", [], []), Ct);
+        var standaloneLlm = OfflineLlm();
+        var translateRoot = new RootCommand { TranslationCommands.Translate(cliSettings, standaloneLlm) };
+        Assert.Equal(0, await translateRoot.Parse(["translate", video]).InvokeAsync(null, Ct));
+        Assert.Contains(standaloneLlm.Requests, r => r.Purpose == LlmPurpose.Translate);
+    }
+
+    [Fact]
+    public async Task BilingualProjectSwitchesToSourceOnlyAndBackWithoutInvalidatingTranslation()
+    {
+        StageName[] all = Enum.GetValues<StageName>();
+        StageName[] sourceOnlyStages = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+        var llm = OfflineLlm();
+        using var http = new HttpClient(new BatchHandler());
+        var runnerService = OfflineRunner(settings, llm, http);
+        var planner = new RunPlanner(store, settings);
+
+        var first = await runnerService.RunAsync(video, new(), ct: Ct);
+        Assert.True(first.Outcome == PipelineOutcome.Completed, first.Error);
+        var before = (api.Calls, llm.Requests.Count);
+
+        // 改成仅原文：只需重新导出，不产生付费重跑；不删除也不作废已有的分析与翻译。
+        var toSourceOnly = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        var planToSourceOnly = await planner.PlanAsync(video, toSourceOnly, Ct);
+        Assert.Equal([StageName.Export], planToSourceOnly.Stages);
+        Assert.Equal(sourceOnlyStages, planToSourceOnly.Applicable);
+        Assert.Empty(planToSourceOnly.PaidReruns);
+        Assert.Empty(planToSourceOnly.SubscriptionReruns);
+
+        var exportedSourceOnly = await runnerService.RunAsync(video, toSourceOnly, ct: Ct);
+        Assert.True(exportedSourceOnly.Outcome == PipelineOutcome.Completed, exportedSourceOnly.Error);
+        Assert.Equal(before, (api.Calls, llm.Requests.Count));
+        Assert.Equal(sourceOnlyStages, exportedSourceOnly.Stages.Keys);
+        string assPath = Assert.Single(exportedSourceOnly.OutputFiles);
+        string sourceOnlyAss = await File.ReadAllTextAsync(assPath, Ct);
+        Assert.Contains("Hello!", sourceOnlyAss);
+        Assert.DoesNotContain("你好", sourceOnlyAss);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        Assert.Equal(StageStatus.Done, project.Stages[StageName.Analyze].Status);
+        Assert.Equal(StageStatus.Done, project.Stages[StageName.Translate].Status);
+        Assert.True(File.Exists(store.GetPaths(project).Bible));
+
+        // 术语变化和缺译文在仅原文布局下不触发 BibleHint 或 MissingIds。
+        var savedBible = await store.ReadBibleAsync(project, Ct);
+        await store.WriteBibleAsync(project, savedBible with { Tone = "已改动" }, Ct);
+        var afterBibleEdit = await planner.PlanAsync(video, toSourceOnly, Ct);
+        Assert.Empty(afterBibleEdit.Stages);
+        Assert.False(afterBibleEdit.GlossaryChanged);
+        Assert.Empty(afterBibleEdit.MissingIds);
+        await store.WriteBibleAsync(project, savedBible, Ct);
+
+        // 改回双语：译文依然有效，计划只需重新导出。
+        var toBilingual = new PipelineOptions(Export: new(SubtitleLayout.TranslationAbove));
+        var planBack = await planner.PlanAsync(video, toBilingual, Ct);
+        Assert.Equal([StageName.Export], planBack.Stages);
+        Assert.Equal(all, planBack.Applicable);
+        Assert.Empty(planBack.PaidReruns);
+        Assert.Empty(planBack.SubscriptionReruns);
+
+        var exportedBilingual = await runnerService.RunAsync(video, toBilingual, ct: Ct);
+        Assert.True(exportedBilingual.Outcome == PipelineOutcome.Completed, exportedBilingual.Error);
+        Assert.Equal(before, (api.Calls, llm.Requests.Count));
+        Assert.Equal(all, exportedBilingual.Stages.Keys);
+        string bilingualAss = await File.ReadAllTextAsync(Assert.Single(exportedBilingual.OutputFiles), Ct);
+        Assert.Contains("你好", bilingualAss);
+    }
+
+    [Fact]
+    public async Task SourceOnlyWithPendingCloudBatchStillCollectsTranslation()
+    {
+        var config = settings with { Vertex = new() { BatchBucket = "gs://test-bucket/output" } };
+        var handler = new BatchHandler();
+        using var http = new HttpClient(handler);
+        var llm = OfflineLlm();
+        var runnerService = OfflineRunner(config, llm, http);
+        var planner = new RunPlanner(store, config);
+
+        // 1. 发起云端批量任务并停在等待收集。
+        var submitted = await runnerService.RunAsync(video, new(Batch: true, NoWait: true), ct: Ct);
+        Assert.Equal(PipelineOutcome.WaitingForCloud, submitted.Outcome);
+
+        // 2. 切到仅原文：因有未收回的批量任务，Translate 仍适用，Analyze 不适用。
+        var sourceOnly = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        var collectPlan = await planner.PlanAsync(video, sourceOnly, Ct);
+        Assert.True(collectPlan.WaitingForBatch);
+        Assert.Equal([StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Translate, StageName.Export],
+            collectPlan.Applicable);
+        Assert.Equal([StageName.Translate, StageName.Export], collectPlan.Stages);
+        await Assert.ThrowsAsync<ArgumentException>(() => planner.PlanAsync(video, sourceOnly with { FromStage = StageName.Analyze }, Ct));
+
+        // 3. 执行收集：完成翻译收集并导出仅原文，不再调用 Analyze。
+        int llmBefore = llm.Requests.Count;
+        var collected = await runnerService.RunAsync(video, sourceOnly, ct: Ct);
+        Assert.True(collected.Outcome == PipelineOutcome.Completed, collected.Error);
+        Assert.Contains(StageName.Translate, collected.Stages.Keys);
+        Assert.DoesNotContain(StageName.Analyze, collected.Stages.Keys);
+        Assert.Equal(llmBefore, llm.Requests.Count);
+        string ass = await File.ReadAllTextAsync(Assert.Single(collected.OutputFiles), Ct);
+        Assert.Contains("Hello!", ass);
+        Assert.DoesNotContain("翻译1", ass);
+
+        // 4. 收集完成后，仅原文计划不再包含 Analyze 与 Translate。
+        var settled = await planner.PlanAsync(video, sourceOnly, Ct);
+        Assert.False(settled.WaitingForBatch);
+        Assert.Empty(settled.Stages);
+        Assert.Equal([StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export], settled.Applicable);
+    }
+
     public void Dispose()
     {
         client.Dispose();

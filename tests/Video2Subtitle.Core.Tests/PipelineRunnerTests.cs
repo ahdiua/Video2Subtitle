@@ -23,9 +23,13 @@ public sealed class PipelineRunnerTests
 
         private StageName? checkpoint;
         private PipelineOptions? savedOptions;
-        internal PipelineRunner Runner => new(new AppSettings(), this);
+        internal AppSettings Settings { get; init; } = new();
+        internal PipelineRunner Runner => new(Settings, this);
         public void Report(PipelineProgress value) => Events.Add(value);
         public IDisposable? LockRun(string video) => null;
+
+        public Task<StageName[]> ApplicableStagesAsync(PipelineRun run, CancellationToken ct) =>
+            Task.FromResult(StageApplicability.ForProject(null, Settings, run.Options, CloudSubmitted));
 
         public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) =>
             Task.FromResult(savedOptions == run.Options ? checkpoint : run.Options.FromStage);
@@ -187,5 +191,57 @@ public sealed class PipelineRunnerTests
         await Assert.ThrowsAsync<ArgumentException>(() => fake.Runner.RunAsync("短片.mkv", new(Batch: true, Realtime: true), fake, Ct));
         await Assert.ThrowsAsync<ArgumentException>(() => fake.Runner.RunAsync("短片.mkv", new(NoWait: true), fake, Ct));
         Assert.Empty(fake.Work);
+    }
+
+    [Fact]
+    public async Task SourceOnlySkipsAnalyzeAndTranslateAndRejectsInapplicableFromStage()
+    {
+        var fake = new FakeStages();
+        var options = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        StageName[] expected = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+
+        foreach (var skipped in new[] { StageName.Analyze, StageName.Translate })
+        {
+            var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+                fake.Runner.RunAsync("短片.mkv", options with { FromStage = skipped }, fake, Ct));
+            Assert.Equal($"当前布局只出原文，不需要{Workspace.WorkspaceProgress.Name(skipped)}。", error.Message);
+        }
+        Assert.Empty(fake.Work);
+        Assert.Empty(fake.Events);
+
+        var result = await fake.Runner.RunAsync("短片.mkv", options, fake, Ct);
+        Assert.Equal(PipelineOutcome.Completed, result.Outcome);
+        Assert.Equal(expected, fake.Work);
+        Assert.Equal(expected, result.Stages.Keys);
+        Assert.DoesNotContain(StageName.Analyze, result.Stages.Keys);
+        Assert.DoesNotContain(StageName.Translate, result.Stages.Keys);
+        Assert.Equal(expected, fake.Events.Where(e => e.Event == PipelineEvent.Started).Select(e => e.Stage));
+        Assert.Equal(expected, fake.Events.Where(e => e.Event == PipelineEvent.Ended).Select(e => e.Stage));
+
+        // 仅原文强制从断句重跑且导出失败后，续跑只重跑导出，不重复断句也不执行分析与翻译。
+        var forced = options with { FromStage = StageName.Segment };
+        fake.Work.Clear();
+        fake.During = s => { if (s == StageName.Export) throw new IOException("导出失败"); };
+        Assert.Equal(PipelineOutcome.Failed, (await fake.Runner.RunAsync("短片.mkv", forced, fake, Ct)).Outcome);
+        Assert.Equal([StageName.Segment, StageName.Export], fake.Work);
+        fake.Work.Clear();
+        fake.During = null;
+        var retried = await fake.Runner.RunAsync("短片.mkv", forced, fake, Ct);
+        Assert.Equal(PipelineOutcome.Completed, retried.Outcome);
+        Assert.Equal([StageName.Export], fake.Work);
+        Assert.Equal(expected, retried.Stages.Keys);
+    }
+
+    [Fact]
+    public async Task SourceOnlyCollectsPendingCloudBatchWithoutRunningAnalyze()
+    {
+        var fake = new FakeStages { CloudSubmitted = true };
+        var options = new PipelineOptions(Batch: true, Export: new(SubtitleLayout.SourceOnly));
+        var result = await fake.Runner.RunAsync("短片.mkv", options, fake, Ct);
+        Assert.Equal(PipelineOutcome.Completed, result.Outcome);
+        Assert.Contains(StageName.Translate, fake.Work);
+        Assert.DoesNotContain(StageName.Analyze, fake.Work);
+        Assert.Contains(StageName.Translate, result.Stages.Keys);
+        Assert.DoesNotContain(StageName.Analyze, result.Stages.Keys);
     }
 }

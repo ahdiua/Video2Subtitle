@@ -391,6 +391,7 @@ public sealed partial class EditorViewModel
         MergeWithNextCommand.NotifyCanExecuteChanged();
         SplitAtCommand.NotifyCanExecuteChanged();
         ApplySourceFixCommand.NotifyCanExecuteChanged();
+        DismissSourceFixCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
@@ -481,6 +482,20 @@ public sealed partial class EditorViewModel
         }
         var c = buffer.Cues.Single(c => c.Id == SelectedCue!.Id);
         Change(CueEditing.Replace(buffer.Cues, CueEditing.Assess(CueEditing.ApplySourceFix(c), Timing, Chinese)), [c.Id]);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanFix))]
+    private void DismissSourceFix()
+    {
+        if (!CanFix()) return;
+        if (DemoSelected)
+        {
+            SelectedCue!.SourceFix = SelectedCue.Issue = null;
+            CommandsChanged();
+            return;
+        }
+        var c = buffer.Cues.Single(c => c.Id == SelectedCue!.Id);
+        Change(CueEditing.Replace(buffer.Cues, CueEditing.Assess(CueEditing.DismissSourceFix(c), Timing, Chinese)), [c.Id]);
     }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]

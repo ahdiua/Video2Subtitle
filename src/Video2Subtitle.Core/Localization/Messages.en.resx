@@ -1467,4 +1467,7 @@
   <data name="RequestRouteEndpointMismatch" xml:space="preserve">
     <value>Route {0} uses endpoint {1}, which differs from the current endpoint {2}. Select the model for this route again in Settings, or switch back to the original endpoint.</value>
   </data>
+  <data name="StageNotNeededForSourceOnly" xml:space="preserve">
+    <value>The source-only layout doesn't need {0}.</value>
+  </data>
 </root>

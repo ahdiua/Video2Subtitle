@@ -1595,4 +1595,7 @@
   <data name="SubtitleStyleFontVariableMissing" xml:space="preserve">
     <value>{0} 是可变字体，字幕里粗细会出错，播放器会换用其他字体</value>
   </data>
+  <data name="EditorDismissCorrection.Content" xml:space="preserve">
+    <value>忽略这个修正</value>
+  </data>
 </root>

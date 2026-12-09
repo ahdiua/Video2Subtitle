@@ -42,15 +42,7 @@ public sealed partial class ProjectViewModel
     internal ProjectViewModel(WorkspaceSettings settings, ProjectSession session, PipelineHost host)
     {
         (this.settings, this.session, this.host) = (settings, session, host);
-        foreach (var stage in Enum.GetValues<StageName>())
-        {
-            var item = new StageItemViewModel
-            {
-                Stage = stage, Index = (int)stage + 1, Name = WorkspaceProgress.Name(stage),
-                RerunCommand = new AsyncRelayCommand(() => RerunAsync(stage), () => CanRerun(stage))
-            };
-            Stages.Add(item);
-        }
+        SyncStages(Enum.GetValues<StageName>());
         settings.Changed += SettingsChanged;
         host.RunningChanged += _ => CommandsChanged();
         settings.ClosingChanged += _ => CommandsChanged();
@@ -147,10 +139,27 @@ public sealed partial class ProjectViewModel
         CostText = WorkspaceProgress.Cost(initialCost + value.TotalCost);
         RunCostText = WorkspaceProgress.RunCost(value.TotalCost);
     }
+    private StageItemViewModel? StageItem(StageName stage) => Stages.FirstOrDefault(item => item.Stage == stage);
+
+    private void SyncStages(IReadOnlyList<StageName> applicable)
+    {
+        if (Stages.Count == applicable.Count && Stages.Select(item => item.Stage).SequenceEqual(applicable)) return;
+        Stages.Clear();
+        for (int i = 0; i < applicable.Count; i++)
+        {
+            var stage = applicable[i];
+            Stages.Add(new StageItemViewModel
+            {
+                Stage = stage, Index = i + 1, Name = WorkspaceProgress.Name(stage),
+                RerunCommand = new AsyncRelayCommand(() => RerunAsync(stage), () => CanRerun(stage))
+            });
+        }
+    }
+
     private bool CanOpen() => settings?.IsClosing != true && host?.Active == null && !opening && !IsRunning && !managing;
     private bool CanStart() => settings != null && CanOpen() && HasProject && ValidOptions && plan != null && settings.RunErrorFor(session!.Project!.Options, plan).Length == 0;
     private bool CanRerun(StageName stage) => settings is { RunError.Length: 0 } && CanOpen() && HasProject &&
-        ValidOptions && !batchPending && Stages[(int)stage].IsRerunnable;
+        ValidOptions && !batchPending && StageItem(stage)?.IsRerunnable == true;
     private bool CanAbandon() => settings?.IsClosing != true && !opening && !managing && (IsRunning ? waitingSince.HasValue : batchPending);
     private void CommandsChanged()
     {
@@ -293,9 +302,10 @@ public sealed partial class ProjectViewModel
             HasCloudJob = batchPending = overview.HasPendingBatch;
             initialCost = overview.KnownCost;
             CostText = WorkspaceProgress.Cost(initialCost);
+            SyncStages(next?.Applicable ?? overview.Stages.Select(stage => stage.Stage).ToArray());
             foreach (var stage in overview.Stages)
             {
-                var item = Stages[(int)stage.Stage];
+                if (StageItem(stage.Stage) is not { } item) continue;
                 item.State = Visual(stage.State);
                 item.IsRerunnable = stage.State == WorkspaceStageState.Done && stage.Stage >= StageName.Transcribe;
                 item.Progress = stage.State == WorkspaceStageState.Done ? 1 : 0;
@@ -438,6 +448,7 @@ public sealed partial class ProjectViewModel
 
     private async Task RunProjectAsync(AppSettings s, PipelineOptions options, RunPlan reviewed)
     {
+        SyncStages(reviewed.Applicable);
         IsRunning = true;
         CommandsChanged();
         ErrorText = "";
@@ -455,7 +466,7 @@ public sealed partial class ProjectViewModel
             RunCostText = WorkspaceProgress.RunCost(result.TotalCost);
             if (result.Outcome == PipelineOutcome.Failed)
             {
-                failed = result.Stages.First(s => s.Value == StageStatus.Failed).Key;
+                failed = result.Stages.Where(s => s.Value == StageStatus.Failed).Select(s => (StageName?)s.Key).FirstOrDefault();
                 Fail(result.Error ?? AppText.Get("ProcessingFailedCheckTheStageLog"), options.MaxCost, result.Failure);
             }
             else if (result.Outcome == PipelineOutcome.Completed)
@@ -478,19 +489,18 @@ public sealed partial class ProjectViewModel
             ++filmVersion;
             await RefreshPlanAsync(preserveError: true);
             if (stopped != null) RunCostText = WorkspaceProgress.RunCost(last?.TotalCost ?? 0);
-            if (stopped is { } ended && Stages[(int)ended].State == StageVisualState.Done) stopped = plan?.First;
-            if (stopped.HasValue)
+            if (stopped is { } ended && StageItem(ended)?.State == StageVisualState.Done) stopped = plan?.First;
+            if (stopped is { } stoppedStage && StageItem(stoppedStage) is { } stoppedItem)
             {
-                var item = Stages[(int)stopped.Value];
-                item.State = StageVisualState.Stopped;
-                item.IsRerunnable = false;
-                item.Detail = AppText.Get("Stopped");
+                stoppedItem.State = StageVisualState.Stopped;
+                stoppedItem.IsRerunnable = false;
+                stoppedItem.Detail = AppText.Get("Stopped");
             }
-            if (failed is { } stage)
+            if (failed is { } failedStage && StageItem(failedStage) is { } failedItem)
             {
-                Stages[(int)stage].State = StageVisualState.Failed;
-                Stages[(int)stage].IsRerunnable = false;
-                Stages[(int)stage].Detail = ErrorText;
+                failedItem.State = StageVisualState.Failed;
+                failedItem.IsRerunnable = false;
+                failedItem.Detail = ErrorText;
             }
             waitingSince = null;
             IsRunning = false;
@@ -518,11 +528,15 @@ public sealed partial class ProjectViewModel
         HasCloudJob = batchPending || waitingSince.HasValue || value is { Stage: StageName.Translate, Signal: PipelineSignal.WaitingForCloud };
         AbandonBatchCommand.NotifyCanExecuteChanged();
         var display = WorkspaceProgress.Map(value, elapsed.Elapsed - waitingSince)!;
-        var item = Stages[(int)value.Stage];
-        (item.State, item.Progress, item.Detail) = (Visual(display.State), display.Progress, Safe(display.Detail));
+        string stageName = WorkspaceProgress.Name(value.Stage);
+        if (StageItem(value.Stage) is { } item)
+        {
+            (item.State, item.Progress, item.Detail) = (Visual(display.State), display.Progress, Safe(display.Detail));
+            stageName = item.Name;
+        }
         CostText = WorkspaceProgress.Cost(initialCost + value.TotalCost);
         RunCostText = WorkspaceProgress.RunCost(value.TotalCost);
-        Append(item.Name, value.Message, display.State == WorkspaceStageState.Failed);
+        Append(stageName, value.Message, display.State == WorkspaceStageState.Failed);
         if (value.Event != PipelineEvent.Ended) return;
         int version = ++filmVersion;
         var paths = session!.Paths!;
@@ -537,14 +551,14 @@ public sealed partial class ProjectViewModel
                 if (overview.Project != null) session.Refresh(overview.Project);
             }
         }
-        catch (Exception ex) { if (version == filmVersion) Append(item.Name, ex.Message, true); }
+        catch (Exception ex) { if (version == filmVersion) Append(stageName, ex.Message, true); }
     }
 
     private void Tick()
     {
         ElapsedText = ClockText(elapsed.Elapsed);
-        if (waitingSince != null && last != null)
-            Stages[(int)last.Stage].Detail = WorkspaceProgress.Map(last, elapsed.Elapsed - waitingSince)!.Detail;
+        if (waitingSince != null && last != null && StageItem(last.Stage) is { } item)
+            item.Detail = WorkspaceProgress.Map(last, elapsed.Elapsed - waitingSince)!.Detail;
     }
     private static string ClockText(TimeSpan time) => time.TotalHours >= 1 ?
         string.Create(CultureInfo.CurrentUICulture, $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}") :

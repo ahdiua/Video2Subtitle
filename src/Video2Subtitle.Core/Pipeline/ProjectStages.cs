@@ -102,6 +102,27 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             { AllowPaidRequests = allowPaidRequests };
     }
 
+    public async Task<StageName[]> ApplicableStagesAsync(PipelineRun run, CancellationToken ct)
+    {
+        var source = ProjectStore.SourceFile(run.Video);
+        var paths = store.GetPaths(source.FullName, source.Length);
+        Project? project = null;
+        bool waiting = false;
+        if (File.Exists(paths.Manifest))
+        {
+            try
+            {
+                project = await store.ReadManifestAsync(paths, source.FullName, false, ct);
+                waiting = await ProjectOverview.HasBatchAsync(paths, project, ct);
+            }
+            catch (Exception ex) when (ex is JsonException or IOException)
+            {
+                // 损坏或不匹配的清单交由 PrepareAsync 在阶段生命周期内报告。
+            }
+        }
+        return StageApplicability.ForProject(project, settings, run.Options, waiting);
+    }
+
     public async Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct)
     {
         var options = run.Options;
@@ -147,7 +168,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 Preset = updated.Preset, SourceLanguage = updated.SourceLanguage, TargetLanguage = updated.TargetLanguage,
                 Batch = run.Mode == TranslationMode.Batch, Realtime = run.Mode == TranslationMode.Realtime,
                 FullContext = run.Mode == TranslationMode.FullContext,
-                Export = output with { Layout = output.Layout ?? settings.Layout, Style = ProjectExport.StylePreset(updated, settings, output),
+                Export = output with { Layout = StageApplicability.EffectiveLayout(updated, settings, output), Style = ProjectExport.StylePreset(updated, settings, output),
                     Out = ProjectExport.OutputFiles(source.FullName, output)[0] }
             };
             var inputs = new ForcedRunInputs(effective, project.VideoSize, project.VideoMtimeUtc.UtcTicks);
@@ -162,17 +183,23 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 project.PendingPipelineBatchFrom = null;
                 changed = true;
             }
+            var applicable = run.ApplicableStages;
             first = checkpoint.NextStage;
+            if (!applicable.Contains(first.Value))
+                first = applicable.Where(s => s >= first.Value).Cast<StageName?>().FirstOrDefault();
             run.TranslatedCuesHash = checkpoint.TranslatedCuesHash;
-            var state = project.Stages.GetValueOrDefault(checkpoint.NextStage);
-            // 阶段已提交，但调用者可能还没来得及推进检查点。用执行前状态区分上一轮的 Done。
-            // 进入本次强制在线翻译后已有独立的缓存代；在该代续跑，仍强制 Export。
-            bool resumeOnline = first == StageName.Translate && run.Mode != TranslationMode.Batch &&
-                state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
-            if (checkpoint.Started && state != checkpoint.Before &&
-                (state?.Status == StageStatus.Done || resumeOnline || first == StageName.Translate &&
-                    run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
-                first = first == StageName.Export ? null : first + 1;
+            if (first.HasValue)
+            {
+                var state = project.Stages.GetValueOrDefault(first.Value);
+                // 阶段已提交，但调用者可能还没来得及推进检查点。用执行前状态区分上一轮的 Done。
+                // 进入本次强制在线翻译后已有独立的缓存代；在该代续跑，仍强制 Export。
+                bool resumeOnline = first == StageName.Translate && run.Mode != TranslationMode.Batch &&
+                    state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
+                if (checkpoint.Started && state != checkpoint.Before &&
+                    (state?.Status == StageStatus.Done || resumeOnline || first == StageName.Translate &&
+                        run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
+                    first = StageApplicability.NextStage(applicable, first.Value);
+            }
         }
         return first;
     }

@@ -1595,4 +1595,7 @@ Log location: {1}</value>
   <data name="SubtitleStyleFontVariableMissing" xml:space="preserve">
     <value>{0} is a variable font and renders at the wrong weight in subtitles; the player will substitute another font</value>
   </data>
+  <data name="EditorDismissCorrection.Content" xml:space="preserve">
+    <value>Ignore correction</value>
+  </data>
 </root>

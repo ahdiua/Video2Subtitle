@@ -25,6 +25,8 @@ public static class CueEditing
         cue with { Source = text, SourceFix = null, Flags = cue.SourceFix == null ? cue.Flags : cue.Flags & ~CueFlags.NeedsReview };
     public static Cue ApplySourceFix(Cue cue) => cue.SourceFix is { Length: > 0 } fix
         ? cue with { Source = fix, SourceFix = null, Flags = cue.Flags & ~CueFlags.NeedsReview } : cue;
+    public static Cue DismissSourceFix(Cue cue) => cue.SourceFix is { Length: > 0 }
+        ? cue with { SourceFix = null, Flags = cue.Flags & ~CueFlags.NeedsReview } : cue;
 
     public static Cue Timing(Cue cue, long start, long end, long duration)
     {

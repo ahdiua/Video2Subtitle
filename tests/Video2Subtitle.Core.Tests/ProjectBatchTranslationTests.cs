@@ -287,6 +287,7 @@ public sealed partial class ProjectTranslationTests
     private sealed class AnalyzedProject(ProjectStages stages) : IPipelineStages
     {
         public IDisposable? LockRun(string video) => stages.LockRun(video);
+        public Task<StageName[]> ApplicableStagesAsync(PipelineRun run, CancellationToken ct) => stages.ApplicableStagesAsync(run, ct);
         public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) => stages.PrepareAsync(run, ct);
         public Task SaveCheckpointAsync(PipelineRun run, StageName? next, bool starting, CancellationToken ct) =>
             stages.SaveCheckpointAsync(run, next, starting, ct);

@@ -159,8 +159,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         var style = AssStyle.Load(preset);
         // 只导出 SRT 时不看本机字体，装卸字体不应让 SRT 显示为需要重新导出。
         if (options.Format != SubtitleFormat.Srt) style = style.ResolveFonts(catalog);
-        var layout = options.Layout ?? settings.Layout;
-        if (!Enum.IsDefined(layout)) throw new ArgumentException(Messages.UnknownSubtitleLayout);
+        var layout = StageApplicability.EffectiveLayout(project.Options, settings, options);
         int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         return new ExportInputs(cuesHash, layout, preset, style, files, project.Media.Width, project.Media.Height,

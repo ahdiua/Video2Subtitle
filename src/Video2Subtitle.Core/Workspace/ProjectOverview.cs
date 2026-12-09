@@ -2,6 +2,7 @@ using System.Text.Json;
 using Video2Subtitle.Core.Audio;
 using Video2Subtitle.Core.Llm;
 using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Pipeline;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Serialization;
 using Video2Subtitle.Core.Settings;
@@ -40,7 +41,9 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         Project? p = File.Exists(paths.Manifest) ? await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct) : null;
         if (p?.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, paths, ct);
         if (p?.PendingBibleEdit != null) await Editing.BibleStore.RecoverAsync(p, paths, ct);
-        var stages = Enum.GetValues<StageName>().Select(s =>
+        bool hasBatch = p != null && await HasBatchAsync(paths, p, ct);
+        var applicable = plan?.Applicable ?? StageApplicability.ForManifest(p, hasBatch);
+        var stages = applicable.Select(s =>
         {
             var item = p?.Stages.GetValueOrDefault(s);
             var state = item?.Status switch
@@ -78,7 +81,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         }
         return new(p, stages, Merge(speech), density, frame, Merge(transcribed),
             Merge(cues.Where(c => !string.IsNullOrWhiteSpace(c.Translation)).Select(c => new SpeechInterval(c.StartMs, c.EndMs))),
-            cues.Length, cost, await HasBatchAsync(paths, p, ct)) { VadSpeech = speech };
+            cues.Length, cost, hasBatch) { VadSpeech = speech };
     }
 
     internal static async Task<bool> HasBatchAsync(ProjectPaths paths, Project project, CancellationToken ct)
@@ -141,14 +144,17 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
             try
             {
                 var p = await AtomicJson.ReadAsync(manifest.FullName, V2sJsonContext.Default.Project, ct);
-                if (p.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, new(manifest.DirectoryName!), ct);
-                if (p.PendingBibleEdit != null) await Editing.BibleStore.RecoverAsync(p, new(manifest.DirectoryName!), ct);
-                var first = Enum.GetValues<StageName>().Where(s => p.Stages.GetValueOrDefault(s)?.Status != StageStatus.Done).Cast<StageName?>().FirstOrDefault();
+                var paths = new ProjectPaths(manifest.DirectoryName!);
+                if (p.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, paths, ct);
+                if (p.PendingBibleEdit != null) await Editing.BibleStore.RecoverAsync(p, paths, ct);
+                bool hasBatch = await HasBatchAsync(paths, p, ct);
+                var applicable = StageApplicability.ForManifest(p, hasBatch);
+                var first = applicable.Where(s => p.Stages.GetValueOrDefault(s)?.Status != StageStatus.Done).Cast<StageName?>().FirstOrDefault();
                 string summary;
-                if (await HasBatchAsync(new(manifest.DirectoryName!), p, ct)) summary = Messages.WaitingForCloudBatchResults;
+                if (hasBatch) summary = Messages.WaitingForCloudBatchResults;
                 else if (first == null)
                 {
-                    var cues = await ReadArtifact(new ProjectPaths(manifest.DirectoryName!).Cues, V2sJsonContext.Default.CueArray, ct);
+                    var cues = await ReadArtifact(paths.Cues, V2sJsonContext.Default.CueArray, ct);
                     summary = UiCulture.Format(Messages.CompleteCues, cues?.Length ?? 0);
                 }
                 else summary = first == StageName.Extract && p.Stages.Values.All(s => s.Status == StageStatus.Pending)

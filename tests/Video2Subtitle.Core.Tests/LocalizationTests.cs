@@ -73,6 +73,8 @@ public sealed class LocalizationTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             Assert.Equal("Extract audio", WorkspaceProgress.Name(StageName.Extract));
+            Assert.Equal("The source-only layout doesn't need Translate.",
+                UiCulture.Format(Messages.StageNotNeededForSourceOnly, WorkspaceProgress.Name(StageName.Translate)));
             Assert.Equal("Enter an integer from 1 to 64.", SettingsLimits.OpenAiConcurrencyError(0));
             Assert.StartsWith("Expected route format: ", Assert.Throws<ArgumentException>(() => LlmRoute.Parse("invalid")).Message);
         }

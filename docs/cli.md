@@ -32,7 +32,7 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 | `--no-wait` | 批量翻译提交后立即返回，下次运行时再收取结果 |
 | `--max-cost <美元>` | 本次运行的大模型费用上限，见下文「费用上限」 |
 | `--use-settings-models` | 已不需要，只为兼容旧脚本保留：模型默认跟随设置，见下文 |
-| `--layout` | `translation-above`、`source-above`、`translation-only` 或 `source-only` |
+| `--layout` | `translation-above`、`source-above`、`translation-only` 或 `source-only`，默认沿用项目上次的布局，没有时按设置。`source-only` 不做全片分析和翻译，此时 `--from-stage analyze` 或 `translate` 会报错 |
 | `--style` | ASS 样式：`ass-anime`、`ass-default`、`ass-sans`、`ass-serif`、`ass-shadow` 或 `ass-box`，默认沿用项目上次用的样式。各样式的外观见[使用指南](usage.md)「字幕样式」。推荐字体没装时，导出会打印改用了哪个字体 |
 | `--format ass\|srt\|both` | 字幕格式，默认 `ass` |
 | `--out <路径>` | 字幕文件或目录，默认写在视频旁边 |

@@ -54,6 +54,19 @@ public sealed class ProjectExportTests : IDisposable
     }
 
     [Fact]
+    public void EffectiveLayoutUsesOverrideThenProjectThenSettings()
+    {
+        var settings = new AppSettings { Layout = SubtitleLayout.TranslationAbove };
+        Assert.Equal(SubtitleLayout.TranslationAbove, ProjectExport.Inputs(project, settings, new(), "cues").Layout);
+        project.Options = project.Options with { Layout = SubtitleLayout.SourceOnly };
+        Assert.Equal(SubtitleLayout.SourceOnly, ProjectExport.Inputs(project, settings, new(), "cues").Layout);
+        var options = new ExportOptions(Layout: SubtitleLayout.SourceAbove);
+        Assert.Equal(SubtitleLayout.SourceAbove, ProjectExport.Inputs(project, settings, options, "cues").Layout);
+        Assert.Equal(SubtitleLayout.SourceAbove, ProjectStages.EffectiveOptions(project, new(Export: options)).Layout);
+        Assert.Equal(SubtitleLayout.SourceOnly, ProjectStages.EffectiveOptions(project, new()).Layout);
+    }
+
+    [Fact]
     public void InstallingPreferredFontChangesExportInputFingerprint()
     {
         var options = new ExportOptions(Style: "ass-sans");

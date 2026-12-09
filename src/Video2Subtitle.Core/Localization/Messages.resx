@@ -1467,4 +1467,7 @@
   <data name="RequestRouteEndpointMismatch" xml:space="preserve">
     <value>路由 {0} 的端点为 {1}，与当前端点 {2} 不一致。请在设置里重新选择这条路由的模型，或改回原端点。</value>
   </data>
+  <data name="StageNotNeededForSourceOnly" xml:space="preserve">
+    <value>当前布局只出原文，不需要{0}。</value>
+  </data>
 </root>

@@ -395,6 +395,106 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Equal(original.ThemeIndex, (await store.LoadAsync(Ct)).ThemeIndex);
     }
 
+    [Fact]
+    public async Task SourceOnlyOverviewAndRecentSkipInapplicableStages()
+    {
+        StageName[] sourceOnlyStages = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+
+        // 1. 仅原文已完成（未做分析、翻译）：ReadAsync 无 plan 按清单过滤，RecentAsync 显示已完成。
+        var doneDir = new ProjectPaths(Path.Combine(temp.FullName, "source-only-done"));
+        var doneVideo = Path.Combine(temp.FullName, "source-only-done.mp4");
+        await File.WriteAllTextAsync(doneVideo, "", Ct);
+        var doneProject = new Project { Id = "so-done", VideoPath = doneVideo, Options = new() { Layout = SubtitleLayout.SourceOnly } };
+        doneProject.ResetStages();
+        foreach (var stage in sourceOnlyStages) doneProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        await AtomicJson.WriteAsync(doneDir.Manifest, doneProject, V2sJsonContext.Default.Project, Ct);
+        await AtomicJson.WriteAsync(doneDir.Cues, [new() { Id = 1, Source = "甲", StartMs = 0, EndMs = 500 },
+            new() { Id = 2, Source = "乙", StartMs = 600, EndMs = 1000 }], V2sJsonContext.Default.CueArray, Ct);
+
+        var overviewNoPlan = await ProjectOverview.ReadAsync(doneDir, null, Ct);
+        Assert.Equal(sourceOnlyStages, overviewNoPlan.Stages.Select(s => s.Stage));
+
+        // 2. 有 plan 时以 plan.Applicable 为准（例如切回双语预览）。
+        var bilingualPlan = new RunPlan([StageName.Analyze, StageName.Translate, StageName.Export], false)
+            { Applicable = Enum.GetValues<StageName>() };
+        var overviewWithBilingualPlan = await ProjectOverview.ReadAsync(doneDir, bilingualPlan, Ct);
+        Assert.Equal(Enum.GetValues<StageName>(), overviewWithBilingualPlan.Stages.Select(s => s.Stage));
+
+        // 3. 仅原文停在导出：RecentAsync 跳过分析和翻译，显示停在导出。
+        var exportDir = new ProjectPaths(Path.Combine(temp.FullName, "source-only-export"));
+        var exportVideo = Path.Combine(temp.FullName, "source-only-export.mp4");
+        await File.WriteAllTextAsync(exportVideo, "", Ct);
+        var exportProject = new Project { Id = "so-export", VideoPath = exportVideo, Options = new() { Layout = SubtitleLayout.SourceOnly } };
+        exportProject.ResetStages();
+        foreach (var stage in sourceOnlyStages.Where(s => s != StageName.Export))
+            exportProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        await AtomicJson.WriteAsync(exportDir.Manifest, exportProject, V2sJsonContext.Default.Project, Ct);
+
+        // 4. 清单 Layout 为 null 时视为非仅原文：停在分析，无 plan 返回全部七个阶段。
+        var nullLayoutDir = new ProjectPaths(Path.Combine(temp.FullName, "null-layout"));
+        var nullLayoutVideo = Path.Combine(temp.FullName, "null-layout.mp4");
+        await File.WriteAllTextAsync(nullLayoutVideo, "", Ct);
+        var nullLayoutProject = new Project { Id = "null-layout", VideoPath = nullLayoutVideo };
+        nullLayoutProject.ResetStages();
+        foreach (var stage in sourceOnlyStages) nullLayoutProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        await AtomicJson.WriteAsync(nullLayoutDir.Manifest, nullLayoutProject, V2sJsonContext.Default.Project, Ct);
+        var nullOverview = await ProjectOverview.ReadAsync(nullLayoutDir, null, Ct);
+        Assert.Equal(Enum.GetValues<StageName>(), nullOverview.Stages.Select(s => s.Stage));
+
+        var recent = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        Assert.Equal("已完成 · 2 条", recent.Single(r => r.Title == "source-only-done").Summary);
+        Assert.Equal("停在导出", recent.Single(r => r.Title == "source-only-export").Summary);
+        Assert.Equal("停在全片分析", recent.Single(r => r.Title == "null-layout").Summary);
+
+        // 5. 仅原文但有未收回批量任务时，ReadAsync 无 plan 仍保留 Translate（不含 Analyze）。
+        doneProject.Stages[StageName.Translate] = new(StageStatus.Running, DateTimeOffset.UtcNow, "batch-write-pending");
+        await AtomicJson.WriteAsync(doneDir.Manifest, doneProject, V2sJsonContext.Default.Project, Ct);
+        var pendingOverview = await ProjectOverview.ReadAsync(doneDir, null, Ct);
+        Assert.Equal([StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Translate, StageName.Export],
+            pendingOverview.Stages.Select(s => s.Stage));
+    }
+
+    [Fact]
+    public void SourceOnlyKeyCheckIgnoresTranslationAndAnalysisProviders()
+    {
+        Environment.SetEnvironmentVariable(env, secret);
+        StageName[] sourceOnly = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+
+        var openAiSettings = new AppSettings
+        {
+            OpenRouterKeyRef = new("env:" + env),
+            Split = LlmRoute.OpenRouterSplit,
+            Analyze = LlmRoute.Parse("openai:fixture"),
+            Translate = LlmRoute.Parse("openai:fixture"),
+            OpenAiCompatible = new() // 无 BaseUrl 与密钥
+        };
+        var openAiPlan = new RunPlan(sourceOnly, false)
+        {
+            Applicable = sourceOnly,
+            PlannedOptions = new() { Split = openAiSettings.Split, Analyze = openAiSettings.Analyze, Translate = openAiSettings.Translate }
+        };
+        Assert.Equal(("", PipelineFailure.None), WorkspaceSettings.KeyErrorFor(openAiSettings, new(), openAiPlan));
+        Assert.NotEmpty(WorkspaceSettings.KeyErrorFor(openAiSettings, new(),
+            new RunPlan(Enum.GetValues<StageName>(), false) { PlannedOptions = openAiPlan.PlannedOptions }).Message);
+
+        var agySettings = new AppSettings
+        {
+            OpenRouterKeyRef = new("env:" + env),
+            Split = LlmRoute.OpenRouterSplit,
+            Analyze = LlmRoute.Parse("antigravity:gemini-4-hydrogen"),
+            Translate = LlmRoute.Parse("antigravity:gemini-4-hydrogen"),
+            Antigravity = new() { AgyPath = Path.Combine(temp.FullName, "missing-agy.exe") }
+        };
+        var agyPlan = new RunPlan(sourceOnly, false)
+        {
+            Applicable = sourceOnly,
+            PlannedOptions = new() { Split = agySettings.Split, Analyze = agySettings.Analyze, Translate = agySettings.Translate }
+        };
+        Assert.Equal(("", PipelineFailure.None), WorkspaceSettings.KeyErrorFor(agySettings, new(), agyPlan));
+        Assert.NotEmpty(WorkspaceSettings.KeyErrorFor(agySettings, new(),
+            new RunPlan(Enum.GetValues<StageName>(), false) { PlannedOptions = agyPlan.PlannedOptions }).Message);
+    }
+
     public void Dispose()
     {
         Environment.SetEnvironmentVariable(env, null);

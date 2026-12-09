@@ -37,6 +37,7 @@ public sealed record PipelineResult(PipelineOutcome Outcome, IReadOnlyDictionary
 internal sealed record PipelineRun(string Video, PipelineOptions Options, TranslationMode Mode, LlmCostBudget Budget, string Correlation)
 {
     public TranslationMode Mode { get; set; } = Mode;
+    internal StageName[] ApplicableStages { get; set; } = StageApplicability.All;
     internal IProgress<PipelineProgress>? LogProgress { get; init; }
     internal string? TranslatedCuesHash { get; set; }
     internal string? OptionsHash { get; set; }
@@ -49,6 +50,7 @@ internal sealed record StageOutcome(bool Skipped = false, bool Waiting = false, 
 internal interface IPipelineStages
 {
     IDisposable? LockRun(string video);
+    Task<StageName[]> ApplicableStagesAsync(PipelineRun run, CancellationToken ct);
     Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct);
     Task<StageOutcome> ExecuteAsync(StageName stage, PipelineRun run, bool force, StageReporter report, CancellationToken ct);
     Task SaveCheckpointAsync(PipelineRun run, StageName? nextStage, bool starting, CancellationToken ct);
@@ -76,7 +78,9 @@ public sealed class PipelineRunner
         var run = new PipelineRun(video, options, mode, budget, Guid.NewGuid().ToString("N")) { LogProgress = progress };
         ct.ThrowIfCancellationRequested();
         using var lease = services.LockRun(video);
-        var stages = Enum.GetValues<StageName>();
+        var stages = await services.ApplicableStagesAsync(run, ct);
+        StageApplicability.ValidateFromStage(options.FromStage, stages);
+        run.ApplicableStages = stages;
         var states = stages.ToDictionary(s => s, _ => StageStatus.Pending);
         decimal otherCost = 0;
         StageName? firstForced = null;
@@ -105,13 +109,13 @@ public sealed class PipelineRunner
             Notify(PipelineEvent.Started, Messages.Start);
             try
             {
-                if (stage == StageName.Extract) firstForced = await services.PrepareAsync(run, ct);
+                if (stage == stages[0]) firstForced = await services.PrepareAsync(run, ct);
                 bool force = firstForced is { } first && stage >= first;
                 if (force) await services.SaveCheckpointAsync(run, stage, true, ct);
                 var result = await services.ExecuteAsync(stage, run, force, Report, ct);
                 // 等待中的 Translate 仍须正常收集；已经发起过的强制工作无需再次发起。
                 if (stage == StageName.Export || options.FromStage.HasValue && (force || stage == StageName.Translate && !result.Waiting))
-                    await services.SaveCheckpointAsync(run, stage == StageName.Export ? null : stage + 1, false, CancellationToken.None);
+                    await services.SaveCheckpointAsync(run, StageApplicability.NextStage(stages, stage), false, CancellationToken.None);
                 otherCost += result.OtherCost;
                 currentCost = 0;
                 if (result.Waiting)

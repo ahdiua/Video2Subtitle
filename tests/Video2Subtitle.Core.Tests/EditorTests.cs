@@ -60,6 +60,15 @@ public sealed class EditorTests
         Assert.False(released.Flags.HasFlag(CueFlags.Edited));
         var fixedCue = CueEditing.ApplySourceFix(c with { SourceFix = "修正" });
         Assert.Equal(("修正", null, "人工译文"), (fixedCue.Source, fixedCue.SourceFix, fixedCue.Translation));
+        var withFix = c with { SourceFix = "误判修正", Flags = c.Flags | CueFlags.NeedsReview };
+        var dismissed = CueEditing.DismissSourceFix(withFix);
+        Assert.Equal((c.Source, null, "人工译文"), (dismissed.Source, dismissed.SourceFix, dismissed.Translation));
+        Assert.False(dismissed.Flags.HasFlag(CueFlags.NeedsReview));
+        Assert.True(dismissed.Flags.HasFlag(CueFlags.Edited));
+        var withoutFix = c with { SourceFix = null, Flags = c.Flags | CueFlags.NeedsReview };
+        Assert.Same(withoutFix, CueEditing.DismissSourceFix(withoutFix));
+        var emptyFix = c with { SourceFix = "", Flags = c.Flags | CueFlags.NeedsReview };
+        Assert.Same(emptyFix, CueEditing.DismissSourceFix(emptyFix));
         Cue[] group = [c with { Source = "甲", EndMs = 500, TokenEnd = 1 },
             c with { Id = 4, Source = "乙", Translation = "第二", StartMs = 510, EndMs = 700, TokenStart = 1, TokenEnd = 2 },
             c with { Id = 22, StartMs = 750, EndMs = 900, TokenStart = 2, TokenEnd = 3 }];

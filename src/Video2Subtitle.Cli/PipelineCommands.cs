@@ -11,7 +11,12 @@ internal static class PipelineCommands
     internal static Command Create(bool run, SettingsStore? settingsStore = null)
     {
         var video = new Argument<string>("video") { Description = "视频文件路径" };
-        var layout = new Option<string?>("--layout") { Description = "translation-above、source-above、translation-only 或 source-only，默认按设置" };
+        var layout = new Option<string?>("--layout")
+        {
+            Description = run
+                ? "translation-above、source-above、translation-only 或 source-only，默认沿用项目上次的布局，没有时按设置；source-only 不做全片分析和翻译"
+                : "translation-above、source-above、translation-only 或 source-only，默认沿用项目上次的布局，没有时按设置"
+        };
         var style = new Option<string?>("--style") { Description = $"ASS 字幕样式（{string.Join("、", AssStyle.PresetIds)}），默认沿用项目样式" };
         var format = new Option<string>("--format") { Description = "字幕文件格式", DefaultValueFactory = _ => "ass" };
         format.AcceptOnlyFromAmong("ass", "srt", "both");
@@ -61,7 +66,7 @@ internal static class PipelineCommands
                     r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(noWait), r.GetValue(maxCost), options)
                     { FullContext = r.GetValue(modes.FullContext) };
                 var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
-                if (summary.Stages[StageName.Translate] != StageStatus.Pending && summary.CorrelationId is { } correlation)
+                if (summary.Stages.GetValueOrDefault(StageName.Translate, StageStatus.Pending) != StageStatus.Pending && summary.CorrelationId is { } correlation)
                 {
                     var file = new FileInfo(path);
                     await TranslationCommands.PrintUsageAsync(store.GetPaths(file.FullName, file.Length).Llm, correlation, ct);

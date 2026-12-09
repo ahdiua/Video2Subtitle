@@ -13,12 +13,14 @@ internal enum InputChange { Upstream, Forced, TargetLanguage, SourceLanguage, Au
 public sealed record RunPlan(StageName[] Stages, bool WaitingForBatch, bool ResumeExtract = false)
 {
     internal static string ChangedMessage => Messages.ProjectContentChangedConfirmTheProcessingStepsAgain;
-    internal bool SameWork(RunPlan other) => Stages.SequenceEqual(other.Stages) && PaidReruns.SequenceEqual(other.PaidReruns) &&
+    internal bool SameWork(RunPlan other) => Stages.SequenceEqual(other.Stages) && Applicable.SequenceEqual(other.Applicable) &&
+        PaidReruns.SequenceEqual(other.PaidReruns) &&
         SubscriptionReruns.SequenceEqual(other.SubscriptionReruns) &&
         WaitingForBatch == other.WaitingForBatch && PlannedOptions == other.PlannedOptions && Change == other.Change && GlossaryChanged == other.GlossaryChanged &&
         ReplacedEditCount == other.ReplacedEditCount &&
         MissingIds.SequenceEqual(other.MissingIds);
 
+    public StageName[] Applicable { get; init; } = StageApplicability.All;
     internal ProjectOptions? PlannedOptions { get; init; }
     internal InputChange Change { get; init; }
     internal bool GlossaryChanged { get; init; }
@@ -69,8 +71,11 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         bool waiting = false, resumeExtract = false;
         LlmRoute? collectionRoute = null;
         var output = options.Export ?? new();
+        StageName[] applicable;
         if (!File.Exists(paths.Manifest))
         {
+            applicable = StageApplicability.ForProject(null, settings, options);
+            StageApplicability.ValidateFromStage(options.FromStage, applicable);
             AssStyle.Load(output.Style ?? settings.NewProjectStyle ?? settings.StylePreset);
             return From(StageName.Extract);
         }
@@ -84,12 +89,14 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
             mode = TranslationMode.Batch;
             collectionRoute = batch.ReceiptRoute ?? updated.Translate;
         }
+        applicable = StageApplicability.ForProject(p, settings, options, waiting);
+        StageApplicability.ValidateFromStage(options.FromStage, applicable);
         if (p.VideoMtimeUtc != file.LastWriteTimeUtc || p.VideoSize != file.Length) return From(StageName.Extract);
         resumeExtract = p.Stages.GetValueOrDefault(StageName.Extract) is { Status: not StageStatus.Done, InputHash: not null };
         saved = p.Options;
         bool changed = updated != p.Options;
         p.Options = updated;
-        var run = new PipelineRun(video, options, mode, new LlmCostBudget(), "");
+        var run = new PipelineRun(video, options, mode, new LlmCostBudget(), "") { ApplicableStages = applicable };
         var force = new ProjectStages(store, settings).PrepareCheckpoint(run, p, file, ref changed);
 
         string audio = ProjectExtraction.InputHash(p, updated.AudioIndex);
@@ -111,48 +118,60 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
             return From(StageName.Segment);
 
         var cues = await store.ReadCuesAsync(p, ct);
-        if (force == StageName.Analyze || !File.Exists(paths.Bible)) return From(StageName.Analyze);
-        var bible = await store.ReadBibleAsync(p, ct);
-        var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
-        bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
-        var route = ProjectRoutes.Request(settings, StageName.Translate, collectionRoute);
-        RunPlan BibleHint(RunPlan result) => changedBible ? result with
+        bool needAnalyze = applicable.Contains(StageName.Analyze);
+        bool needTranslate = applicable.Contains(StageName.Translate);
+        if (needAnalyze)
         {
-            GlossaryChanged = true,
-            RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
-            PaidReruns = p.UsedBible != null && route.Provider != LlmProvider.Antigravity
-                ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns,
-            SubscriptionReruns = p.UsedBible != null && route.Provider == LlmProvider.Antigravity
-                ? result.SubscriptionReruns.Append(StageName.Translate).Distinct().ToArray() : result.SubscriptionReruns
-        } : result;
-        if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
-        {
-            if (manual && p.UsedBible == null) changedBible = true;
-            // 旧版清单可能尚未采纳人工参考；实际 Analyze 在这种情况下只做本地收尾。
-            return BibleHint(From(manual ? StageName.Translate : StageName.Analyze));
+            if (force == StageName.Analyze || !File.Exists(paths.Bible)) return From(StageName.Analyze);
+            var bible = await store.ReadBibleAsync(p, ct);
+            var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
+            bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
+            var route = ProjectRoutes.Request(settings, StageName.Translate, collectionRoute);
+            RunPlan BibleHint(RunPlan result) => changedBible ? result with
+            {
+                GlossaryChanged = true,
+                RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
+                PaidReruns = p.UsedBible != null && route.Provider != LlmProvider.Antigravity
+                    ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns,
+                SubscriptionReruns = p.UsedBible != null && route.Provider == LlmProvider.Antigravity
+                    ? result.SubscriptionReruns.Append(StageName.Translate).Distinct().ToArray() : result.SubscriptionReruns
+            } : result;
+            if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
+            {
+                if (manual && p.UsedBible == null) changedBible = true;
+                // 旧版清单可能尚未采纳人工参考；实际 Analyze 在这种情况下只做本地收尾。
+                return BibleHint(From(manual ? StageName.Translate : StageName.Analyze));
+            }
+
+            if (needTranslate)
+            {
+                if (force == StageName.Translate || waiting || !await ProjectTranslation.MatchesInputsAsync(p, paths, cues, bible, updated.Translate, timing,
+                    mode == TranslationMode.Batch, ct))
+                    return BibleHint(From(StageName.Translate));
+
+                int[] missing = cues.Where(ProjectTranslation.IsMissing).Select(c => c.Id).ToArray();
+                if (missing.Length > 0)
+                    return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = UiCulture.Format(Messages.MissingCuesToTranslate, missing.Length) };
+            }
         }
-
-        if (force == StageName.Translate || waiting || !await ProjectTranslation.MatchesInputsAsync(p, paths, cues, bible, updated.Translate, timing,
-            mode == TranslationMode.Batch, ct))
-            return BibleHint(From(StageName.Translate));
-
-        int[] missing = cues.Where(ProjectTranslation.IsMissing).Select(c => c.Id).ToArray();
-        if (missing.Length > 0)
-            return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = UiCulture.Format(Messages.MissingCuesToTranslate, missing.Length) };
+        else if (needTranslate)
+        {
+            if (force == StageName.Translate || waiting) return From(StageName.Translate);
+        }
 
         var export = ProjectExport.Inputs(p, settings, output, ProjectExport.CuesHash(cues));
         if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), ct)).Current)
             return From(StageName.Export) with { CuesHash = export.CuesHash };
-        return new([], false) { CuesHash = export.CuesHash, PlannedOptions = updated };
+        return new([], false) { Applicable = applicable, CuesHash = export.CuesHash, PlannedOptions = updated };
 
         RunPlan From(StageName first, bool fill = false)
         {
             if (waiting && first < StageName.Translate)
                 throw new InvalidOperationException(Messages.CollectOrCancelTheExistingBatchJobFirst);
-            var stages = Enum.GetValues<StageName>().Where(s => s >= first).ToArray();
+            var stages = applicable.Where(s => s >= first).ToArray();
             var recorded = updated ?? new ProjectOptions();
             var planned = ProjectRoutes.Planned(recorded, settings, options, stages, collectionRoute);
-            if (first <= StageName.Translate && !fill)
+            if (stages.Contains(StageName.Translate) && !fill)
                 settings.ResolveTranslationMode(mode == TranslationMode.Batch, mode == TranslationMode.Realtime, planned.Translate,
                     mode == TranslationMode.FullContext);
             foreach (var stage in stages.Where(s => s is >= StageName.Segment and <= StageName.Translate))
@@ -171,6 +190,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                 options.FromStage.HasValue ? InputChange.Forced : InputChange.Upstream;
             return new(stages, waiting, resumeExtract)
             {
+                Applicable = applicable,
                 PlannedOptions = planned,
                 Change = change,
                 RerunReason = change switch
