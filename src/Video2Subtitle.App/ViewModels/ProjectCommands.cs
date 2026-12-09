@@ -36,13 +36,14 @@ public sealed partial class ProjectViewModel
     private Task? processing;
     private string[] outputs = [];
     private string recentRoot = "";
+    private bool recentProofread = true;
 
     public ProjectViewModel() { } // 截图样例
 
     internal ProjectViewModel(WorkspaceSettings settings, ProjectSession session, PipelineHost host)
     {
         (this.settings, this.session, this.host) = (settings, session, host);
-        SyncStages(Enum.GetValues<StageName>());
+        SyncStages(Enum.GetValues<StageName>().Where(stage => stage != StageName.Proofread).ToArray());
         settings.Changed += SettingsChanged;
         host.RunningChanged += _ => CommandsChanged();
         settings.ClosingChanged += _ => CommandsChanged();
@@ -69,7 +70,8 @@ public sealed partial class ProjectViewModel
     private async void SettingsChanged()
     {
         var fonts = RefreshStyleFontsAsync();
-        if (settings!.Current.ProjectsRoot != recentRoot) await RefreshRecentAsync();
+        if (settings!.Current.ProjectsRoot != recentRoot || settings.Current.ProofreadSourceOnly != recentProofread)
+            await RefreshRecentAsync();
         if (!IsRunning && !opening) await RefreshPlanAsync();
         await fonts;
     }
@@ -288,7 +290,7 @@ public sealed partial class ProjectViewModel
                     next = await Task.Run(() => planner.PlanAsync(video, options, source.Token), source.Token);
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { planError = Safe(ex.Message); }
-            var overview = await Task.Run(() => ProjectOverview.ReadAsync(paths, next, source.Token), source.Token);
+            var overview = await Task.Run(() => ProjectOverview.ReadAsync(paths, next, s.ProofreadSourceOnly, source.Token), source.Token);
             if (source.IsCancellationRequested || paths != session.Paths) return;
             plan = next;
             StartText = plan?.StartText ?? AppText.Get("StartProcessing");
@@ -337,10 +339,12 @@ public sealed partial class ProjectViewModel
     {
         var version = ++recentVersion;
         recentRoot = settings!.Current.ProjectsRoot;
+        recentProofread = settings.Current.ProofreadSourceOnly;
         var root = recentRoot;
+        bool proofread = recentProofread;
         try
         {
-            var items = await Task.Run(() => ProjectOverview.RecentAsync(root, CancellationToken.None));
+            var items = await Task.Run(() => ProjectOverview.RecentAsync(root, proofread, CancellationToken.None));
             if (version != recentVersion) return;
             Recent.Clear();
             foreach (var r in items) Recent.Add(new(r.Title, r.Summary, r.When, r.VideoPath, r.Missing));
@@ -365,6 +369,7 @@ public sealed partial class ProjectViewModel
                 StageName.Transcribe => (recorded.Stt.Model, current.Stt.Model),
                 StageName.Segment => (RouteName(recorded.Split), RouteName(current.Split)),
                 StageName.Analyze => (RouteName(recorded.Analyze), RouteName(current.Analyze)),
+                StageName.Proofread => (RouteName(recorded.Proofread ?? recorded.Translate), RouteName(current.Translate)),
                 _ => (RouteName(recorded.Translate), RouteName(current.Translate))
             };
             return AppText.Format("CompletedStageModelDiffers", WorkspaceProgress.Name(stage), saved, next);
@@ -542,7 +547,7 @@ public sealed partial class ProjectViewModel
         var paths = session!.Paths!;
         try
         {
-            var overview = await Task.Run(() => ProjectOverview.ReadAsync(paths, null, CancellationToken.None));
+            var overview = await Task.Run(() => ProjectOverview.ReadAsync(paths, null, settings!.Current.ProofreadSourceOnly, CancellationToken.None));
             if (version == filmVersion && IsRunning)
             {
                 ApplyFilm(overview);

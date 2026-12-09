@@ -130,7 +130,7 @@ public sealed class ProjectStoreTests : IDisposable
     {
         var project = await store.OpenOrCreateAsync(video, Ct);
         Assert.Equal("custom-split", project.Options.Split.Model);
-        Assert.Equal(7, project.Stages.Count);
+        Assert.Equal(Enum.GetValues<StageName>().Length, project.Stages.Count);
         project.Options = project.Options with { Translate = LlmRoute.AnalysisDefault, Analyze = LlmRoute.Parse("openai:qwen3:14b") };
         await store.SaveAsync(project, Ct);
         var again = await store.OpenOrCreateAsync(video, Ct);

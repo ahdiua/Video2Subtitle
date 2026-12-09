@@ -541,6 +541,19 @@
                         <TextBox x:Uid="SettingsGsBucketPrefix" Grid.Column="1" VerticalAlignment="Top" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.VertexBatchBucket, Mode=TwoWay}" />
                     </Grid>
 
+                    <!-- 仅原文布局时的原文校对 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Uid="SettingsProofreadSourceOnly" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsProofreadSourceOnlyHint" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.ProofreadSourceOnly, Mode=TwoWay}" />
+                    </Grid>
+
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />

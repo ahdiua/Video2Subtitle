@@ -254,6 +254,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string VertexBatchBucket { get; set; } = "";
 
+    [ObservableProperty]
+    public partial bool ProofreadSourceOnly { get; set; } = true;
+
     // ---- 断句与时间轴（动画预设） ----
     [ObservableProperty]
     public partial double SourceSoftLimit { get; set; } = 16;

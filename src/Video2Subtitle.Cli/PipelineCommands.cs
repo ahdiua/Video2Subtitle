@@ -14,7 +14,7 @@ internal static class PipelineCommands
         var layout = new Option<string?>("--layout")
         {
             Description = run
-                ? "translation-above、source-above、translation-only 或 source-only，默认沿用项目上次的布局，没有时按设置；source-only 不做全片分析和翻译"
+                ? "translation-above、source-above、translation-only 或 source-only，默认沿用项目上次的布局，没有时按设置；source-only 不翻译，默认先分析再校对原文（可用 --no-proofread 跳过）"
                 : "translation-above、source-above、translation-only 或 source-only，默认沿用项目上次的布局，没有时按设置"
         };
         var style = new Option<string?>("--style") { Description = $"ASS 字幕样式（{string.Join("、", AssStyle.PresetIds)}），默认沿用项目样式" };
@@ -33,12 +33,19 @@ internal static class PipelineCommands
         from.AcceptOnlyFromAmong(Enum.GetNames<StageName>().Select(s => s.ToLowerInvariant()).ToArray());
         var modes = new TranslationModeOptions("使用批量翻译", "使用实时翻译");
         var noWait = new Option<bool>("--no-wait") { Description = "批量翻译提交后返回，下次运行时收集" };
+        var proofread = new Option<bool>("--proofread") { Description = "仅原文布局时校对原文（与 --no-proofread 互斥）" };
+        var noProofread = new Option<bool>("--no-proofread") { Description = "仅原文布局时跳过全片分析和原文校对（与 --proofread 互斥）" };
         var models = new Option<bool>("--use-settings-models") { Hidden = true };
         var maxCost = SplitCommand.MaxCostOption();
         if (run)
         {
             modes.AddTo(command);
-            foreach (Option option in new Option[] { preset, src, tgt, from, noWait, maxCost, models }) command.Add(option);
+            foreach (Option option in new Option[] { preset, src, tgt, from, noWait, proofread, noProofread, maxCost, models }) command.Add(option);
+            command.Validators.Add(result =>
+            {
+                if (result.GetValue(proofread) && result.GetValue(noProofread))
+                    result.AddError("--proofread 和 --no-proofread 互斥，请只指定一个。");
+            });
         }
 
         command.SetAction(async (r, ct) =>
@@ -64,7 +71,10 @@ internal static class PipelineCommands
                 var pipeline = new PipelineOptions(r.GetValue(preset) is string p ? Enum.Parse<Preset>(p, true) : null,
                     r.GetValue(src), r.GetValue(tgt), r.GetValue(from) is string f ? Enum.Parse<StageName>(f, true) : null,
                     r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(noWait), r.GetValue(maxCost), options)
-                    { FullContext = r.GetValue(modes.FullContext) };
+                    {
+                        FullContext = r.GetValue(modes.FullContext),
+                        Proofread = r.GetValue(proofread) ? true : r.GetValue(noProofread) ? false : null
+                    };
                 var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
                 if (summary.Stages.GetValueOrDefault(StageName.Translate, StageStatus.Pending) != StageStatus.Pending && summary.CorrelationId is { } correlation)
                 {

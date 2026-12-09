@@ -81,6 +81,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     progress: Log, ct: ct, logProgress: run.LogProgress);
                 Translated(translation.Cues, translation.Skipped);
                 return new(translation.Skipped);
+            case StageName.Proofread:
+                var proofread = await new ProjectProofreading(store, settings, Llm) { BatchProgress = Count }.RunAsync(video,
+                    force, budget: run.Budget, correlationPrefix: run.Correlation, progress: Log, ct: ct, logProgress: run.LogProgress);
+                Translated(proofread.Cues, proofread.Skipped);
+                return new(proofread.Skipped);
             case StageName.Export:
                 var export = await new ProjectExport(store, settings) { ExpectedCuesHash = run.TranslatedCuesHash }
                     .RunAsync(video, options.Export ?? new(), force, ct);
@@ -133,6 +138,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
         if (WorkspaceSettings.KeyErrorFor(settings, new(), current) is { Message.Length: > 0 } error)
             throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
+        run.ApplicableStages = current.Applicable;
         if (current.WaitingForBatch) run.Mode = TranslationMode.Batch;
         var project = await store.OpenAsync(source, paths, ct);
         var updated = EffectiveOptions(project, options);
@@ -195,8 +201,10 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 // 进入本次强制在线翻译后已有独立的缓存代；在该代续跑，仍强制 Export。
                 bool resumeOnline = first == StageName.Translate && run.Mode != TranslationMode.Batch &&
                     state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
+                bool resumeProofread = first == StageName.Proofread &&
+                    state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
                 if (checkpoint.Started && state != checkpoint.Before &&
-                    (state?.Status == StageStatus.Done || resumeOnline || first == StageName.Translate &&
+                    (state?.Status == StageStatus.Done || resumeOnline || resumeProofread || first == StageName.Translate &&
                         run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
                     first = StageApplicability.NextStage(applicable, first.Value);
             }
@@ -225,5 +233,38 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
 
 internal sealed record ForcedRunInputs(PipelineOptions Options, long VideoSize, long VideoMtime);
 
+// 保持 StageName 插入 Proofread 之前已有阶段的整数编码，确保旧强制运行检查点哈希不变。
+internal sealed class ForcedRunStageConverter : JsonConverter<StageName>
+{
+    public override StageName Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.GetInt32() switch
+        {
+            0 => StageName.Extract,
+            1 => StageName.Vad,
+            2 => StageName.Transcribe,
+            3 => StageName.Segment,
+            4 => StageName.Analyze,
+            5 => StageName.Translate,
+            6 => StageName.Export,
+            7 => StageName.Proofread,
+            var value => (StageName)value
+        };
+
+    public override void Write(Utf8JsonWriter writer, StageName value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value switch
+        {
+            StageName.Extract => 0,
+            StageName.Vad => 1,
+            StageName.Transcribe => 2,
+            StageName.Segment => 3,
+            StageName.Analyze => 4,
+            StageName.Translate => 5,
+            StageName.Export => 6,
+            StageName.Proofread => 7,
+            _ => (int)value
+        });
+}
+
+[JsonSourceGenerationOptions(Converters = [typeof(ForcedRunStageConverter)])]
 [JsonSerializable(typeof(ForcedRunInputs))]
 internal partial class PipelineJson : JsonSerializerContext;

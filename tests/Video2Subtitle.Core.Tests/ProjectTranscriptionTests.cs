@@ -294,7 +294,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Equal(calls, handler.Sent.Count);
         Assert.Equal("收取批量结果", plan.StartText);
         var paths = store.GetPaths(video, 1);
-        Assert.True((await ProjectOverview.ReadAsync(paths, plan, Ct)).HasPendingBatch);
+        Assert.True((await ProjectOverview.ReadAsync(paths, plan, true, Ct)).HasPendingBatch);
         Assert.Equal(StageName.Translate, plan.First);
         Assert.True(plan.WaitingForBatch);
         Assert.Equal(config.Translate, plan.PlannedOptions!.Translate);
@@ -306,7 +306,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.DoesNotContain(llm.Requests, r => r.Purpose == LlmPurpose.Translate);
         calls = handler.Sent.Count;
         Assert.Empty((await planner.PlanAsync(video, new(), Ct)).Stages);
-        Assert.False((await ProjectOverview.ReadAsync(paths, null, Ct)).HasPendingBatch);
+        Assert.False((await ProjectOverview.ReadAsync(paths, null, true, Ct)).HasPendingBatch);
         Assert.Equal(calls, handler.Sent.Count);
         Assert.Single(handler.Jobs);
     }
@@ -914,7 +914,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         var disk = await store.OpenOrCreateAsync(video, Ct);
         Assert.Equal((settings.Stt, settings.Split, settings.Analyze, settings.Translate),
             (disk.Options.Stt, disk.Options.Split, disk.Options.Analyze, disk.Options.Translate));
-        var overview = await ProjectOverview.ReadAsync(store.GetPaths(disk), null, Ct);
+        var overview = await ProjectOverview.ReadAsync(store.GetPaths(disk), null, true, Ct);
         Assert.Equal([StageName.Transcribe, StageName.Segment, StageName.Analyze, StageName.Translate],
             overview.CompletedModelDifferences(changed));
         Assert.Empty(overview.CompletedModelDifferences(settings));
@@ -1194,7 +1194,9 @@ public sealed class ProjectTranscriptionTests : IDisposable
     [Fact]
     public async Task BilingualPlanApplicableContainsAllSevenStages()
     {
-        StageName[] all = Enum.GetValues<StageName>();
+        StageName[] all = StageApplicability.ApplicableStages(SubtitleLayout.TranslationAbove);
+        Assert.Equal(7, all.Length);
+        Assert.DoesNotContain(StageName.Proofread, all);
         var planner = new RunPlanner(store, settings);
         var fresh = await planner.PlanAsync(video, new(), Ct);
         Assert.Equal(all, fresh.Applicable);
@@ -1213,7 +1215,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
     public async Task SourceOnlyPlanExecutionAndCliSkipAnalysisAndTranslation()
     {
         StageName[] expected = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
-        var sourceOnly = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        var sourceOnly = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly)) { Proofread = false };
 
         // 1. 批量模式 + OpenRouter 路由（平时会报「批量只支持 Vertex」），仅原文计划不报错；
         //    无密钥的 OpenAI 兼容端点和缺 agy 的 Antigravity 翻译/分析路由在仅原文下也不报错。
@@ -1300,10 +1302,10 @@ public sealed class ProjectTranscriptionTests : IDisposable
         using var helpOut = new StringWriter();
         var helpInv = new InvocationConfiguration { Output = helpOut, Error = helpOut };
         Assert.Equal(0, await root.Parse(["run", "--help"]).InvokeAsync(helpInv, Ct));
-        Assert.Contains("source-only 不做全片分析和翻译", helpOut.ToString());
+        Assert.Contains("--no-proofread", helpOut.ToString());
 
-        Assert.Equal(1, await root.Parse(["run", video, "--layout", "source-only", "--from-stage", "translate"]).InvokeAsync(null, Ct));
-        Assert.Equal(0, await root.Parse(["run", video, "--layout", "source-only", "--max-cost", "0"]).InvokeAsync(null, Ct));
+        Assert.Equal(1, await root.Parse(["run", video, "--layout", "source-only", "--no-proofread", "--from-stage", "translate"]).InvokeAsync(null, Ct));
+        Assert.Equal(0, await root.Parse(["run", video, "--layout", "source-only", "--no-proofread", "--max-cost", "0"]).InvokeAsync(null, Ct));
 
         await store.WriteBibleAsync(project, new("简介", "平和", [], []), Ct);
         var standaloneLlm = OfflineLlm();
@@ -1315,7 +1317,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
     [Fact]
     public async Task BilingualProjectSwitchesToSourceOnlyAndBackWithoutInvalidatingTranslation()
     {
-        StageName[] all = Enum.GetValues<StageName>();
+        StageName[] all = StageApplicability.ApplicableStages(SubtitleLayout.TranslationAbove);
         StageName[] sourceOnlyStages = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
         var llm = OfflineLlm();
         using var http = new HttpClient(new BatchHandler());

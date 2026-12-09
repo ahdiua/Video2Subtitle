@@ -9,7 +9,7 @@ namespace Video2Subtitle.Core.Tests;
 public sealed class PipelineRunnerTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly StageName[] Stages = Enum.GetValues<StageName>();
+    private static readonly StageName[] Stages = StageApplicability.ApplicableStages(SubtitleLayout.TranslationAbove);
 
     private sealed class FakeStages : IProgress<PipelineProgress>, IPipelineStages
     {
@@ -29,7 +29,11 @@ public sealed class PipelineRunnerTests
         public IDisposable? LockRun(string video) => null;
 
         public Task<StageName[]> ApplicableStagesAsync(PipelineRun run, CancellationToken ct) =>
-            Task.FromResult(StageApplicability.ForProject(null, Settings, run.Options, CloudSubmitted));
+            Task.FromResult(StageApplicability.ApplicableStages(
+                StageApplicability.EffectiveLayout(null, Settings, run.Options.Export),
+                CloudSubmitted,
+                StageApplicability.EffectiveProofread(Settings, run.Options),
+                Saved.ContainsKey(StageName.Translate)));
 
         public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) =>
             Task.FromResult(savedOptions == run.Options ? checkpoint : run.Options.FromStage);
@@ -51,7 +55,7 @@ public sealed class PipelineRunnerTests
             Work.Add(stage);
             During?.Invoke(stage);
             ct.ThrowIfCancellationRequested();
-            if (Charge && stage is StageName.Segment or StageName.Analyze or StageName.Translate)
+            if (Charge && stage is StageName.Segment or StageName.Analyze or StageName.Translate or StageName.Proofread)
             {
                 Budgets.Add(run.Budget);
                 await run.Budget.ReserveAsync(.2m, ct);
@@ -197,7 +201,7 @@ public sealed class PipelineRunnerTests
     public async Task SourceOnlySkipsAnalyzeAndTranslateAndRejectsInapplicableFromStage()
     {
         var fake = new FakeStages();
-        var options = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        var options = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly)) { Proofread = false };
         StageName[] expected = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
 
         foreach (var skipped in new[] { StageName.Analyze, StageName.Translate })
@@ -206,6 +210,12 @@ public sealed class PipelineRunnerTests
                 fake.Runner.RunAsync("短片.mkv", options with { FromStage = skipped }, fake, Ct));
             Assert.Equal($"当前布局只出原文，不需要{Workspace.WorkspaceProgress.Name(skipped)}。", error.Message);
         }
+        var proofreadOffError = await Assert.ThrowsAsync<ArgumentException>(() =>
+            fake.Runner.RunAsync("短片.mkv", options with { FromStage = StageName.Proofread }, fake, Ct));
+        Assert.Equal("当前设置下不需要校对原文。", proofreadOffError.Message);
+        var bilingualProofreadError = await Assert.ThrowsAsync<ArgumentException>(() =>
+            fake.Runner.RunAsync("短片.mkv", new(FromStage: StageName.Proofread), fake, Ct));
+        Assert.Equal("当前设置下不需要校对原文。", bilingualProofreadError.Message);
         Assert.Empty(fake.Work);
         Assert.Empty(fake.Events);
 

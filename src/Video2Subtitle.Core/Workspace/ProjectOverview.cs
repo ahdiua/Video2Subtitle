@@ -25,7 +25,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         return Stages.Where(s => s.State == WorkspaceStageState.Done && s.Stage switch
         {
             StageName.Transcribe => recorded.Stt != settings.Stt,
-            >= StageName.Segment and <= StageName.Translate =>
+            var stage when ProjectRoutes.IsLlmStage(stage) =>
                 ProjectRoutes.ForStage(recorded, s.Stage) != ProjectRoutes.Request(settings, s.Stage),
             _ => false
         }).Select(s => s.Stage).ToArray();
@@ -35,14 +35,14 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         project.Stages.GetValueOrDefault(StageName.Translate) is { Status: StageStatus.Running, InputHash: { } hash }
         && hash.StartsWith("batch-write-", StringComparison.Ordinal);
 
-    public static async Task<ProjectOverview> ReadAsync(ProjectPaths paths, RunPlan? plan, CancellationToken ct)
+    public static async Task<ProjectOverview> ReadAsync(ProjectPaths paths, RunPlan? plan, bool proofreadSourceOnly, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Project? p = File.Exists(paths.Manifest) ? await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct) : null;
         if (p?.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, paths, ct);
         if (p?.PendingBibleEdit != null) await Editing.BibleStore.RecoverAsync(p, paths, ct);
         bool hasBatch = p != null && await HasBatchAsync(paths, p, ct);
-        var applicable = plan?.Applicable ?? StageApplicability.ForManifest(p, hasBatch);
+        var applicable = plan?.Applicable ?? StageApplicability.ForManifest(p, hasBatch, proofreadSourceOnly);
         var stages = applicable.Select(s =>
         {
             var item = p?.Stages.GetValueOrDefault(s);
@@ -126,7 +126,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    public static async Task<RecentProject[]> RecentAsync(string root, CancellationToken ct)
+    public static async Task<RecentProject[]> RecentAsync(string root, bool proofreadSourceOnly, CancellationToken ct)
     {
         if (!Directory.Exists(root)) return [];
         // 最近 = 清单最后修改与最后一次打开中较晚的那个
@@ -148,7 +148,7 @@ public sealed record ProjectOverview(Project? Project, StageOverview[] Stages, S
                 if (p.PendingEdit != null) await Editing.EditorStore.RecoverAsync(p, paths, ct);
                 if (p.PendingBibleEdit != null) await Editing.BibleStore.RecoverAsync(p, paths, ct);
                 bool hasBatch = await HasBatchAsync(paths, p, ct);
-                var applicable = StageApplicability.ForManifest(p, hasBatch);
+                var applicable = StageApplicability.ForManifest(p, hasBatch, proofreadSourceOnly);
                 var first = applicable.Where(s => p.Stages.GetValueOrDefault(s)?.Status != StageStatus.Done).Cast<StageName?>().FirstOrDefault();
                 string summary;
                 if (hasBatch) summary = Messages.WaitingForCloudBatchResults;

@@ -32,6 +32,14 @@ internal sealed record SavedLine(int Id, string Translation, string? SourceFix, 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsPlaceholder = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KanaReview = false);
 internal sealed record CachedTranslation(string InputHash, SavedLine[] Lines, bool FirstPassValid, int DiscardedSourceFixes = 0);
+internal sealed record ProofreadInputs(string PromptHash, LlmRoute Route, string SegmentHash, string SourceLanguage, int Version);
+internal sealed record ProofreadLine(int Id, string Src);
+internal sealed record ProofreadBatchInput(ProofreadLine[] Previous, ProofreadLine[] Items, ProofreadLine[] Following);
+internal sealed record ProofreadRequestKey(LlmRoute Route, string System, string User);
+internal sealed record ProofreadFixItem(int? Id, [property: JsonPropertyName("src_fix")] string? SourceFix);
+internal sealed record ProofreadAnswer(ProofreadFixItem[]? Fixes);
+internal sealed record CachedProofreadFix(int Id, string SourceFix);
+internal sealed record CachedProofreadBatch(string RequestHash, CachedProofreadFix[] Fixes, int Discarded);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(AnalysisAnswer))]
@@ -42,6 +50,11 @@ internal sealed record CachedTranslation(string InputHash, SavedLine[] Lines, bo
 [JsonSerializable(typeof(BatchInput))]
 [JsonSerializable(typeof(ConfirmedTranslation))]
 [JsonSerializable(typeof(CachedTranslation))]
+[JsonSerializable(typeof(ProofreadInputs))]
+[JsonSerializable(typeof(ProofreadBatchInput))]
+[JsonSerializable(typeof(ProofreadRequestKey))]
+[JsonSerializable(typeof(ProofreadAnswer))]
+[JsonSerializable(typeof(CachedProofreadBatch))]
 internal partial class TranslationJson : JsonSerializerContext;
 
 internal static class TranslationText

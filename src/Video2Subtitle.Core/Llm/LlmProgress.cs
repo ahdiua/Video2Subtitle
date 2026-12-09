@@ -16,6 +16,7 @@ internal sealed class LlmProgress(AppSettings settings, IProgress<PipelineProgre
     {
         LlmPurpose.Split => StageName.Segment,
         LlmPurpose.Analyze => StageName.Analyze,
+        LlmPurpose.Proofread => StageName.Proofread,
         _ => StageName.Translate
     };
 

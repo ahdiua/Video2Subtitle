@@ -33,7 +33,7 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
         options = plan.PlannedOptions ?? options;
         foreach (var stage in plan.Stages)
         {
-            var route = stage is >= StageName.Segment and <= StageName.Translate ? ProjectRoutes.ForStage(options, stage) : null;
+            var route = ProjectRoutes.IsLlmStage(stage) ? ProjectRoutes.ForStage(options, stage) : null;
             var provider = stage == StageName.Transcribe ? LlmProvider.OpenRouter : route?.Provider;
             if (provider == LlmProvider.OpenRouter && !SettingsChecks.HasKey(settings.OpenRouterKeyRef))
                 return (UiCulture.Format(Messages.OpenRouterKeyUnavailable, SettingsChecks.Key(settings.OpenRouterKeyRef)), PipelineFailure.OpenRouterKey);

@@ -83,6 +83,7 @@ public sealed partial class SettingsViewModel
         VertexLocation = s.Vertex.Location;
         VertexBatchBucket = s.Vertex.BatchBucket ?? "";
         TranslationModeIndex = (int)s.TranslationMode;
+        ProofreadSourceOnly = s.ProofreadSourceOnly;
         FfmpegPath = s.FfmpegPath ?? "";
         FfprobePath = s.FfprobePath ?? "";
         PlayerModeIndex = (int)s.PlayerMode;
@@ -231,6 +232,7 @@ public sealed partial class SettingsViewModel
                 Location = Optional(VertexLocation) ?? "global", BatchBucket = Optional(VertexBatchBucket) },
             Translate = Route(Routes[0], s.Translate), Analyze = Route(Routes[1], s.Analyze), Split = Route(Routes[2], s.Split),
             TranslationMode = Enum.IsDefined((TranslationMode)TranslationModeIndex) ? (TranslationMode)TranslationModeIndex : s.TranslationMode,
+            ProofreadSourceOnly = ProofreadSourceOnly,
             Anime = anime with { SourceSoftLimit = lengths ? (int)SourceSoftLimit : anime.SourceSoftLimit,
                 SourceHardLimit = lengths ? (int)SourceHardLimit : anime.SourceHardLimit,
                 MinDurationMs = durations ? (long)Math.Round(MinDurationSec * 1000) : anime.MinDurationMs,

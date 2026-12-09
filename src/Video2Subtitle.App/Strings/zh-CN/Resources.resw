@@ -481,7 +481,7 @@
     <value>开始时间</value>
   </data>
   <data name="EditorSuggestedSourceCorrection.Text" xml:space="preserve">
-    <value>翻译时建议把原文改为</value>
+    <value>模型建议把原文改为</value>
   </data>
   <data name="EditorTime.Text" xml:space="preserve">
     <value>时间</value>
@@ -1597,5 +1597,11 @@
   </data>
   <data name="EditorDismissCorrection.Content" xml:space="preserve">
     <value>忽略这个修正</value>
+  </data>
+  <data name="SettingsProofreadSourceOnly.Text" xml:space="preserve">
+    <value>只出原文时校对</value>
+  </data>
+  <data name="SettingsProofreadSourceOnlyHint.Text" xml:space="preserve">
+    <value>布局选「仅原文」时，先通读全片生成参考，再用翻译模型找出听错的词并自动改正。会产生大模型费用；导出前可在校对页逐条查看或忽略。</value>
   </data>
 </root>

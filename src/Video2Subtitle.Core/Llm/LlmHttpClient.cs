@@ -227,7 +227,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         int expected = request.Purpose switch
         {
             LlmPurpose.Analyze => AnalysisOutputTokens,
-            LlmPurpose.Translate or LlmPurpose.Judge => TranslationAndJudgeOutputTokens,
+            LlmPurpose.Translate or LlmPurpose.Proofread or LlmPurpose.Judge => TranslationAndJudgeOutputTokens,
             LlmPurpose.Split or LlmPurpose.Ping => SplitAndPingOutputTokens,
             _ => throw new ArgumentOutOfRangeException(nameof(request))
         };

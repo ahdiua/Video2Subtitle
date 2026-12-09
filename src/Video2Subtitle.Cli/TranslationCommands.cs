@@ -71,6 +71,68 @@ internal static class TranslationCommands
     internal static Command Translate(SettingsStore? settingsStore = null, ILlmClient? client = null) =>
         Create(analyze: false, settingsStore, client);
 
+    internal static Command Proofread(SettingsStore? settingsStore = null, ILlmClient? client = null)
+    {
+        var video = new Argument<string>("video") { Description = "视频文件路径" };
+        var force = new Option<bool>("--force") { Description = "忽略已有校对或翻译记录，重新校对原文" };
+        var maxCost = SplitCommand.MaxCostOption();
+        var route = new Option<string?>("--route") { Description = "本次校对路由 " + LlmRoute.Syntax };
+        var root = new Option<string?>("--projects-root") { Description = "本次命令使用的项目根目录" };
+        var command = new Command("proofread", "结合全片参考校对语音识别原文") { video, force, maxCost, route, root };
+        command.SetAction(async (r, ct) =>
+        {
+            var timer = Stopwatch.StartNew();
+            var output = r.InvocationConfiguration.Output;
+            var error = r.InvocationConfiguration.Error;
+            var settings = await (settingsStore?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
+            if (r.GetValue(root) is string folder) settings = settings with { ProjectsRoot = Path.GetFullPath(folder) };
+            var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+            string source = r.GetValue(video)!;
+            string prefix = Guid.NewGuid().ToString("N");
+            var budget = LlmCostBudget.FromLimits(r.GetValue(maxCost), settings.MaxCostPerRun);
+            ProjectPaths? paths = null;
+            bool attempted = false;
+            try
+            {
+                var selected = r.GetValue(route) is { } value ? settings.OpenAiCompatible.Bind(LlmRoute.Parse(value)) : null;
+                var file = new FileInfo(source);
+                if (!file.Exists) throw new FileNotFoundException("找不到视频文件", source);
+                paths = store.GetPaths(file.FullName, file.Length);
+                bool forced = r.GetValue(force);
+                var project = await store.ReadSegmentedAsync(source, ct);
+                if (!forced && project.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done)
+                {
+                    output.WriteLine("这个项目已经翻译过，翻译时已给出原文修正。要重新校对请加 --force。");
+                    return 1;
+                }
+                attempted = true;
+                var logProgress = new PipelineCommands.ConsoleStages(output);
+                var result = await new ProjectProofreading(store, settings, client).RunAsync(source, forced, selected,
+                    budget, prefix, output.WriteLine, ct, logProgress);
+                output.WriteLine(result.Skipped ? "命中校对缓存。" : "原文校对完成。");
+                output.WriteLine($"共 {result.Batches} 批，{result.Fixes} 处修正，丢弃 {result.Discarded} 处。");
+                return 0;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                error.WriteLine(SettingsChecks.Redact(ex.Message, settings,
+                    summarize: PipelineErrors.Classify(ex) != PipelineFailure.AntigravityModelSelection));
+                return 1;
+            }
+            finally
+            {
+                if (attempted && paths != null)
+                {
+                    await PrintUsageAsync(paths.Llm, LlmPurpose.Proofread, prefix, CancellationToken.None, output);
+                    var (known, unknown) = await LlmCostBudget.ReadCostsAsync(paths.Llm, prefix, CancellationToken.None);
+                    string pending = unknown == 0 ? "" : $"，另有 {unknown} 行费用未知";
+                    output.WriteLine($"本次费用 {known.ToString("$0.##########", CultureInfo.InvariantCulture)}{pending}，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。");
+                }
+            }
+        });
+        return command;
+    }
+
     private static Command Create(bool analyze, SettingsStore? settingsStore = null, ILlmClient? client = null)
     {
         var video = new Argument<string>("video");
@@ -186,13 +248,17 @@ internal static class TranslationCommands
         return command;
     }
 
-    internal static async Task PrintUsageAsync(string log, string correlation, CancellationToken ct)
+    internal static Task PrintUsageAsync(string log, string correlation, CancellationToken ct) =>
+        PrintUsageAsync(log, LlmPurpose.Translate, correlation, ct);
+
+    internal static async Task PrintUsageAsync(string log, LlmPurpose purpose, string correlation, CancellationToken ct, TextWriter? output = null)
     {
-        var usage = await LlmCostBudget.ReadTranslationUsageAsync(log, correlation, ct);
+        var usage = await LlmCostBudget.ReadUsageAsync(log, purpose, correlation, ct);
         decimal ratio = usage.Input == 0 ? 0 : (decimal)usage.Cached / usage.Input;
         string unknown = usage.UnknownCostRows == 0 ? "" : $"，另有 {usage.UnknownCostRows} 笔费用未知";
         string missing = usage.MissingUsage == 0 ? "" : $"，{usage.MissingUsage} 笔未报告 token 用量";
-        Console.WriteLine($"本次已入账翻译请求 {usage.Requests} 次，输入 {usage.Input} token，缓存命中 {usage.Cached}（{ratio:P1}），" +
+        string label = purpose == LlmPurpose.Proofread ? "校对" : "翻译";
+        (output ?? Console.Out).WriteLine($"本次已入账{label}请求 {usage.Requests} 次，输入 {usage.Input} token，缓存命中 {usage.Cached}（{ratio:P1}），" +
             $"输出 {usage.Output + usage.Thoughts} token（含思考 {usage.Thoughts}），已知费用 ${usage.KnownCost:0.##########}{unknown}{missing}。");
     }
 

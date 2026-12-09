@@ -23,6 +23,8 @@ public sealed record LlmSchema
     public static LlmSchema Boolean() => new("boolean");
     public static LlmSchema TranslationItems { get; } = Object(new LlmProperty("items",
         Array(Object(new("id", Integer()), new("zh", String()), new("src_fix", String() with { Nullable = true }, Required: false)))));
+    public static LlmSchema ProofreadFixes { get; } = Object(new LlmProperty("fixes",
+        Array(Object(new("id", Integer()), new("src_fix", String())))));
 
     public JsonObject ToVertex() => Render(strict: false);
     internal JsonObject StrictJsonSchema() => Render(strict: true);

@@ -12,7 +12,8 @@ public static class WorkspaceProgress
     {
         StageName.Extract => Messages.StageExtract, StageName.Vad => Messages.StageVad, StageName.Transcribe => Messages.StageTranscribe,
         StageName.Segment => Messages.Segment, StageName.Analyze => Messages.Analyze, StageName.Translate => Messages.Translate,
-        StageName.Export => Messages.Export, _ => throw new ArgumentOutOfRangeException(nameof(stage))
+        StageName.Proofread => Messages.StageProofread, StageName.Export => Messages.Export,
+        _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
     public static string Cost(decimal amount) => amount is > 0 and < .01m ?
@@ -43,7 +44,7 @@ public static class WorkspaceProgress
             text = value.Stage switch
             {
                 StageName.Transcribe => UiCulture.Format(Messages.Chunks, value.Completed, value.Total),
-                StageName.Translate or StageName.Segment => UiCulture.Format(Messages.BatchProgress, value.Completed, value.Total),
+                StageName.Translate or StageName.Segment or StageName.Proofread => UiCulture.Format(Messages.BatchProgress, value.Completed, value.Total),
                 StageName.Analyze => UiCulture.Format(Messages.Segments, value.Completed, value.Total),
                 StageName.Extract => fraction.ToString("P0", System.Globalization.CultureInfo.CurrentUICulture),
                 _ => text

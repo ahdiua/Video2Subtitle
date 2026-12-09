@@ -85,7 +85,7 @@ public sealed class TimelineDragTests
             var project = new Project { Id = "test", VideoPath = "test.mkv", Media = Media with { AudioOffsetMs = 35 } };
             await AtomicJson.WriteAsync(paths.Manifest, project, V2sJsonContext.Default.Project, ct);
             await AtomicJson.WriteAsync(paths.Vad, new(2000, 32, [], [new(400, 600), new(600, 800)]), SttJsonContext.Default.VadResult, ct);
-            var overview = await ProjectOverview.ReadAsync(paths, null, ct);
+            var overview = await ProjectOverview.ReadAsync(paths, null, true, ct);
             Assert.Single(overview.Speech);
             var drag = Begin(TimelineEdge.Start, points: new([], 35, overview.VadSpeech));
             Assert.Equal(new(635, TimelineSnapKind.Speech, TimelineEdge.Start), drag.Update(637, true, false, 4).Snap);

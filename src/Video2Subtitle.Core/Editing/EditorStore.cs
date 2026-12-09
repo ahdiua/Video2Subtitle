@@ -22,7 +22,7 @@ public sealed class EditorStore(ProjectStore store, Func<AppSettings> currentSet
     public async Task<EditorDocument> LoadAsync(Project project, CancellationToken ct)
     {
         var paths = store.GetPaths(project);
-        var overview = await ProjectOverview.ReadAsync(paths, null, ct);
+        var overview = await ProjectOverview.ReadAsync(paths, null, currentSettings().ProofreadSourceOnly, ct);
         // 始终用产生概览的磁盘快照。会话中的项目可能还停在上一次抽音。
         project = overview.Project ?? project;
         var tokens = project.Stages.GetValueOrDefault(StageName.Transcribe)?.Status == StageStatus.Done && File.Exists(paths.Tokens)

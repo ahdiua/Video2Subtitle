@@ -147,7 +147,7 @@ public sealed partial class ProjectTranslationTests
             var service = new ProjectTranslation(store, config, new LlmRouter(config, Paths, http));
             var result = await service.RetranslateAsync(Video, [1], null, null, null, Ct);
             Assert.Equal(.0012m, result.Cost);
-            Assert.Equal(result.Cost, (await ProjectOverview.ReadAsync(Paths, null, Ct)).KnownCost);
+            Assert.Equal(result.Cost, (await ProjectOverview.ReadAsync(Paths, null, true, Ct)).KnownCost);
             Assert.Contains("/retranslate/", await File.ReadAllTextAsync(Paths.Llm, Ct));
         }
         finally { Environment.SetEnvironmentVariable(env, null); }

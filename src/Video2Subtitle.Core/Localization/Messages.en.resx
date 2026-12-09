@@ -1470,4 +1470,13 @@
   <data name="StageNotNeededForSourceOnly" xml:space="preserve">
     <value>The source-only layout doesn't need {0}.</value>
   </data>
+  <data name="StageProofread" xml:space="preserve">
+    <value>Proofread source</value>
+  </data>
+  <data name="StageNotNeeded" xml:space="preserve">
+    <value>{0} isn't needed with the current settings.</value>
+  </data>
+  <data name="ProofreadSummary" xml:space="preserve">
+    <value>Proofreading done: {0} corrections, {1} implausible ones discarded.</value>
+  </data>
 </root>

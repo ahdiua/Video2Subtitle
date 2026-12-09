@@ -6,11 +6,14 @@ namespace Video2Subtitle.Core.Projects;
 
 internal static class ProjectRoutes
 {
+    internal static bool IsLlmStage(StageName stage) => stage is >= StageName.Segment and <= StageName.Proofread;
+
     internal static LlmRoute ForStage(ProjectOptions options, StageName stage) => stage switch
     {
         StageName.Segment => options.Split,
         StageName.Analyze => options.Analyze,
         StageName.Translate => options.Translate,
+        StageName.Proofread => options.Proofread ?? options.Translate,
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
@@ -22,6 +25,7 @@ internal static class ProjectRoutes
             StageName.Segment => settings.Split,
             StageName.Analyze => settings.Analyze,
             StageName.Translate => settings.Translate,
+            StageName.Proofread => settings.Translate,
             _ => throw new ArgumentOutOfRangeException(nameof(stage))
         };
 
@@ -30,6 +34,7 @@ internal static class ProjectRoutes
         StageName.Segment => options with { Split = route },
         StageName.Analyze => options with { Analyze = route },
         StageName.Translate => options with { Translate = route },
+        StageName.Proofread => options with { Proofread = route },
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
@@ -38,7 +43,7 @@ internal static class ProjectRoutes
     {
         var planned = recorded;
         if (stages.Contains(StageName.Transcribe)) planned = planned with { Stt = SpeechRequest(settings, options.Stt) };
-        foreach (var stage in stages.Where(s => s is >= StageName.Segment and <= StageName.Translate))
+        foreach (var stage in stages.Where(IsLlmStage))
         {
             var routeOverride = stage switch
             {

@@ -1470,4 +1470,13 @@
   <data name="StageNotNeededForSourceOnly" xml:space="preserve">
     <value>当前布局只出原文，不需要{0}。</value>
   </data>
+  <data name="StageProofread" xml:space="preserve">
+    <value>校对原文</value>
+  </data>
+  <data name="StageNotNeeded" xml:space="preserve">
+    <value>当前设置下不需要{0}。</value>
+  </data>
+  <data name="ProofreadSummary" xml:space="preserve">
+    <value>原文校对完成：{0} 处修正，丢弃 {1} 处不可信的修正。</value>
+  </data>
 </root>

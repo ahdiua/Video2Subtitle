@@ -10,7 +10,7 @@ public interface ILlmClient
     Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct);
 }
 
-public enum LlmPurpose { Split, Analyze, Translate, Judge, Ping }
+public enum LlmPurpose { Split, Analyze, Translate, Proofread, Judge, Ping }
 
 public sealed record LlmRequest(LlmRoute Route, string System, string User, int MaxOutputTokens, LlmPurpose Purpose,
     string? CorrelationId = null)

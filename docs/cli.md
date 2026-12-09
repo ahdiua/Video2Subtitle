@@ -27,12 +27,13 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 |---|---|
 | `--preset anime\|lecture` | 场景预设，默认沿用项目设置 |
 | `--src`、`--tgt` | 源语言和目标语言，例如 `ja`、`en`、`zh-Hans` |
-| `--from-stage <阶段>` | 从这一阶段起强制重跑：`extract`、`vad`、`transcribe`、`segment`、`analyze`、`translate`、`export` |
+| `--from-stage <阶段>` | 从这一阶段起强制重跑：`extract`、`vad`、`transcribe`、`segment`、`analyze`、`translate`、`proofread`、`export`。当前布局不需要的阶段会报错 |
 | `--realtime` / `--batch` / `--full-context` | 翻译方式，三选一，不写时按设置 |
 | `--no-wait` | 批量翻译提交后立即返回，下次运行时再收取结果 |
 | `--max-cost <美元>` | 本次运行的大模型费用上限，见下文「费用上限」 |
 | `--use-settings-models` | 已不需要，只为兼容旧脚本保留：模型默认跟随设置，见下文 |
-| `--layout` | `translation-above`、`source-above`、`translation-only` 或 `source-only`，默认沿用项目上次的布局，没有时按设置。`source-only` 不做全片分析和翻译，此时 `--from-stage analyze` 或 `translate` 会报错 |
+| `--layout` | `translation-above`、`source-above`、`translation-only` 或 `source-only`，默认沿用项目上次的布局，没有时按设置。`source-only` 不翻译，默认先全片分析再校对原文（`proofread` 阶段），见[使用指南](usage.md)「只出原文」 |
+| `--proofread` / `--no-proofread` | 只在 `source-only` 时起作用：要不要校对原文，不写时按设置（默认要）。不校对时也不做全片分析 |
 | `--style` | ASS 样式：`ass-anime`、`ass-default`、`ass-sans`、`ass-serif`、`ass-shadow` 或 `ass-box`，默认沿用项目上次用的样式。各样式的外观见[使用指南](usage.md)「字幕样式」。推荐字体没装时，导出会打印改用了哪个字体 |
 | `--format ass\|srt\|both` | 字幕格式，默认 `ass` |
 | `--out <路径>` | 字幕文件或目录，默认写在视频旁边 |
@@ -65,6 +66,7 @@ v2s export movie.mkv --format srt --layout translation-only
 | `v2s transcribe <视频>` | 人声检测加语音识别，生成 `tokens.json`。可用 `--keyterm` 传入术语，`--dump` 打印带时间的转写文本 |
 | `v2s split <视频>` | 断句。`--no-llm` 只用规则，`--dump` 打印结果 |
 | `v2s analyze <视频>` | 全片分析，生成概要、角色和术语。`--force` 会覆盖人工编辑 |
+| `v2s proofread <视频>` | 校对原文：需要时先做全片分析，再找出听错的行，写成原文修正（导出时自动采用）。不看布局和设置开关。项目已翻译过时要加 `--force` 才会重新校对。也支持 `--max-cost`、`--route`、`--projects-root`。结束时汇总修正数、请求数、用量和费用 |
 | `v2s translate <视频>` | 翻译。`--force` 重译机器译文，人工译文保留；`--route` 临时指定模型；`--realtime`、`--batch`、`--full-context` 指定翻译方式。结束时汇总本次翻译的请求数、输入、缓存命中、输出和费用 |
 | `v2s retranslate <视频> --ids 12,15-18 [--hint 说明]` | 只重译指定的字幕，id 来自 `cues.json` |
 

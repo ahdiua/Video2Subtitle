@@ -105,9 +105,12 @@ public sealed class LlmCostBudget
         return (sum, unknown);
     }
 
-    // 同一次命令触发的分析和断句不计入翻译。
+    // 同一次命令触发的分析和断句不计入翻译或校对。
+    public static Task<TranslationUsageSummary> ReadUsageAsync(string path, LlmPurpose purpose, string correlationPrefix, CancellationToken ct) =>
+        ReadUsageAsync(path, purpose, correlationPrefix, null, null, ct);
+
     public static Task<TranslationUsageSummary> ReadTranslationUsageAsync(string path, string correlationPrefix, CancellationToken ct) =>
-        ReadUsageAsync(path, LlmPurpose.Translate, correlationPrefix, null, null, ct);
+        ReadUsageAsync(path, LlmPurpose.Translate, correlationPrefix, ct);
 
     internal static async Task<TranslationUsageSummary> ReadUsageAsync(string path, LlmPurpose purpose, string? correlationPrefix,
         DateTimeOffset? since, string? batchJob, CancellationToken ct)

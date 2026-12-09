@@ -189,6 +189,7 @@ public sealed record AppSettings
     public SegmentationOptions Lecture { get; init; } = new() { SourceSoftLimit = 42, SourceHardLimit = 42,
         TranscribeStyle = "clean", NormalizeChinesePunctuation = false };
     public SubtitleLayout Layout { get; init; } = SubtitleLayout.TranslationAbove;
+    public bool ProofreadSourceOnly { get; init; } = true;
     public string StylePreset { get; init; } = "ass-anime";
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? NewProjectStyle { get; init; }

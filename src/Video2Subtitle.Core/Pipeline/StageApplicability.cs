@@ -18,30 +18,48 @@ internal static class StageApplicability
         return layout;
     }
 
-    internal static bool IsApplicable(StageName stage, SubtitleLayout layout, bool waitingForBatch = false) =>
-        layout != SubtitleLayout.SourceOnly || stage switch
+    internal static bool EffectiveProofread(AppSettings settings, PipelineOptions options) =>
+        options.Proofread ?? settings.ProofreadSourceOnly;
+
+    internal static bool TranslationDone(Project? project) =>
+        project?.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done;
+
+    internal static bool IsApplicable(StageName stage, SubtitleLayout layout, bool waitingForBatch = false,
+        bool proofread = true, bool translationDone = false)
+    {
+        if (layout != SubtitleLayout.SourceOnly) return stage != StageName.Proofread;
+        bool needProofread = proofread && !translationDone && !waitingForBatch;
+        return stage switch
         {
-            StageName.Analyze => false,
+            StageName.Analyze => needProofread,
             StageName.Translate => waitingForBatch,
+            StageName.Proofread => needProofread,
             _ => true
         };
+    }
 
-    internal static StageName[] ApplicableStages(SubtitleLayout layout, bool waitingForBatch = false) =>
-        AllStages.Where(s => IsApplicable(s, layout, waitingForBatch)).ToArray();
+    internal static StageName[] ApplicableStages(SubtitleLayout layout, bool waitingForBatch = false,
+        bool proofread = true, bool translationDone = false) =>
+        AllStages.Where(s => IsApplicable(s, layout, waitingForBatch, proofread, translationDone)).ToArray();
 
     internal static StageName[] ForProject(Project? project, AppSettings settings, PipelineOptions options, bool waitingForBatch = false) =>
-        ApplicableStages(EffectiveLayout(project?.Options, settings, options.Export), waitingForBatch);
+        ApplicableStages(EffectiveLayout(project?.Options, settings, options.Export), waitingForBatch,
+            EffectiveProofread(settings, options), TranslationDone(project));
 
-    // 没有计划和设置时，按清单记录的布局判断；null 视为不是仅原文。
-    internal static StageName[] ForManifest(Project? project, bool waitingForBatch = false) =>
-        ApplicableStages(project?.Options.Layout ?? SubtitleLayout.TranslationAbove, waitingForBatch);
+    // 没有计划和设置布局时，按清单记录的布局判断；null 视为不是仅原文。
+    internal static StageName[] ForManifest(Project? project, bool waitingForBatch = false, bool proofread = true) =>
+        ApplicableStages(project?.Options.Layout ?? SubtitleLayout.TranslationAbove, waitingForBatch,
+            proofread, TranslationDone(project));
 
     internal static void ValidateFromStage(StageName? fromStage, StageName[] applicable)
     {
         if (fromStage is not { } stage) return;
         if (!Enum.IsDefined(stage)) throw new ArgumentException(Messages.UnknownPipelineStage);
         if (!applicable.Contains(stage))
-            throw new ArgumentException(UiCulture.Format(Messages.StageNotNeededForSourceOnly, WorkspaceProgress.Name(stage)));
+        {
+            string format = stage == StageName.Proofread ? Messages.StageNotNeeded : Messages.StageNotNeededForSourceOnly;
+            throw new ArgumentException(UiCulture.Format(format, WorkspaceProgress.Name(stage)));
+        }
     }
 
     internal static StageName? NextStage(StageName[] applicable, StageName current)

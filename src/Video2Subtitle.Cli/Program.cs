@@ -56,7 +56,7 @@ extract.SetAction(async (result, ct) =>
 });
 
 var root = new RootCommand("Video2Subtitle 字幕工具") { doctor, probe, extract, TranscribeCommand.Create(), LlmCommand.Create(),
-    SplitCommand.Create(), EvalSplitCommand.Create(), TranslationCommands.Analyze(), TranslationCommands.Translate(), TranslationCommands.Batch(),
+    SplitCommand.Create(), EvalSplitCommand.Create(), TranslationCommands.Analyze(), TranslationCommands.Translate(), TranslationCommands.Proofread(), TranslationCommands.Batch(),
     TranslationCommands.Retranslate(), PipelineCommands.Create(run: true), PipelineCommands.Create(run: false) };
 return await root.Parse(args).InvokeAsync();
 

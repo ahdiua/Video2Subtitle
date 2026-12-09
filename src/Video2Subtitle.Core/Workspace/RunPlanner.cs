@@ -120,31 +120,32 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         var cues = await store.ReadCuesAsync(p, ct);
         bool needAnalyze = applicable.Contains(StageName.Analyze);
         bool needTranslate = applicable.Contains(StageName.Translate);
+        bool needProofread = applicable.Contains(StageName.Proofread);
         if (needAnalyze)
         {
             if (force == StageName.Analyze || !File.Exists(paths.Bible)) return From(StageName.Analyze);
             var bible = await store.ReadBibleAsync(p, ct);
             var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
-            bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
-            var route = ProjectRoutes.Request(settings, StageName.Translate, collectionRoute);
-            RunPlan BibleHint(RunPlan result) => changedBible ? result with
-            {
-                GlossaryChanged = true,
-                RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
-                PaidReruns = p.UsedBible != null && route.Provider != LlmProvider.Antigravity
-                    ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns,
-                SubscriptionReruns = p.UsedBible != null && route.Provider == LlmProvider.Antigravity
-                    ? result.SubscriptionReruns.Append(StageName.Translate).Distinct().ToArray() : result.SubscriptionReruns
-            } : result;
-            if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
-            {
-                if (manual && p.UsedBible == null) changedBible = true;
-                // 旧版清单可能尚未采纳人工参考；实际 Analyze 在这种情况下只做本地收尾。
-                return BibleHint(From(manual ? StageName.Translate : StageName.Analyze));
-            }
-
             if (needTranslate)
             {
+                bool changedBible = p.UsedBible != null && Editing.BibleStore.Digest(p.UsedBible.Bible) != Editing.BibleStore.Digest(bible);
+                var route = ProjectRoutes.Request(settings, StageName.Translate, collectionRoute);
+                RunPlan BibleHint(RunPlan result) => changedBible ? result with
+                {
+                    GlossaryChanged = true,
+                    RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
+                    PaidReruns = p.UsedBible != null && route.Provider != LlmProvider.Antigravity
+                        ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns,
+                    SubscriptionReruns = p.UsedBible != null && route.Provider == LlmProvider.Antigravity
+                        ? result.SubscriptionReruns.Append(StageName.Translate).Distinct().ToArray() : result.SubscriptionReruns
+                } : result;
+                if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
+                {
+                    if (manual && p.UsedBible == null) changedBible = true;
+                    // 旧版清单可能尚未采纳人工参考；实际 Analyze 在这种情况下只做本地收尾。
+                    return BibleHint(From(manual ? StageName.Translate : StageName.Analyze));
+                }
+
                 if (force == StageName.Translate || waiting || !await ProjectTranslation.MatchesInputsAsync(p, paths, cues, bible, updated.Translate, timing,
                     mode == TranslationMode.Batch, ct))
                     return BibleHint(From(StageName.Translate));
@@ -153,10 +154,21 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                 if (missing.Length > 0)
                     return From(StageName.Translate, true) with { MissingIds = missing, RerunReason = UiCulture.Format(Messages.MissingCuesToTranslate, missing.Length) };
             }
+            else if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual) && !manual)
+            {
+                return From(StageName.Analyze);
+            }
         }
         else if (needTranslate)
         {
             if (force == StageName.Translate || waiting) return From(StageName.Translate);
+        }
+
+        if (needProofread)
+        {
+            string segmentHash = stage!.InputHash ?? "";
+            if (force == StageName.Proofread || !ProjectProofreading.IsCurrent(p, segmentHash))
+                return From(StageName.Proofread);
         }
 
         var export = ProjectExport.Inputs(p, settings, output, ProjectExport.CuesHash(cues));
@@ -174,12 +186,12 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
             if (stages.Contains(StageName.Translate) && !fill)
                 settings.ResolveTranslationMode(mode == TranslationMode.Batch, mode == TranslationMode.Realtime, planned.Translate,
                     mode == TranslationMode.FullContext);
-            foreach (var stage in stages.Where(s => s is >= StageName.Segment and <= StageName.Translate))
+            foreach (var stage in stages.Where(ProjectRoutes.IsLlmStage))
             {
                 if (waiting && stage == StageName.Translate) continue;
                 settings.OpenAiCompatible.CheckRoute(ProjectRoutes.ForStage(planned, stage), budget.IsLimited);
             }
-            var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Translate &&
+            var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Proofread &&
                 p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray();
             bool UsesSubscription(StageName s) => s != StageName.Transcribe &&
                 ProjectRoutes.ForStage(planned, s).Provider == LlmProvider.Antigravity;

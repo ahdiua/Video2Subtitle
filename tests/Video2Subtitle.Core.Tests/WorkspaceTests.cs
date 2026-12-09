@@ -24,7 +24,7 @@ public sealed class WorkspaceTests : IDisposable
     public async Task OverviewReadsFilmIntervalsLedgerAndStageStatesWithoutCreatingNewProjects()
     {
         var paths = new ProjectPaths(Path.Combine(temp.FullName, "fixture"));
-        var empty = await ProjectOverview.ReadAsync(paths, null, Ct);
+        var empty = await ProjectOverview.ReadAsync(paths, null, true, Ct);
         Assert.Null(empty.Project);
         Assert.False(Directory.Exists(paths.DirectoryPath));
         var project = new Project { Id = "offline", VideoPath = "film.mp4", Media = new() { DurationMs = 1000 } };
@@ -38,7 +38,7 @@ public sealed class WorkspaceTests : IDisposable
             new() { Id = 2, Source = "乙", StartMs = 80, EndMs = 160 }], V2sJsonContext.Default.CueArray, Ct);
         await File.WriteAllTextAsync(paths.SttLog, """{"cost":0.02}""", Ct);
         await File.WriteAllTextAsync(paths.Llm, """{"cost":0.1,"correlationId":"other/run"}""", Ct);
-        var result = await ProjectOverview.ReadAsync(paths, new([StageName.Segment], false), Ct);
+        var result = await ProjectOverview.ReadAsync(paths, new([StageName.Segment], false), true, Ct);
         Assert.Equal(.12m, result.KnownCost);
         Assert.Equal(2, result.CueCount);
         Assert.Equal(new byte[] { 0, 127, 255 }, result.Density);
@@ -63,7 +63,7 @@ public sealed class WorkspaceTests : IDisposable
             File.SetLastWriteTimeUtc(paths.Manifest, DateTime.UtcNow.AddDays(i - 10));
             if (i != 9) await File.WriteAllTextAsync(p.VideoPath, "", Ct);
         }
-        var items = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        var items = await ProjectOverview.RecentAsync(temp.FullName, true, Ct);
         Assert.Equal(8, items.Length);
         Assert.Equal("video9", items[0].Title);
         Assert.True(items[0].Missing);
@@ -87,14 +87,14 @@ public sealed class WorkspaceTests : IDisposable
         var opened = await Create("opened", 3);
         await Create("edited", 1);
         await ProjectOverview.MarkOpenedAsync(opened, Ct);
-        var items = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        var items = await ProjectOverview.RecentAsync(temp.FullName, true, Ct);
         Assert.Equal(["opened", "edited"], items.Select(i => i.Title));
         Assert.Equal(File.GetLastWriteTime(opened.LastOpened).ToString(Localization.Messages.RecentDateFormat,
             System.Globalization.CultureInfo.CurrentUICulture), items[0].When);
 
         // 早于清单修改的打开记录不改变顺序
         File.SetLastWriteTimeUtc(opened.LastOpened, DateTime.UtcNow.AddDays(-5));
-        items = await ProjectOverview.RecentAsync(temp.FullName, Ct);
+        items = await ProjectOverview.RecentAsync(temp.FullName, true, Ct);
         Assert.Equal(["edited", "opened"], items.Select(i => i.Title));
 
         // 项目目录不存在时记录失败也不抛出
@@ -398,58 +398,73 @@ public sealed class WorkspaceTests : IDisposable
     [Fact]
     public async Task SourceOnlyOverviewAndRecentSkipInapplicableStages()
     {
-        StageName[] sourceOnlyStages = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+        StageName[] bilingualStages = StageApplicability.ApplicableStages(SubtitleLayout.TranslationAbove);
+        StageName[] sourceOnlyNoProofread = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Export];
+        StageName[] sourceOnlyWithProofread = [StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Analyze, StageName.Proofread, StageName.Export];
 
-        // 1. 仅原文已完成（未做分析、翻译）：ReadAsync 无 plan 按清单过滤，RecentAsync 显示已完成。
+        // 1. 仅原文未校对已完成（未做分析、翻译）：关闭校对时 ReadAsync 无 plan 按清单过滤，RecentAsync 显示已完成；
+        //    打开校对时（且 Translate 未完成）包含 Analyze 与 Proofread，RecentAsync 显示停在全片分析。
         var doneDir = new ProjectPaths(Path.Combine(temp.FullName, "source-only-done"));
         var doneVideo = Path.Combine(temp.FullName, "source-only-done.mp4");
         await File.WriteAllTextAsync(doneVideo, "", Ct);
         var doneProject = new Project { Id = "so-done", VideoPath = doneVideo, Options = new() { Layout = SubtitleLayout.SourceOnly } };
         doneProject.ResetStages();
-        foreach (var stage in sourceOnlyStages) doneProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        foreach (var stage in sourceOnlyNoProofread) doneProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
         await AtomicJson.WriteAsync(doneDir.Manifest, doneProject, V2sJsonContext.Default.Project, Ct);
         await AtomicJson.WriteAsync(doneDir.Cues, [new() { Id = 1, Source = "甲", StartMs = 0, EndMs = 500 },
             new() { Id = 2, Source = "乙", StartMs = 600, EndMs = 1000 }], V2sJsonContext.Default.CueArray, Ct);
 
-        var overviewNoPlan = await ProjectOverview.ReadAsync(doneDir, null, Ct);
-        Assert.Equal(sourceOnlyStages, overviewNoPlan.Stages.Select(s => s.Stage));
+        var overviewNoPlan = await ProjectOverview.ReadAsync(doneDir, null, false, Ct);
+        Assert.Equal(sourceOnlyNoProofread, overviewNoPlan.Stages.Select(s => s.Stage));
+        var overviewWithProofread = await ProjectOverview.ReadAsync(doneDir, null, true, Ct);
+        Assert.Equal(sourceOnlyWithProofread, overviewWithProofread.Stages.Select(s => s.Stage));
 
         // 2. 有 plan 时以 plan.Applicable 为准（例如切回双语预览）。
         var bilingualPlan = new RunPlan([StageName.Analyze, StageName.Translate, StageName.Export], false)
-            { Applicable = Enum.GetValues<StageName>() };
-        var overviewWithBilingualPlan = await ProjectOverview.ReadAsync(doneDir, bilingualPlan, Ct);
-        Assert.Equal(Enum.GetValues<StageName>(), overviewWithBilingualPlan.Stages.Select(s => s.Stage));
+            { Applicable = bilingualStages };
+        var overviewWithBilingualPlan = await ProjectOverview.ReadAsync(doneDir, bilingualPlan, true, Ct);
+        Assert.Equal(bilingualStages, overviewWithBilingualPlan.Stages.Select(s => s.Stage));
 
-        // 3. 仅原文停在导出：RecentAsync 跳过分析和翻译，显示停在导出。
+        // 3. 仅原文停在导出：关闭校对时 RecentAsync 跳过分析和翻译，显示停在导出。
         var exportDir = new ProjectPaths(Path.Combine(temp.FullName, "source-only-export"));
         var exportVideo = Path.Combine(temp.FullName, "source-only-export.mp4");
         await File.WriteAllTextAsync(exportVideo, "", Ct);
         var exportProject = new Project { Id = "so-export", VideoPath = exportVideo, Options = new() { Layout = SubtitleLayout.SourceOnly } };
         exportProject.ResetStages();
-        foreach (var stage in sourceOnlyStages.Where(s => s != StageName.Export))
+        foreach (var stage in sourceOnlyNoProofread.Where(s => s != StageName.Export))
             exportProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
         await AtomicJson.WriteAsync(exportDir.Manifest, exportProject, V2sJsonContext.Default.Project, Ct);
 
-        // 4. 清单 Layout 为 null 时视为非仅原文：停在分析，无 plan 返回全部七个阶段。
+        // 4. 清单 Layout 为 null 时视为非仅原文：停在分析，无 plan 返回双语全部七个阶段（不含 Proofread）。
         var nullLayoutDir = new ProjectPaths(Path.Combine(temp.FullName, "null-layout"));
         var nullLayoutVideo = Path.Combine(temp.FullName, "null-layout.mp4");
         await File.WriteAllTextAsync(nullLayoutVideo, "", Ct);
         var nullLayoutProject = new Project { Id = "null-layout", VideoPath = nullLayoutVideo };
         nullLayoutProject.ResetStages();
-        foreach (var stage in sourceOnlyStages) nullLayoutProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        foreach (var stage in sourceOnlyNoProofread) nullLayoutProject.Stages[stage] = new(StageStatus.Done, DateTimeOffset.UtcNow);
         await AtomicJson.WriteAsync(nullLayoutDir.Manifest, nullLayoutProject, V2sJsonContext.Default.Project, Ct);
-        var nullOverview = await ProjectOverview.ReadAsync(nullLayoutDir, null, Ct);
-        Assert.Equal(Enum.GetValues<StageName>(), nullOverview.Stages.Select(s => s.Stage));
+        var nullOverview = await ProjectOverview.ReadAsync(nullLayoutDir, null, true, Ct);
+        Assert.Equal(bilingualStages, nullOverview.Stages.Select(s => s.Stage));
 
-        var recent = await ProjectOverview.RecentAsync(temp.FullName, Ct);
-        Assert.Equal("已完成 · 2 条", recent.Single(r => r.Title == "source-only-done").Summary);
-        Assert.Equal("停在导出", recent.Single(r => r.Title == "source-only-export").Summary);
-        Assert.Equal("停在全片分析", recent.Single(r => r.Title == "null-layout").Summary);
+        var recentNoProofread = await ProjectOverview.RecentAsync(temp.FullName, false, Ct);
+        Assert.Equal("已完成 · 2 条", recentNoProofread.Single(r => r.Title == "source-only-done").Summary);
+        Assert.Equal("停在导出", recentNoProofread.Single(r => r.Title == "source-only-export").Summary);
+        Assert.Equal("停在全片分析", recentNoProofread.Single(r => r.Title == "null-layout").Summary);
 
-        // 5. 仅原文但有未收回批量任务时，ReadAsync 无 plan 仍保留 Translate（不含 Analyze）。
+        var recentWithProofread = await ProjectOverview.RecentAsync(temp.FullName, true, Ct);
+        Assert.Equal("停在全片分析", recentWithProofread.Single(r => r.Title == "source-only-done").Summary);
+        Assert.Equal("停在全片分析", recentWithProofread.Single(r => r.Title == "source-only-export").Summary);
+
+        // 5. 仅原文但 Translate 已完成时，即使开启校对也跳过 Analyze 与 Proofread。
+        doneProject.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow);
+        await AtomicJson.WriteAsync(doneDir.Manifest, doneProject, V2sJsonContext.Default.Project, Ct);
+        var translatedOverview = await ProjectOverview.ReadAsync(doneDir, null, true, Ct);
+        Assert.Equal(sourceOnlyNoProofread, translatedOverview.Stages.Select(s => s.Stage));
+
+        // 6. 仅原文但有未收回批量任务时，ReadAsync 无 plan 仍保留 Translate（不含 Analyze、Proofread）。
         doneProject.Stages[StageName.Translate] = new(StageStatus.Running, DateTimeOffset.UtcNow, "batch-write-pending");
         await AtomicJson.WriteAsync(doneDir.Manifest, doneProject, V2sJsonContext.Default.Project, Ct);
-        var pendingOverview = await ProjectOverview.ReadAsync(doneDir, null, Ct);
+        var pendingOverview = await ProjectOverview.ReadAsync(doneDir, null, true, Ct);
         Assert.Equal([StageName.Extract, StageName.Vad, StageName.Transcribe, StageName.Segment, StageName.Translate, StageName.Export],
             pendingOverview.Stages.Select(s => s.Stage));
     }

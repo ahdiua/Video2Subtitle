@@ -44,6 +44,8 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 | 全片分析 | 通读全片，生成剧情概要、角色和术语表 | OpenRouter · `google/gemini-4-argon` · MEDIUM |
 | 断句 | 在预切好的台词里插入断点 | OpenRouter · `google/gemini-3.5-flash-lite` · MINIMAL |
 
+只出原文时的「校对原文」用翻译这一行的服务商、模型和思考强度。
+
 新安装只要一个 OpenRouter 密钥就能跑通全流程。从旧版本升级时，设置文件里没写的路由按旧默认补齐（Vertex · `gemini-4-argon` / `gemini-3.5-flash-lite`），已经在用的配置不会变。
 
 断句只需要插竖线，用最便宜的模型就够了。翻译和分析的质量直接取决于模型，建议用较强的模型。

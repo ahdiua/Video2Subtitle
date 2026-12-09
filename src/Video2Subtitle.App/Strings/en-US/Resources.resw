@@ -1598,4 +1598,10 @@ Log location: {1}</value>
   <data name="EditorDismissCorrection.Content" xml:space="preserve">
     <value>Ignore correction</value>
   </data>
+  <data name="SettingsProofreadSourceOnly.Text" xml:space="preserve">
+    <value>Proofread source-only subtitles</value>
+  </data>
+  <data name="SettingsProofreadSourceOnlyHint.Text" xml:space="preserve">
+    <value>With the source-only layout, the video is analyzed first, then the translation model finds and fixes misheard words. This uses the language model; you can review or ignore each fix in the editor before exporting.</value>
+  </data>
 </root>
