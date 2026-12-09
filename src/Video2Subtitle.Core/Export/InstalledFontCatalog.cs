@@ -12,7 +12,8 @@ internal sealed class InstalledFontCatalog(IEnumerable<string>? names, IEnumerab
     private static long expiresAt;
 
     internal bool IsInstalled(string name) => installed?.Contains(name) == true;
-    internal bool IsVariable(string name) => variable?.Contains(name) == true && !IsInstalled(name);
+    internal bool HasVariableFace(string name) => variable?.Contains(name) == true;
+    internal bool IsVariable(string name) => HasVariableFace(name) && !IsInstalled(name);
 
     internal static InstalledFontCatalog SystemFonts()
     {

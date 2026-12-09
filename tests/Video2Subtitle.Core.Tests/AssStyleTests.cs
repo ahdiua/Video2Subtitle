@@ -221,9 +221,10 @@ public sealed class AssStyleTests
         var namesToCheck = new HashSet<string>(AssStyle.PresetFontNames, StringComparer.OrdinalIgnoreCase) { name };
         var fonts = DirectWriteFonts.ReadCatalog(namesToCheck);
         Assert.True(fonts.IsInstalled("Segoe UI") || fonts.IsInstalled("Arial"));
-        if (!fonts.IsVariable(name) && !fonts.IsInstalled(name)) Assert.Skip("系统字体目录没有 Noto Sans SC");
-        Assert.True(fonts.IsVariable(name));
-        Assert.False(fonts.IsInstalled(name));
+        string systemVf = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "NotoSansSC-VF.ttf");
+        if (!File.Exists(systemVf)) Assert.Skip("系统没有自带 Noto Sans SC 可变字体");
+        // 不看 IsVariable：本机另装了同名静态版时，它按设计返回 false。
+        Assert.True(fonts.HasVariableFace(name));
     }
 
     private static string Write(AssStyle style) => AssWriter.Write([], new(), SubtitleLayout.TranslationAbove, style, 20, "en", "zh", Ct);
