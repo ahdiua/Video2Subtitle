@@ -79,7 +79,15 @@
                     <TextBlock Text="{x:Bind Purpose, Mode=OneTime}" Style="{StaticResource RowLabelStyle}" />
                     <TextBlock Text="{x:Bind Description, Mode=OneTime}" Style="{StaticResource RowHintStyle}" />
                 </StackPanel>
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind Providers, Mode=OneTime}" SelectedIndex="{x:Bind ProviderIndex, Mode=TwoWay}" />
+                <!-- 选项顺序与 SettingsViewModel.ProviderOrder 一致。agy、claude 本机没装时这一项灰掉、不能选 -->
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectedIndex="{x:Bind ProviderIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="{x:Bind Providers[0], Mode=OneTime}" />
+                    <ComboBoxItem Content="{x:Bind Providers[1], Mode=OneTime}" />
+                    <ComboBoxItem Content="{x:Bind Providers[2], Mode=OneTime}" />
+                    <ComboBoxItem Content="{x:Bind Providers[3], Mode=OneTime}" />
+                    <ComboBoxItem Content="{x:Bind AntigravityName, Mode=OneWay}" IsEnabled="{x:Bind AntigravityAvailable, Mode=OneWay}" />
+                    <ComboBoxItem Content="{x:Bind ClaudeCodeName, Mode=OneWay}" IsEnabled="{x:Bind ClaudeCodeAvailable, Mode=OneWay}" />
+                </ComboBox>
                 <!-- 模型名一律手填。OpenAI 兼容另有「列表」按钮，从端点的模型列表里选。
                      不用可编辑 ComboBox：ItemsSource 变化会把 Text 清空并经双向绑定写回 Model -->
                 <Grid Grid.Column="2" VerticalAlignment="Center" ColumnSpacing="6">

@@ -15,6 +15,15 @@ public static partial class SettingsChecks
     public static bool UsesAntigravity(AppSettings settings) => settings.Translate.Provider == LlmProvider.Antigravity ||
         settings.Analyze.Provider == LlmProvider.Antigravity || settings.Split.Provider == LlmProvider.Antigravity;
 
+    /// <summary>本机有没有 agy（只查文件，不启动）。设置的路径失效时也看自动查找的位置。</summary>
+    public static bool AntigravityInstalled(AppSettings settings) => AntigravityInstalled(settings, PlayerLocations.SystemLocations);
+
+    internal static bool AntigravityInstalled(AppSettings settings, PlayerLocations locations)
+    {
+        var locator = new ToolLocator(settings, locations);
+        return File.Exists(locator.Find("agy")) || locator.InstalledCandidates("agy").Any();
+    }
+
     public static Task<AntigravityUsageStatus> AntigravityUsageAsync(AppSettings settings, CancellationToken ct) =>
         AntigravityUsageAsync(settings, new ProcessRunner(), ct);
 

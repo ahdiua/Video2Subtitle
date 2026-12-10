@@ -26,6 +26,7 @@ public sealed partial class SettingsViewModel
         antigravityCheck?.Cancel();
         antigravityCheck = null;
         AntigravityStatus = "";
+        RefreshCliAvailability();
     }
 
     private AntigravitySettings ReadAntigravity(AntigravitySettings current) => current with

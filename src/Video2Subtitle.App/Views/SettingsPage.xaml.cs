@@ -17,6 +17,8 @@ public sealed partial class SettingsPage : Page
         Loaded += (_, _) =>
         {
             SelectIndex(0);
+            // 用户可能在 App 运行期间装好了 agy 或 claude
+            ViewModel.RefreshCliAvailability();
             // 开发期：V2S_DEMO=batch 预选批量翻译；V2S_SECTION 跳到指定分节，便于截图自查
             if (Environment.GetEnvironmentVariable("V2S_DEMO") == "batch")
             {

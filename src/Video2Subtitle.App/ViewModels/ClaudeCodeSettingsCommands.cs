@@ -26,6 +26,19 @@ public sealed partial class SettingsViewModel
         claudeCodeCheck?.Cancel();
         claudeCodeCheck = null;
         ClaudeCodeStatus = "";
+        RefreshCliAvailability();
+    }
+
+    /// <summary>重新查本机有没有 agy、claude（只查文件），更新各用途下拉框里这两项能否选。进入设置页和改路径时调用。</summary>
+    internal void RefreshCliAvailability()
+    {
+        if (service == null) return;
+        var settings = service.Current with
+        {
+            Antigravity = ReadAntigravity(service.Current.Antigravity), ClaudeCode = ReadClaudeCode(service.Current.ClaudeCode)
+        };
+        bool antigravity = SettingsChecks.AntigravityInstalled(settings), claudeCode = SettingsChecks.ClaudeCodeInstalled(settings);
+        foreach (var row in Routes) (row.AntigravityAvailable, row.ClaudeCodeAvailable) = (antigravity, claudeCode);
     }
 
     private ClaudeCodeSettings ReadClaudeCode(ClaudeCodeSettings current) => current with

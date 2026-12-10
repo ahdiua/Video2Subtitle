@@ -1490,6 +1490,9 @@
   <data name="SettingsNetwork.Text" xml:space="preserve">
     <value>网络</value>
   </data>
+  <data name="ProviderNotDetected" xml:space="preserve">
+    <value>{0}（未检测到）</value>
+  </data>
   <data name="ProviderUsedFor" xml:space="preserve">
     <value>用于{0}</value>
   </data>

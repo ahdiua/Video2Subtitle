@@ -446,6 +446,33 @@ public sealed class ClaudeCodeTests : IDisposable
         Assert.Equal(Messages.ClaudeCodeNotFound, error.Message);
     }
 
+    [Fact]
+    public void InstalledChecksFilesOnlyAndFallsBackFromABrokenConfiguredPath()
+    {
+        string pathDir = directory.CreateSubdirectory("bin").FullName;
+        var env = new TestPlayerEnvironment();
+        env.Variables["PATH"] = pathDir;
+        env.Variables[OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME"] = Path.Combine(directory.FullName, "no-home");
+        var locations = new PlayerLocations(env);
+        var none = new AppSettings();
+        Assert.False(SettingsChecks.ClaudeCodeInstalled(none, locations));
+        Assert.False(SettingsChecks.AntigravityInstalled(none, locations));
+
+        // npm 版只有脚本，不算装好
+        string script = Path.Combine(pathDir, "claude.cmd");
+        File.WriteAllBytes(script, []);
+        Assert.False(SettingsChecks.ClaudeCodeInstalled(new AppSettings { ClaudeCode = new() { ClaudePath = script } }, locations));
+
+        File.WriteAllBytes(Path.Combine(pathDir, OperatingSystem.IsWindows() ? "claude.exe" : "claude"), []);
+        File.WriteAllBytes(Path.Combine(pathDir, OperatingSystem.IsWindows() ? "agy.exe" : "agy"), []);
+        Assert.True(SettingsChecks.ClaudeCodeInstalled(none, locations));
+        Assert.True(SettingsChecks.AntigravityInstalled(none, locations));
+        // 设置的路径失效时，自动查找到的仍算装好：能选上，卡片里再改路径
+        string missing = Path.Combine(directory.FullName, "missing.exe");
+        Assert.True(SettingsChecks.ClaudeCodeInstalled(new AppSettings { ClaudeCode = new() { ClaudePath = missing } }, locations));
+        Assert.True(SettingsChecks.AntigravityInstalled(new AppSettings { Antigravity = new() { AgyPath = missing } }, locations));
+    }
+
     [Theory]
     [InlineData("claude.cmd")]
     [InlineData("CLAUDE.BAT")]

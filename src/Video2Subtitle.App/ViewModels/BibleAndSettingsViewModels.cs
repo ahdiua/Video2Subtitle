@@ -78,6 +78,19 @@ public sealed partial class LlmRouteRow : ObservableObject
     // 行模板里的下拉选项（DataTemplate 内拿不到页面 ViewModel）
     public string[] Providers => SettingsViewModel.ProviderNames;
 
+    // 订阅 CLI 本机没装时，下拉框里这一项灰掉、不能选；已经选中的保留，卡片里会提示找不到
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AntigravityName))]
+    public partial bool AntigravityAvailable { get; set; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ClaudeCodeName))]
+    public partial bool ClaudeCodeAvailable { get; set; } = true;
+    public string AntigravityName => NameFor(LlmProvider.Antigravity, AntigravityAvailable);
+    public string ClaudeCodeName => NameFor(LlmProvider.ClaudeCode, ClaudeCodeAvailable);
+    private static string NameFor(LlmProvider provider, bool available)
+    {
+        string name = SettingsViewModel.ProviderNames[SettingsViewModel.ProviderIndexFor(provider)];
+        return available ? name : AppText.Format("ProviderNotDetected", name);
+    }
+
     public string[] ThinkingLevels => UsesCliEffort ? SettingsViewModel.AntigravityThinkingLevelNames : SettingsViewModel.ThinkingLevelNames;
     private string[] ThinkingCodes => UsesCliEffort ? SettingsViewModel.AntigravityThinkingCodes : SettingsViewModel.ThinkingCodes;
     internal string? ThinkingLevel => ThinkingCodes.ElementAtOrDefault(ThinkingIndex);

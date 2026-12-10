@@ -17,6 +17,18 @@ public static partial class SettingsChecks
     public static bool UsesClaudeCode(AppSettings settings) => settings.Translate.Provider == LlmProvider.ClaudeCode ||
         settings.Analyze.Provider == LlmProvider.ClaudeCode || settings.Split.Provider == LlmProvider.ClaudeCode;
 
+    /// <summary>
+    /// 本机有没有可用的 claude（只查文件，不启动）。设置页据此决定能否选 Claude Code。
+    /// 设置的路径失效时也看自动查找的位置，免得选不了 Claude Code、也就打不开改路径的卡片。
+    /// </summary>
+    public static bool ClaudeCodeInstalled(AppSettings settings) => ClaudeCodeInstalled(settings, PlayerLocations.SystemLocations);
+
+    internal static bool ClaudeCodeInstalled(AppSettings settings, PlayerLocations locations)
+    {
+        var locator = new ToolLocator(settings, locations);
+        return ClaudeCodeCli.Usable(locator.Find("claude"), out _) || locator.InstalledCandidates("claude").Any(path => ClaudeCodeCli.Usable(path, out _));
+    }
+
     public static Task<ClaudeCodeStatus> ClaudeCodeStatusAsync(AppSettings settings, CancellationToken ct) =>
         ClaudeCodeStatusAsync(settings, new ProcessRunner(), ct);
 

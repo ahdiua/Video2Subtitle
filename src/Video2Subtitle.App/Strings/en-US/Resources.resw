@@ -1490,6 +1490,9 @@ Log location: {1}</value>
   <data name="SettingsNetwork.Text" xml:space="preserve">
     <value>Network</value>
   </data>
+  <data name="ProviderNotDetected" xml:space="preserve">
+    <value>{0} (not found)</value>
+  </data>
   <data name="ProviderUsedFor" xml:space="preserve">
     <value>Used for {0}</value>
   </data>
