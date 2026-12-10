@@ -48,7 +48,8 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
   - 运行时可选 `linux-x64`、`linux-arm64`、`osx-arm64`。ONNX Runtime 没有 Intel Mac 的原生库，所以没有 `osx-x64`。
   - 要在 Linux 或 macOS 上运行：在 Windows 上打的 tar 包里 `v2s` 没有可执行权限；macOS 版的启动器只有在 macOS 上发布才会签名，否则 Apple 芯片拒绝运行。
   - 这几个运行时发布时会裁剪（`Video2Subtitle.Cli.csproj`，`TrimMode=partial`）：只裁声明了可裁剪的程序集（主要是 .NET 运行时本身），本项目和其余第三方库原样保留，压缩包约小一半。Vertex 认证用的 Google.Apis 和 Newtonsoft.Json 靠反射，另外显式保留。Windows 版命令行和 App 发布在同一目录、共用运行时，不裁剪。
-  - 裁剪后 `System.Text.Json` 不能再走反射，序列化一律用源生成的 `V2sJsonContext`。Core 开了裁剪分析器，平时构建就会对不兼容的写法报 `IL2026` 等警告，按 0 警告处理。
+  - 裁剪后 `System.Text.Json` 不能再走反射，序列化一律用源生成的 `V2sJsonContext`。Core 和命令行开了裁剪分析器，`src/Trimming.globalconfig` 把它报的问题（`IL2026` 等）设成错误，平时构建就会失败。
+  - 测试项目跑的是未裁剪的代码，所以打好的包要另外检查：`./scripts/Test-CliPackage.ps1 -Package <解压出的目录> -Version 1.2.3`。它在临时 HOME 里跑帮助、读手写设置、`probe`、费用上限为 0 的 `run`（抽音和 VAD），再用现生成的假服务账号和本机假令牌服务核对 Vertex 的凭据读取和 JWT 签名。不发付费请求，需要 ffmpeg。
 - **macOS 自己编译**：核心按 macOS 做了适配（系统 ICU 用 `libicucore`，文件锁按 macOS 的错误码），但没有在 Mac 上验证过，Releases 里也不提供。在 Apple 芯片的 Mac 上：
   1. 装 [.NET 11 SDK](https://dotnet.microsoft.com/download)、PowerShell 和 ffmpeg，例如 `brew install powershell ffmpeg`。
   2. 先跑一遍测试：`dotnet test tests/Video2Subtitle.Core.Tests`。
@@ -56,7 +57,7 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
   4. 遇到问题欢迎提 issue。
 - 推送 `v1.2.3` 格式的标签时，`.github/workflows/release.yml` 会：
   - 在 Windows 上跑全部测试，打 7z 便携版和安装器；
-  - 同时在 Linux 上跑核心和命令行的测试，打 `linux-x64`、`linux-arm64` 两个命令行包，并解压 x64 的包运行一次 `v2s --version` 和 `v2s doctor`；
+  - 同时在 x64 和 arm64 的 Linux 机器上各跑一遍核心和命令行的测试，打本架构的命令行包，并用 `Test-CliPackage.ps1` 检查；
   - 全部成功后，统一计算 `SHA256SUMS.txt` 并发布 Release。版本号带 `-` 的会标成预发布。
   - Release 说明开头是 `.github/release-notes.md` 里的下载指引，`{version}`、`{tag}`、`{repo}` 会换成实际值，后面接 GitHub 自动生成的变更列表。改了发布的文件或平台，记得同步改这个模板。
 - 在 Actions 页面手动运行这个工作流，只打包并上传各平台的构建产物（保留 3 天），不创建 Release。

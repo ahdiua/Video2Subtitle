@@ -3,7 +3,11 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>v2s</AssemblyName>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="..\Trimming.globalconfig" />
+  </ItemGroup>
   <!-- Linux、macOS 版单独发布，裁掉 .NET 运行时里用不到的部分（压缩包约小一半）。
        partial：只裁剪声明可裁剪的程序集（主要是运行时本身），本项目和第三方库原样保留。
        Windows 版和 App 发布在同一目录、共用运行时，不裁剪。 -->

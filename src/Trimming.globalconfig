@@ -1,0 +1,5 @@
+is_global = true
+
+# Linux、macOS 版命令行裁剪发布。裁剪分析器（类别 Trimming，IL2026 等）报出的问题一律当错误：
+# 运行时才会暴露，测试跑的又是未裁剪的代码，警告容易漏看。
+dotnet_analyzer_diagnostic.category-Trimming.severity = error
