@@ -84,6 +84,8 @@ jobs:
   cli:
     needs: version
     strategy:
+      # 一个架构失败时另一个照常跑完，便于对照
+      fail-fast: false
       matrix:
         include:
           # 各在本架构的机器上构建、测试和检查包（arm64 机器对公开仓库免费）

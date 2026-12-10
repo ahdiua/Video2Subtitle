@@ -25,6 +25,64 @@ public sealed class MpvTests : IDisposable
     private static string Reply(JsonObject request, JsonNode? data = null) => new JsonObject
         { ["request_id"] = request["request_id"]!.DeepClone(), ["error"] = "success", ["data"] = data }.ToJsonString();
 
+    // 回复刚到管道就关了（用户在操作后立即关掉 mpv）：已收到的回复不能被当成「管道已关闭」
+    [Fact]
+    public async Task ReplyFollowedByImmediateCloseStillCompletesCommand()
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            await using var ipc = new MpvIpc(new ReplyThenCloseStream(), TimeSpan.FromSeconds(5));
+            ipc.Start();
+            var data = await ipc.CommandAsync(new JsonArray("cycle", "pause"), Ct);
+            Assert.Equal(JsonValueKind.True, data.ValueKind);
+        }
+    }
+
+    // 收到一条命令后，把回复和 EOF 一起交给读取方
+    private sealed class ReplyThenCloseStream : Stream
+    {
+        private readonly System.Threading.Channels.Channel<byte[]> incoming =
+            System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
+        private byte[] current = [];
+        private int offset;
+        public override bool CanRead => true;
+        public override bool CanWrite => true;
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override Task FlushAsync(CancellationToken ct) => Task.CompletedTask;
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer.AsMemory(offset, count)).AsTask().Wait();
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct = default)
+        {
+            using var request = JsonDocument.Parse(data);
+            var reply = new JsonObject { ["request_id"] = request.RootElement.GetProperty("request_id").GetInt64(),
+                ["error"] = "success", ["data"] = true };
+            incoming.Writer.TryWrite(Encoding.UTF8.GetBytes(reply.ToJsonString() + "\n"));
+            incoming.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken ct = default)
+        {
+            while (offset == current.Length)
+            {
+                if (!await incoming.Reader.WaitToReadAsync(ct)) return 0;
+                if (incoming.Reader.TryRead(out var next)) { current = next; offset = 0; }
+            }
+            int count = Math.Min(destination.Length, current.Length - offset);
+            current.AsMemory(offset, count).CopyTo(destination);
+            offset += count;
+            return count;
+        }
+    }
+
     [Fact]
     public async Task PipeMatchesReversedRepliesEventsTimeoutAndDisconnect()
     {

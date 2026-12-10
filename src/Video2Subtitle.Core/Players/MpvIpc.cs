@@ -54,6 +54,9 @@ internal sealed class MpvIpc(Stream stream, TimeSpan timeout) : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            // 回复到了、管道随即关闭时，读取方先设好结果再取消 lifetime，但 WaitAsync 的续体是异步的，可能先看到取消。
+            // 结果已在就照常返回（或抛出 mpv 报的错）。
+            if (response.Task.IsCompleted) return await response.Task;
             if (lifetime.IsCancellationRequested) throw new IOException(Messages.TheMpvPipeClosed);
             throw new TimeoutException(Messages.TimedOutWaitingForMpv);
         }
