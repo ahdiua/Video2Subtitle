@@ -16,6 +16,8 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
 {
     internal Action<int, int>? PartProgress { get; init; }
     public IProgress<Pipeline.PipelineProgress>? LogProgress { get; init; }
+    public bool? WebSearch { get; init; }
+    internal string? UserProfile { get; init; }
     public async Task<AnalysisResult> RunAsync(string video, bool force = false, bool evaluation = false,
         LlmRoute? routeOverride = null, LlmCostBudget? budget = null, string? correlationPrefix = null,
         CancellationToken ct = default)
@@ -34,6 +36,7 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
     // 翻译命令可能先触发付费分析，两个阶段的配置须在首笔支出前确认。
     internal Action? BeforeGeneration { get; init; }
 
+    // 指纹只基于基础提示词、台词分段和路由，不含片名、追加提示与搜索开关，避免改设置或补充提示让已付费分析作废。
     internal static (string Prompt, string[] Parts, string Hash) Inputs(string targetLanguage, Cue[] cues, LlmRoute route)
     {
         string prompt = TranslationText.Prompt("analyze").Replace("{language}", targetLanguage);
@@ -73,7 +76,10 @@ public sealed class ProjectAnalysis(ProjectStore store, AppSettings settings, IL
             var logPaths = evaluation ? paths.Evaluation : paths;
             await using var callLog = LlmProgress.Start(settings, logProgress ?? LogProgress, logPaths.Llm, LlmPurpose.Analyze, correlationPrefix);
             var llm = client ?? new LlmRouter(settings, logPaths);
-            var analyzer = new FilmAnalyzer(callLog?.Observe(llm) ?? llm, route, prompt, budget)
+            string videoLabel = AnalysisContext.VideoLabel(project.VideoPath,
+                UserProfile ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            bool webSearch = WebSearch ?? settings.AnalyzeWebSearch;
+            var analyzer = new FilmAnalyzer(callLog?.Observe(llm) ?? llm, route, prompt, budget, videoLabel, webSearch)
                 { PartProgress = PartProgress };
             if (force && !evaluation && reviewedBibleHash == null)
                 reviewedBibleHash = File.Exists(paths.Bible) ? await EditorStore.FileHashAsync(paths.Bible, token) : "";

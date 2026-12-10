@@ -88,8 +88,9 @@ internal sealed class LlmProgress(AppSettings settings, IProgress<PipelineProgre
         string number = attempt.Attempt > 1 ? UiCulture.Format(Messages.LlmLogAttempt, attempt.Attempt) : "";
         bool hasAccounting = attempt.HttpStatus is >= 200 and < 300 || attempt.Cost is > 0 ||
             attempt.Usage is { Input: not 0 } or { Output: not 0 } or { Thoughts: not 0 } or { Cached: not 0 };
+        string searches = attempt.SearchQueries is int count and > 0 ? UiCulture.Format(Messages.LlmLogSearches, count) : "";
         if (status != null && !hasAccounting)
-            return UiCulture.Format(Messages.LlmLogAttemptStatusLine, model, status, seconds, number);
+            return UiCulture.Format(Messages.LlmLogAttemptStatusLine, model, status, seconds, number) + searches;
 
         string detail = attempt.Usage is { } usage
             ? UiCulture.Format(Messages.LlmLogUsage, usage.Input, usage.Cached, usage.Output + usage.Thoughts, usage.Thoughts)
@@ -97,7 +98,7 @@ internal sealed class LlmProgress(AppSettings settings, IProgress<PipelineProgre
         string cost = attempt.Billing == LlmCallLog.Subscription ? Messages.LlmLogSubscription :
             attempt.Cost is decimal amount ? WorkspaceProgress.Cost(amount) : Messages.LlmLogCostUnknown;
         if (status != null) detail = UiCulture.Format(Messages.LlmLogWithStatus, status, detail);
-        return UiCulture.Format(Messages.LlmLogAttemptLine, model, detail, cost, seconds, number);
+        return UiCulture.Format(Messages.LlmLogAttemptLine, model, detail, cost, seconds, number) + searches;
     }
 
     internal static string FormatSummary(TranslationUsageSummary totals, int? round = null)

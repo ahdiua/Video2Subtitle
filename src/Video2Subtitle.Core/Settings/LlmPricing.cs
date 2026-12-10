@@ -5,6 +5,11 @@ namespace Video2Subtitle.Core.Settings;
 public sealed record LlmPricing(decimal Input, decimal Output, decimal? CachedInput = null, decimal RegionalMultiplier = 1m,
     decimal BatchMultiplier = .5m, decimal FlexMultiplier = .5m, decimal PriorityMultiplier = 2m)
 {
+    // Gemini 3 起 Google Search Grounding 按每 1000 次搜索 $14 计费（每月 5000 次免费额度不扣，偏保守）。
+    internal const decimal GeminiWebSearchCostPerQuery = 0.014m;
+    internal const int MaxWebSearchUses = 8;
+    internal const decimal WebSearchBudgetReserve = MaxWebSearchUses * GeminiWebSearchCostPerQuery;
+
     public decimal Estimate(LlmUsage usage, bool regional = false, ServiceTier tier = ServiceTier.Standard) =>
         ((usage.Input - usage.Cached) * Input + usage.Cached * (CachedInput ?? Input)
             + ((decimal)usage.Output + usage.Thoughts) * Output)

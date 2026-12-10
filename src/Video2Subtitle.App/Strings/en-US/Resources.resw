@@ -1604,4 +1604,10 @@ Log location: {1}</value>
   <data name="SettingsProofreadSourceOnlyHint.Text" xml:space="preserve">
     <value>With the source-only layout, the translation model finds and fixes misheard words</value>
   </data>
+  <data name="SettingsAnalyzeWebSearch.Text" xml:space="preserve">
+    <value>Verify names online during analysis</value>
+  </data>
+  <data name="SettingsAnalyzeWebSearchHint.Text" xml:space="preserve">
+    <value>Looks up established names and terms online; a few cents per video</value>
+  </data>
 </root>

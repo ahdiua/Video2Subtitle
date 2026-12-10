@@ -554,6 +554,19 @@
                         <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.ProofreadSourceOnly, Mode=TwoWay}" />
                     </Grid>
 
+                    <!-- 全片分析时联网查证译名 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Uid="SettingsAnalyzeWebSearch" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAnalyzeWebSearchHint" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.AnalyzeWebSearch, Mode=TwoWay}" />
+                    </Grid>
+
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />

@@ -149,13 +149,15 @@ public sealed partial class ProjectTranslationTests : IAsyncLifetime
         Assert.True(FilmAnalyzer.Schema.Matches(doc.RootElement, strict: true));
         var result = await operation.RunAsync(Video, ct: Ct);
         Assert.Equal(2, fake.Requests.Count);
-        Assert.StartsWith("2\t01:30\t", fake.Requests[0].User);
-        Assert.StartsWith("1\t122:05\t", fake.Requests[1].User);
+        string label = AnalysisContext.VideoLabel(Video, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        string header = $"视频文件：{label}\n\n";
+        Assert.StartsWith(header + "2\t01:30\t", fake.Requests[0].User);
+        Assert.StartsWith(header + "1\t122:05\t", fake.Requests[1].User);
         Assert.All(fake.Requests, request =>
         {
             Assert.Equal(settings.Analyze, request.Route);
             Assert.Contains("zh-Hans", request.System);
-            Assert.InRange(request.User.Length, 1, FilmAnalyzer.CharacterLimit);
+            Assert.InRange(request.User[header.Length..].Length, 1, FilmAnalyzer.CharacterLimit);
             Assert.True(request.MaxOutputTokens >= 16384);
         });
         Assert.Equal("开课\n下课", result.Bible.Synopsis);

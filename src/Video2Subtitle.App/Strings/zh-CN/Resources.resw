@@ -1604,4 +1604,10 @@
   <data name="SettingsProofreadSourceOnlyHint.Text" xml:space="preserve">
     <value>布局为「仅原文」时，用翻译模型找出听错的词并自动改正</value>
   </data>
+  <data name="SettingsAnalyzeWebSearch.Text" xml:space="preserve">
+    <value>分析时联网查证译名</value>
+  </data>
+  <data name="SettingsAnalyzeWebSearchHint.Text" xml:space="preserve">
+    <value>让模型上网查人名和术语的通行译名，每部片多花几美分</value>
+  </data>
 </root>

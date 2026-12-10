@@ -8,7 +8,8 @@ using Video2Subtitle.Core.Settings;
 
 internal static class PipelineCommands
 {
-    internal static Command Create(bool run, SettingsStore? settingsStore = null)
+    internal static Command Create(bool run, SettingsStore? settingsStore = null,
+        Func<ProjectStore, AppSettings, PipelineRunner>? createRunner = null)
     {
         var video = new Argument<string>("video") { Description = "视频文件路径" };
         var layout = new Option<string?>("--layout")
@@ -35,16 +36,20 @@ internal static class PipelineCommands
         var noWait = new Option<bool>("--no-wait") { Description = "批量翻译提交后返回，下次运行时收集" };
         var proofread = new Option<bool>("--proofread") { Description = "仅原文布局时校对原文（与 --no-proofread 互斥）" };
         var noProofread = new Option<bool>("--no-proofread") { Description = "仅原文布局时跳过全片分析和原文校对（与 --proofread 互斥）" };
+        var webSearch = new Option<bool>("--web-search") { Description = "分析时联网查证人名和术语的译名（默认按设置）" };
+        var noWebSearch = new Option<bool>("--no-web-search") { Description = "分析时不联网查证" };
         var models = new Option<bool>("--use-settings-models") { Hidden = true };
         var maxCost = SplitCommand.MaxCostOption();
         if (run)
         {
             modes.AddTo(command);
-            foreach (Option option in new Option[] { preset, src, tgt, from, noWait, proofread, noProofread, maxCost, models }) command.Add(option);
+            foreach (Option option in new Option[] { preset, src, tgt, from, noWait, proofread, noProofread, webSearch, noWebSearch, maxCost, models }) command.Add(option);
             command.Validators.Add(result =>
             {
                 if (result.GetValue(proofread) && result.GetValue(noProofread))
                     result.AddError("--proofread 和 --no-proofread 互斥，请只指定一个。");
+                if (result.GetValue(webSearch) && result.GetValue(noWebSearch))
+                    result.AddError("--web-search 和 --no-web-search 互斥，请只指定一个。");
             });
         }
 
@@ -73,9 +78,11 @@ internal static class PipelineCommands
                     r.GetValue(modes.Batch), r.GetValue(modes.Realtime), r.GetValue(noWait), r.GetValue(maxCost), options)
                     {
                         FullContext = r.GetValue(modes.FullContext),
-                        Proofread = r.GetValue(proofread) ? true : r.GetValue(noProofread) ? false : null
+                        Proofread = r.GetValue(proofread) ? true : r.GetValue(noProofread) ? false : null,
+                        AnalyzeWebSearch = r.GetValue(webSearch) ? true : r.GetValue(noWebSearch) ? false : null
                     };
-                var summary = await new PipelineRunner(store, settings).RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
+                var runner = createRunner?.Invoke(store, settings) ?? new PipelineRunner(store, settings);
+                var summary = await runner.RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
                 if (summary.Stages.GetValueOrDefault(StageName.Translate, StageStatus.Pending) != StageStatus.Pending && summary.CorrelationId is { } correlation)
                 {
                     var file = new FileInfo(path);

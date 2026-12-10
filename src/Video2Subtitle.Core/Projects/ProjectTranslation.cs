@@ -22,6 +22,7 @@ public sealed class TranslationIncompleteException(int unfinished, TranslationBa
 public sealed partial class ProjectTranslation(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
     internal Action<int, int>? BatchProgress { get; init; }
+    internal bool? AnalyzeWebSearch { get; init; }
     internal static string RenderPrompt(string template, string language, FilmBible bible, int limit, bool normalize) =>
         template.Replace("{language}", language).Replace("{limit}", limit.ToString(CultureInfo.InvariantCulture))
             .Replace("{bible}", JsonSerializer.Serialize(bible, V2sJsonContext.Readable.FilmBible)) +
@@ -83,7 +84,8 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
             route.ValidateServiceTier();
             settings.OpenAiCompatible.CheckRoute(route, budget?.IsLimited == true);
         }
-        var analysis = new ProjectAnalysis(store, settings, llm) { BeforeGeneration = CheckRoute, LogProgress = logProgress };
+        var analysis = new ProjectAnalysis(store, settings, llm)
+            { BeforeGeneration = CheckRoute, LogProgress = logProgress, WebSearch = AnalyzeWebSearch };
         FilmBible bible = evaluation && File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) :
             (await analysis.RunLockedAsync(project, paths, cues, false, evaluation,
                 null, budget, correlationPrefix, progress, null, ct)).Bible;

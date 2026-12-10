@@ -20,10 +20,10 @@ internal sealed class AiStudioGeminiClient(AppSettings settings, LlmCallLog log,
 
     protected override LlmPayload Payload(LlmRequest request, LlmSchema schema)
     {
-        var body = RenderRequest(request, schema);
+        var payload = base.Payload(request, schema);
         if (request.Route.ServiceTier != ServiceTier.Standard)
-            body["service_tier"] = request.Route.ServiceTier.ToString().ToLowerInvariant();
-        return new(body);
+            payload.Body["service_tier"] = request.Route.ServiceTier.ToString().ToLowerInvariant();
+        return payload;
     }
 
     protected override void SetHeaders(HttpRequestMessage message, LlmRoute route, LlmEndpoint endpoint)

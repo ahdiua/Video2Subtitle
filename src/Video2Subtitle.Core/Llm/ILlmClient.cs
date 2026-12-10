@@ -16,6 +16,7 @@ public sealed record LlmRequest(LlmRoute Route, string System, string User, int 
     string? CorrelationId = null)
 {
     public LlmCostBudget? Budget { get; init; }
+    public bool WebSearch { get; init; }
     internal Action<LlmAttempt, bool, string?>? CallObserver { get; init; }
     // 发送前通知诊断调用方，换区重试时使用新的实际目标。
     public Action<Uri>? ReportEndpoint { get; init; }
@@ -32,6 +33,7 @@ public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decim
     public string[] AdjustedParameters { get; init; } = [];
     public TimeSpan RetryWait { get; init; }
     public ConversationCleanup? ConversationCleanup { get; init; }
+    public int? SearchQueries { get; init; }
 }
 
 public enum ConversationCleanup { Deleted, Failed, Disabled, NoId }
@@ -58,14 +60,15 @@ public sealed class LlmRouter : ILlmClient
     public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null, LlmCostBudget? budget = null)
         : this(settings, project, http, budget, new Media.ProcessRunner()) { }
 
-    internal LlmRouter(AppSettings settings, ProjectPaths? project, HttpClient? http, LlmCostBudget? budget, Media.IProcessRunner process)
+    internal LlmRouter(AppSettings settings, ProjectPaths? project, HttpClient? http, LlmCostBudget? budget, Media.IProcessRunner process,
+        string? agyDataDirectory = null)
     {
         var log = new LlmCallLog(settings.LogLlmBodies, project);
         vertex = new(settings, log, http) { Budget = budget };
         openRouter = new(settings, log, http) { Budget = budget };
         aiStudio = new(settings, log, http) { Budget = budget };
         compatible = new(settings, log, http) { Budget = budget };
-        antigravity = new(settings, log, process);
+        antigravity = agyDataDirectory == null ? new(settings, log, process) : new(settings, log, process) { AgyDataDirectory = agyDataDirectory };
     }
 
     public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)

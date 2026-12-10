@@ -1479,4 +1479,7 @@
   <data name="ProofreadSummary" xml:space="preserve">
     <value>原文校对完成：{0} 处修正，丢弃 {1} 处不可信的修正。</value>
   </data>
+  <data name="LlmLogSearches" xml:space="preserve">
+    <value>，搜索 {0} 次</value>
+  </data>
 </root>

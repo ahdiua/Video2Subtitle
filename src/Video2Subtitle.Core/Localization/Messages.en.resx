@@ -1479,4 +1479,7 @@
   <data name="ProofreadSummary" xml:space="preserve">
     <value>Proofreading done: {0} corrections, {1} implausible ones discarded.</value>
   </data>
+  <data name="LlmLogSearches" xml:space="preserve">
+    <value>, {0} searches</value>
+  </data>
 </root>

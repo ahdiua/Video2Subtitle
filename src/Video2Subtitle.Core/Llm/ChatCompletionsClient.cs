@@ -8,8 +8,10 @@ internal abstract class ChatCompletionsClient(AppSettings settings, LlmCallLog l
     : LlmHttpClient(settings, log, http)
 {
     protected virtual ChatParameters Parameters(LlmRoute route) => new();
-    protected abstract void AddProviderParameters(JsonObject body, string? effort);
+    protected virtual bool SupportsWebSearch => false;
+    protected abstract void AddProviderParameters(JsonObject body, string? effort, bool webSearch);
     protected virtual decimal? ReportedCost(JsonNode? usage) => null;
+    protected virtual int? ReportedSearchQueries(JsonNode? usage) => null;
 
     protected override LlmPayload Payload(LlmRequest request, LlmSchema schema)
     {
@@ -29,12 +31,13 @@ internal abstract class ChatCompletionsClient(AppSettings settings, LlmCallLog l
         if (options.Format == StructuredOutputMode.JsonObject) body["response_format"] = new JsonObject { ["type"] = "json_object" };
         if (!options.OmitTemperature) body["temperature"] = request.Route.Temperature ?? .3;
         string? effort = request.Route.ThinkingLevel?.ToLowerInvariant();
-        AddProviderParameters(body, options.OmitEffort ? null : effort);
+        bool webSearch = request.WebSearch && SupportsWebSearch;
+        AddProviderParameters(body, options.OmitEffort ? null : effort, webSearch);
         List<string> adjustments = [];
         if (options.OmitTemperature) adjustments.Add("temperature");
         if (options.OmitEffort && effort != null) adjustments.Add("reasoning_effort");
         if (options.CompletionTokens) adjustments.Add("max_tokens → max_completion_tokens");
-        return new(body, options.Format, adjustments.ToArray());
+        return new(body, options.Format, adjustments.ToArray(), webSearch ? LlmCallLog.WebSearchOn : null);
     }
 
     protected override LlmCompletion Parse(JsonObject body)
@@ -47,7 +50,8 @@ internal abstract class ChatCompletionsClient(AppSettings settings, LlmCallLog l
         string content = (string?)choice?["message"]?["content"] ?? "";
         return new(content, (string?)body["model"], (string?)choice?["finish_reason"],
             usage == null ? null : new((long?)usage["prompt_tokens"] ?? 0, Math.Max(0, completion - thoughts), thoughts, cached),
-            ReportedCost(usage), PromptBlocked: choice?["message"]?["refusal"] != null);
+            ReportedCost(usage), PromptBlocked: choice?["message"]?["refusal"] != null,
+            SearchQueries: usage == null ? null : ReportedSearchQueries(usage));
     }
 
     // 只取一个完整 JSON 值，尊重 JSON 字符串里的括号、围栏和 <think> 字面文本。

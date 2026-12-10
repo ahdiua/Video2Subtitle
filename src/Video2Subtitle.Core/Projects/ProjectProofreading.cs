@@ -14,6 +14,7 @@ public sealed record ProofreadResult(Cue[] Cues, int Batches, int Fixes, int Dis
 public sealed class ProjectProofreading(ProjectStore store, AppSettings settings, ILlmClient? client = null)
 {
     internal Action<int, int>? BatchProgress { get; init; }
+    internal bool? AnalyzeWebSearch { get; init; }
     internal Func<string> LoadPrompt { get; init; } = () => TranslationText.Prompt("proofread");
 
     internal static string InputHash(string template, LlmRoute route, string segmentHash, string sourceLanguage) =>
@@ -53,7 +54,8 @@ public sealed class ProjectProofreading(ProjectStore store, AppSettings settings
 
         correlationPrefix ??= Guid.NewGuid().ToString("N");
         var llm = client ?? new LlmRouter(settings, paths);
-        var analysis = new ProjectAnalysis(store, settings, llm) { BeforeGeneration = CheckRoute, LogProgress = logProgress };
+        var analysis = new ProjectAnalysis(store, settings, llm)
+            { BeforeGeneration = CheckRoute, LogProgress = logProgress, WebSearch = AnalyzeWebSearch };
         var bible = (await analysis.RunLockedAsync(project, paths, cues, false, false, null, budget,
             correlationPrefix, progress, null, ct)).Bible;
 

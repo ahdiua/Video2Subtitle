@@ -5,7 +5,8 @@ using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Translation;
 
-internal sealed class FilmAnalyzer(ILlmClient client, LlmRoute route, string prompt, LlmCostBudget? budget)
+internal sealed class FilmAnalyzer(ILlmClient client, LlmRoute route, string prompt, LlmCostBudget? budget,
+    string videoLabel = "", bool webSearch = false)
 {
     // 含 id、时间码和换行。常规两小时电影通常可以整片发送。
     internal const int CharacterLimit = 96_000;
@@ -47,13 +48,15 @@ internal sealed class FilmAnalyzer(ILlmClient client, LlmRoute route, string pro
 
     internal async Task<FilmBible> AnalyzeAsync(string[] parts, string correlationPrefix, CancellationToken ct)
     {
+        bool useSearch = webSearch && AnalysisContext.SupportsWebSearch(route);
+        string system = AnalysisContext.BuildSystem(prompt, useSearch);
         List<AnalysisAnswer> answers = [];
         for (int i = 0; i < parts.Length; i++)
         {
             ct.ThrowIfCancellationRequested();
             TranslationText.CheckBudget(budget, route);
-            var request = new LlmRequest(route, prompt, parts[i], 32768, LlmPurpose.Analyze,
-                $"{correlationPrefix}/analyze/{i + 1}") { Budget = budget };
+            var request = new LlmRequest(route, system, AnalysisContext.BuildUser(videoLabel, parts[i]), 32768, LlmPurpose.Analyze,
+                $"{correlationPrefix}/analyze/{i + 1}") { Budget = budget, WebSearch = useSearch };
             var result = await client.GenerateJsonAsync(request, Schema, TranslationJson.Default.AnalysisAnswer, ct);
             answers.Add(result.Value);
             PartProgress?.Invoke(i + 1, parts.Length);

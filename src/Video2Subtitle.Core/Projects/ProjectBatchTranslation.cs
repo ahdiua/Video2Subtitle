@@ -98,7 +98,7 @@ public sealed partial class ProjectTranslation
             if (fixedBible && !File.Exists(paths.Bible))
                 throw new InvalidOperationException(legacy.Length > 0 ? BatchReceiptCompatibility.Hint : Messages.TheReferenceRequiredToVerifyJobIdentityIs);
             var bible = fixedBible ? await store.ReadBibleAsync(project, ct) :
-                (await new ProjectAnalysis(store, settings, client).RunLockedAsync(project, paths, cues, false, false,
+                (await new ProjectAnalysis(store, settings, client) { WebSearch = AnalyzeWebSearch }.RunLockedAsync(project, paths, cues, false, false,
                     null, budget, correlation, progress, null, ct, logProgress)).Bible;
             bool chinese = ChineseTextReview.IsChinese(project.Options.TargetLanguage);
             bool normalize = chinese && options.NormalizeChinesePunctuation;

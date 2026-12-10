@@ -257,6 +257,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ProofreadSourceOnly { get; set; } = true;
 
+    [ObservableProperty]
+    public partial bool AnalyzeWebSearch { get; set; } = true;
+
     // ---- 断句与时间轴（动画预设） ----
     [ObservableProperty]
     public partial double SourceSoftLimit { get; set; } = 16;

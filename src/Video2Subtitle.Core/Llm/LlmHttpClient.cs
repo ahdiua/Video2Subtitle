@@ -17,8 +17,9 @@ internal sealed class LlmEndpoint(Uri uri, string token)
     public HttpRedactor Redactor { get; } = new(token);
 }
 internal sealed record LlmCompletion(string Text, string? Version, string? Finish, LlmUsage? Usage, decimal? Cost = null,
-    bool PromptBlocked = false);
-internal sealed record LlmPayload(JsonObject Body, StructuredOutputMode? Format = null, string[]? Adjustments = null);
+    bool PromptBlocked = false, int? SearchQueries = null);
+internal sealed record LlmPayload(JsonObject Body, StructuredOutputMode? Format = null, string[]? Adjustments = null,
+    string? WebSearch = null);
 
 internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, HttpClient? http) : ILlmClient
 {
@@ -33,7 +34,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
     internal LlmRegionPreferences RegionPreferences { get; init; } = LlmRegionPreferences.Shared;
     internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
     protected abstract LlmPayload Payload(LlmRequest request, LlmSchema schema);
-    protected virtual bool Adjust(LlmRoute route, LlmPayload sent, string rejection) => false;
+    protected virtual bool Adjust(LlmRoute route, LlmPayload sent, int status, string rejection) => false;
     protected abstract Task<LlmEndpoint> EndpointAsync(LlmRoute route, string location, CancellationToken ct);
     protected abstract LlmCompletion Parse(JsonObject body);
     protected virtual string JsonText(string text, LlmSchema schema) => text;
@@ -89,6 +90,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
         string? actualTier = null;
         string outcome = LlmCallLog.Failed;
         LlmCompletion? completion = null;
+        int? searchQueries = null;
         decimal? cost = null;
         TimeSpan? wait = null;
         decimal reservation = 0;
@@ -100,6 +102,8 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             if (price == null || !compatible && (price.Input <= 0 || price.Output <= 0 || !aiStudio && price.RegionalMultiplier <= 0))
                 throw new LlmBudgetException(compatible ? OpenAiEndpointSettings.MissingPrice : Messages.NoModelPriceIsAvailableToEnforceThe);
             reservation = price.Estimate(ExpectedUsage(request, payload), regional, request.Route.ServiceTier);
+            if (sent.WebSearch == LlmCallLog.WebSearchOn)
+                reservation += LlmPricing.WebSearchBudgetReserve;
             await budget.ReserveAsync(reservation, ct);
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -133,7 +137,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
             {
                 string detail = LlmCallLog.SafeBody(raw, endpoint.Redactor)?.ToString() ?? "";
                 error = UiCulture.Format(Messages.ModelHttpError, status, endpoint.Redactor.Summary(detail));
-                wait = status is 400 or 422 && Adjust(request.Route, sent, raw) ? TimeSpan.Zero :
+                wait = status is 400 or 422 && Adjust(request.Route, sent, status.Value, raw) ? TimeSpan.Zero :
                     retry.Next(status, raw, response.Headers.RetryAfter);
                 if (wait == null)
                     throw new HttpRequestException(error, null, response.StatusCode);
@@ -146,9 +150,14 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                     throw new LlmFormatException(endpoint.Redactor.Redact(raw));
                 }
 
+                searchQueries = sent.WebSearch == LlmCallLog.WebSearchOn ? completion.SearchQueries : null;
                 cost = completion.Cost;
                 if (cost == null && completion.Usage != null && price != null)
+                {
                     cost = price.Estimate(completion.Usage, regional, LlmRoute.TryParseTier(actualTier, out var tier) ? tier : request.Route.ServiceTier);
+                    if (request.Route.Provider is LlmProvider.Vertex or LlmProvider.AiStudio && searchQueries is int queries and > 0)
+                        cost += queries * LlmPricing.GeminiWebSearchCostPerQuery;
+                }
 
                 ValidateFinish(completion, endpoint.Redactor);
 
@@ -158,7 +167,7 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 return (new(value, json, completion.Usage ?? new(0, 0, 0, 0), cost,
                     total.Elapsed, request.Route.Model, completion.Version, completion.Finish, attempt)
                     { Location = loggedLocation, RetryWait = retry.TotalWait, ActualServiceTier = actualTier,
-                        StructuredOutput = sent.Format, AdjustedParameters = sent.Adjustments ?? [] }, TimeSpan.Zero);
+                        StructuredOutput = sent.Format, AdjustedParameters = sent.Adjustments ?? [], SearchQueries = searchQueries }, TimeSpan.Zero);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -201,7 +210,9 @@ internal abstract class LlmHttpClient(AppSettings settings, LlmCallLog log, Http
                 RequestedServiceTier: aiStudio ? request.Route.ServiceTier.ToString().ToLowerInvariant() : null,
                 ActualServiceTier: actualTier, StructuredOutput: sent.Format?.ToString(), AdjustedParameters: sent.Adjustments,
                 Endpoint: compatible ? request.Route.Endpoint : null,
-                Warning: sent.Adjustments?.Contains("reasoning_effort") == true ? Messages.TheEndpointRejectedReasoningEffortReasoningEffortWas : null),
+                Warning: sent.Adjustments?.Contains("reasoning_effort") == true ? Messages.TheEndpointRejectedReasoningEffortReasoningEffortWas : null,
+                WebSearch: sent.WebSearch,
+                SearchQueries: searchQueries),
                 payload, raw, endpoint.Redactor, request.CallObserver, shortReason, bestEffort: true);
         }
         return (null, wait!.Value);

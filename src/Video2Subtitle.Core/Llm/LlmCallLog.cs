@@ -25,7 +25,9 @@ internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Pr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Warning = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Billing = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationCleanup = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationCleanup = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WebSearch = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SearchQueries = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]
@@ -35,6 +37,7 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
 {
     internal const string Completed = "完成", Failed = "失败", Canceled = "取消", Retry = "重试";
     internal const string Subscription = "subscription";
+    internal const string WebSearchOn = "on", WebSearchUnsupported = "unsupported";
 
     private readonly string index = project?.Llm ?? Path.Combine(SettingsStore.AppDirectory, "logs", ProjectPaths.LlmFile);
 

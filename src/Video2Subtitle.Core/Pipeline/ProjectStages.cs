@@ -54,11 +54,14 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     options.Preset, false, SplitFormat.Ids, force, ct, routeOverride: options.Split, budget: run.Budget, correlationPrefix: run.Correlation);
                 return new(split.Skipped);
             case StageName.Analyze:
-                var analysis = await new ProjectAnalysis(store, settings, Llm) { PartProgress = Count, LogProgress = run.LogProgress }.RunAsync(video,
-                    force, budget: run.Budget, correlationPrefix: run.Correlation, ct: ct);
+                var analysis = await new ProjectAnalysis(store, settings, Llm)
+                {
+                    PartProgress = Count, LogProgress = run.LogProgress, WebSearch = options.AnalyzeWebSearch
+                }.RunAsync(video, force, budget: run.Budget, correlationPrefix: run.Correlation, ct: ct);
                 return new(analysis.Skipped);
             case StageName.Translate:
-                var service = TranslationService ?? new ProjectTranslation(store, settings, Llm) { BatchProgress = Count };
+                var service = TranslationService ?? new ProjectTranslation(store, settings, Llm)
+                    { BatchProgress = Count, AnalyzeWebSearch = options.AnalyzeWebSearch };
                 if (run.Mode == TranslationMode.Batch)
                 {
                     var file = ProjectStore.SourceFile(video);
@@ -82,7 +85,8 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 Translated(translation.Cues, translation.Skipped);
                 return new(translation.Skipped);
             case StageName.Proofread:
-                var proofread = await new ProjectProofreading(store, settings, Llm) { BatchProgress = Count }.RunAsync(video,
+                var proofread = await new ProjectProofreading(store, settings, Llm)
+                    { BatchProgress = Count, AnalyzeWebSearch = options.AnalyzeWebSearch }.RunAsync(video,
                     force, budget: run.Budget, correlationPrefix: run.Correlation, progress: Log, ct: ct, logProgress: run.LogProgress);
                 Translated(proofread.Cues, proofread.Skipped);
                 return new(proofread.Skipped);

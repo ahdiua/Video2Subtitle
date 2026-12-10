@@ -26,12 +26,12 @@ internal sealed class OpenAiCompatibleClient(AppSettings settings, LlmCallLog lo
         return Endpoint.StructuredOutput == StructuredOutputMode.Auto ? saved : saved with { Format = Endpoint.StructuredOutput };
     }
 
-    protected override void AddProviderParameters(JsonObject body, string? effort)
+    protected override void AddProviderParameters(JsonObject body, string? effort, bool webSearch)
     {
         if (effort != null) body["reasoning_effort"] = effort;
     }
 
-    protected override bool Adjust(LlmRoute route, LlmPayload sent, string rejection)
+    protected override bool Adjust(LlmRoute route, LlmPayload sent, int status, string rejection)
     {
         var (param, message, code) = ErrorFields(rejection);
         bool Rejected(string name)

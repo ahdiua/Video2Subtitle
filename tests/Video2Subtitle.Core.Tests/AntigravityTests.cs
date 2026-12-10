@@ -65,7 +65,7 @@ public sealed class AntigravityTests : IDisposable
     private Task<LlmResult<JsonElement>> Generate(IProcessRunner fake, AppSettings? config = null, LlmRoute? route = null,
         LlmCostBudget? budget = null, CancellationToken? ct = null, Action<LlmAttempt, bool, string?>? observer = null)
     {
-        var client = new LlmRouter(config ?? settings, Paths, http: null, budget, fake);
+        var client = new LlmRouter(config ?? settings, Paths, http: null, budget, fake, Path.Combine(directory.FullName, "agy-data"));
         var request = new LlmRequest(route ?? Route, "请翻译字幕。", "1. 月が出た。\n次の行。", 24, LlmPurpose.Translate, "run/translate/0")
             { Budget = budget, CallObserver = observer };
         return client.GenerateJsonAsync(request, LlmSchema.TranslationItems, LlmTestJson.Default.JsonElement, ct ?? Ct);

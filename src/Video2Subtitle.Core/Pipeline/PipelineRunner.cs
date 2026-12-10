@@ -21,6 +21,8 @@ public sealed record PipelineOptions(Preset? Preset = null, string? SourceLangua
     public bool FullContext { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Proofread { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AnalyzeWebSearch { get; init; }
 }
 public enum PipelineEvent { Started, Progress, Ended, Log }
 public enum PipelineSignal { None, Transcribing, CloudProcessing, WaitingForCloud, Canceled, Failed }

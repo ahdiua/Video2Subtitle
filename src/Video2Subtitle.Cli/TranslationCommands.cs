@@ -17,7 +17,8 @@ internal static class TranslationCommands
         (CueFlags.Edited, "已编辑"), (CueFlags.NeedsReview, "待复核")
     ];
 
-    internal static Command Analyze() => Create(analyze: true);
+    internal static Command Analyze(SettingsStore? settingsStore = null, ILlmClient? client = null) =>
+        Create(analyze: true, settingsStore, client);
     internal static Command Retranslate()
     {
         var video = new Argument<string>("video");
@@ -150,9 +151,21 @@ internal static class TranslationCommands
         var modes = new TranslationModeOptions("通过 Vertex batch prediction 翻译，按 batch 价格估算", "强制实时翻译，与 --batch、--full-context 互斥");
         var resume = new Option<bool>("--resume-missing") { Description = "批量模式下继承失败任务结果与费用，只续译缺项，与 --force 互斥" };
         var noWait = new Option<bool>("--no-wait") { Description = "提交 batch 后退出，下次运行 --batch 接回任务" };
+        var webSearch = new Option<bool>("--web-search") { Description = "分析时联网查证人名和术语的译名（默认按设置）" };
+        var noWebSearch = new Option<bool>("--no-web-search") { Description = "分析时不联网查证" };
         var command = new Command(analyze ? "analyze" : "translate", analyze ? "分析整片字幕，生成人物与术语参考" : "结合全片参考翻译字幕")
             { video, force, dump, maxCost };
-        if (!analyze) { command.Add(route); modes.AddTo(command); command.Add(resume); command.Add(noWait); }
+        if (analyze)
+        {
+            command.Add(webSearch);
+            command.Add(noWebSearch);
+            command.Validators.Add(result =>
+            {
+                if (result.GetValue(webSearch) && result.GetValue(noWebSearch))
+                    result.AddError("--web-search 和 --no-web-search 互斥，请只指定一个。");
+            });
+        }
+        else { command.Add(route); modes.AddTo(command); command.Add(resume); command.Add(noWait); }
         command.SetAction(async (r, ct) =>
         {
             var timer = Stopwatch.StartNew();
@@ -178,7 +191,8 @@ internal static class TranslationCommands
                 Cue[] cues;
                 if (analyze)
                 {
-                    var result = await new ProjectAnalysis(store, settings) { LogProgress = logProgress }.RunAsync(source, r.GetValue(force),
+                    bool? search = r.GetValue(webSearch) ? true : r.GetValue(noWebSearch) ? false : null;
+                    var result = await new ProjectAnalysis(store, settings, client) { LogProgress = logProgress, WebSearch = search }.RunAsync(source, r.GetValue(force),
                         budget: budget, correlationPrefix: prefix, ct: ct);
                     cues = result.Cues;
                     Console.WriteLine(result.ManuallyEdited ? "已保留人工编辑的全片参考。" : result.Skipped ? "命中分析缓存。" : "全片分析完成。");

@@ -20,6 +20,13 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         {"toolPermission":"strict","permissions":{"deny":["command(*)","write_file(*)","read_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}
         """;
 
+    private const string WebSearchToolSettings = """
+        {"toolPermission":"strict","permissions":{"allow":["read_url(*)"],"deny":["command(*)","write_file(*)","read_file(*)","execute_url(*)","download_url(*)","mcp(*)"]}}
+        """;
+
+    internal string AgyDataDirectory { get; init; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity-cli");
+
     public async Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -33,7 +40,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         var retry = new LlmRetryPlan(route.Provider, settings.Vertex, antigravity: options);
         string payload = new JsonObject
         {
-            ["event"] = "user", ["message"] = new JsonObject { ["content"] = Prompt(request.System, request.User) }
+            ["event"] = "user", ["message"] = new JsonObject { ["content"] = Prompt(request.System, request.User, request.WebSearch) }
         }.ToJsonString(LogJson.Options);
         for (int attempt = 1; ; attempt++)
         {
@@ -50,8 +57,11 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
     internal const string Preamble =
         "Call the finish tool once with the final result matching the supplied JSON schema. Do not use any other tools.\n\n";
 
-    private static string Prompt(string system, string user) =>
-        Preamble +
+    internal const string WebSearchPreamble =
+        "You may call search_web (and read_url_content if needed) to verify names. When done, call the finish tool once with the final result matching the supplied JSON schema. Do not use any other tools.\n\n";
+
+    private static string Prompt(string system, string user, bool webSearch) =>
+        (webSearch ? WebSearchPreamble : Preamble) +
         "[INSTRUCTIONS]\n" + system + "\n\n[INPUT]\n" + user;
 
     private async Task<(LlmResult<T>? Result, TimeSpan Delay)> RunAttemptAsync<T>(string executable, LlmRoute route,
@@ -75,7 +85,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             string schemaFile = Path.Combine(directory.FullName, "schema.json");
             await File.WriteAllTextAsync(schemaFile, schema.StrictJsonSchema().ToJsonString(), ct);
             List<string> arguments = ["--input-format", "stream-json", "--output-format", "stream-json",
-                "--settings", ToolSettings, "--json-schema", schemaFile, "--model", route.Model];
+                "--settings", request.WebSearch ? WebSearchToolSettings : ToolSettings, "--json-schema", schemaFile, "--model", route.Model];
             if (route.ThinkingLevel is { } effort) arguments.AddRange(["--effort", effort.ToLowerInvariant()]);
             int seconds = settings.Antigravity.TimeoutSeconds;
             arguments.AddRange(["--disable-slash-commands", "--print-timeout", seconds.ToString(CultureInfo.InvariantCulture) + "s"]);
@@ -120,7 +130,8 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
                 throw new LlmFormatException(HttpRedactor.Empty.Redact(response));
             }
             string rawText = JsonNode.Parse(json)?.ToJsonString(LogJson.Options) ?? "null";
-            completion = new(value, rawText, usage ?? new(0, 0, 0, 0), 0m, timer.Elapsed, output.Model ?? route.Model, null, status, attempt);
+            completion = new(value, rawText, usage ?? new(0, 0, 0, 0), 0m, timer.Elapsed, output.Model ?? route.Model, null, status, attempt)
+                { SearchQueries = request.WebSearch ? output.SearchQueries : null };
             outcome = LlmCallLog.Completed;
         }
         catch (Exception ex)
@@ -138,7 +149,9 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             await log.AppendAsync(new(started, request.Purpose.ToString().ToLowerInvariant(), "antigravity", route.Model, null,
                 route.ThinkingLevel, request.CorrelationId, attempt, null, latencyMs, usage, 0m, status, outcome, error, null, null,
                 (long)(delay?.TotalMilliseconds ?? 0), null, Billing: LlmCallLog.Subscription, ConversationId: output.ConversationId,
-                ConversationCleanup: cleanup.ToString().ToLowerInvariant()), payload,
+                ConversationCleanup: cleanup.ToString().ToLowerInvariant(),
+                WebSearch: request.WebSearch ? LlmCallLog.WebSearchOn : null,
+                SearchQueries: request.WebSearch ? output.SearchQueries : null), payload,
                 output.Result.ValueKind == JsonValueKind.Undefined ? null : output.Result.GetRawText(),
                 HttpRedactor.Empty, request.CallObserver, shortReason, bestEffort: true);
         }
@@ -154,11 +167,26 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             var command = AntigravityCli.Request(executable, workspace, ["conversations", "clean", "--yes", id], TimeSpan.FromSeconds(10), settings.Proxy);
             var result = await process.RunAsync(command, CancellationToken.None);
             if (result.ExitCode == 0 && result.StandardOutput.Contains("Deleted 1 conversation", StringComparison.OrdinalIgnoreCase))
+            {
+                DeleteBrainDirectory(id);
                 return ConversationCleanup.Deleted;
+            }
         }
         catch (Exception) { /* 清理只记结果，保留本次调用原有的返回值或异常。 */ }
         return ConversationCleanup.Failed;
     }
+
+    private void DeleteBrainDirectory(string id)
+    {
+        if (string.IsNullOrWhiteSpace(AgyDataDirectory) || !IsGuidId(id)) return;
+        string brain = Path.Combine(AgyDataDirectory, "brain", id);
+        if (!Directory.Exists(brain)) return;
+        try { Directory.Delete(brain, recursive: true); }
+        catch (Exception) { /* 删除残留目录失败不影响清理结果和调用返回值。 */ }
+    }
+
+    private static bool IsGuidId(string id) =>
+        id.Length > 0 && id.All(c => char.IsAsciiHexDigit(c) || c == '-') && Guid.TryParse(id, out _);
 
     private static Exception ClassifyResult(string status, string error)
     {
@@ -199,6 +227,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         public bool HasResult { get; private set; }
         public JsonElement Result { get; private set; }
         public string? ConversationId { get; private set; }
+        public int SearchQueries { get; private set; }
 
         internal void ReadLine(string line)
         {
@@ -214,6 +243,11 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
                         Model = Nonempty(init.Text("model")) ?? Model;
                         initId = Nonempty(id) ?? Nonempty(init.Text("conversation_id")) ?? initId;
                         ConversationId ??= initId;
+                        break;
+                    case "step_update":
+                        var update = root.Field("step_update");
+                        if (update.Text("step_type") == "tool" && update.Text("tool_name") == "search_web" && update.Text("state") == "DONE")
+                            SearchQueries++;
                         break;
                     case "result":
                         HasResult = true;
