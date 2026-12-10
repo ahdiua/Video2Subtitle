@@ -50,8 +50,8 @@ public sealed class WorkspaceSettings(SettingsStore? store, AppSettings initial)
             }
             if (provider == LlmProvider.Antigravity && !File.Exists(new ToolLocator(settings).Find("agy")))
                 return (Messages.AntigravityNotFound, PipelineFailure.None);
-            if (provider == LlmProvider.ClaudeCode && !File.Exists(new ToolLocator(settings).Find("claude")))
-                return (Messages.ClaudeCodeNotFound, PipelineFailure.None);
+            if (provider == LlmProvider.ClaudeCode && !Llm.ClaudeCodeCli.Usable(new ToolLocator(settings).Find("claude"), out string problem))
+                return (problem, PipelineFailure.None);
         }
         return ("", PipelineFailure.None);
     }

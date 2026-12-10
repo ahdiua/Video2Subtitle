@@ -107,6 +107,11 @@ public sealed class ChunkTests
             // 全片都没有人声时不信任 VAD，全部发送。
             var silent = await RunAsync("silent", Vad(400000));
             Assert.Equal((2, 2), (silent.Calls, silent.Tokens));
+
+            // 已有缓存（付过费的结果）时照用，不按 VAD 丢弃
+            var reused = await RunAsync("silent", Vad(400000, new SpeechInterval(1000, 290000)));
+            Assert.Equal((0, 2), (reused.Calls, reused.Tokens));
+            Assert.DoesNotContain("无人声", reused.Log);
         }
         finally { dir.Delete(true); }
     }

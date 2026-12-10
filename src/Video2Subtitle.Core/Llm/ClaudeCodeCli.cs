@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Settings;
@@ -25,6 +26,15 @@ internal static class ClaudeCodeCli
     // CLAUDECODE、CLAUDE_PID、CLAUDE_CODE_* 是外层 Claude Code 会话的标记和覆盖项。
     // 保留无头环境登录用的 CLAUDE_CODE_OAUTH_TOKEN 和 Windows 上的 Git Bash 路径。
     private static readonly string[] KeptVariables = ["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_GIT_BASH_PATH"];
+
+    /// <summary>找到的 claude 能否使用；不能时 error 为原因。</summary>
+    // npm 版在 Windows 上只有 claude.cmd 等脚本，经 cmd.exe 转发会改写含引号的参数（如 --json-schema），不支持
+    internal static bool Usable([NotNullWhen(true)] string? path, out string error)
+    {
+        error = !File.Exists(path) ? Messages.ClaudeCodeNotFound
+            : Path.GetExtension(path).ToLowerInvariant() is ".cmd" or ".bat" or ".ps1" ? Messages.ClaudeCodeScriptUnsupported : "";
+        return error.Length == 0;
+    }
 
     internal static ProcessRequest Request(string executable, string workspace, IReadOnlyList<string> arguments, TimeSpan timeout,
         ProxySettings proxy, IEnumerable<string>? inherited = null, int? maxOutputTokens = null) =>

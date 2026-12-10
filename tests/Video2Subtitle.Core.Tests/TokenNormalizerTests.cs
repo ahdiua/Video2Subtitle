@@ -74,8 +74,9 @@ public sealed class TokenNormalizerTests
         Assert.Equal(0.00025m, silent.Usage?.Cost);
         Assert.Empty(TokenNormalizer.Normalize(silent, 590175));
 
+        // 只放宽「text 为空且省略 words」：有文字却缺 words 仍是格式错误，words 为空数组照旧接受
         Assert.Throws<System.Text.Json.JsonException>(() => SttResponse.Parse("""{"text":"こんにちは","segments":[{"start":0,"end":2}]}"""));
-        Assert.Throws<System.Text.Json.JsonException>(() => SttResponse.Parse("""{"text":"こんにちは","words":[],"segments":[{"start":0,"end":2}]}"""));
+        Assert.Empty(SttResponse.Parse("""{"text":"♪","words":[],"segments":[{"start":0,"end":2}]}""").Words);
         Assert.Empty(SttResponse.Parse("""{"text":"","words":null,"segments":[]}""").Words);
         Assert.Throws<System.Text.Json.JsonException>(() => SttResponse.Parse("""{"text":"","words":[]}"""));
     }

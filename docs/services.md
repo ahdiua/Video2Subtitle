@@ -155,11 +155,11 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 用自己的 Claude 订阅（Pro、Max 等）额度，不按次付费。每次请求在本机启动一次官方 Claude Code（`claude`）的无头模式（`claude -p`），不需要密钥。
 
-- 先安装 Claude Code，在终端运行 `claude`，用 `/login` 登录 Claude 订阅账号。官方安装脚本装在 `~/.local/bin`；不在 PATH 里也不在这个位置时，在卡片里填 `claude` 程序的路径。
+- 先用官方安装脚本安装 Claude Code，在终端运行 `claude`，用 `/login` 登录 Claude 订阅账号。官方安装脚本装在 `~/.local/bin`；不在 PATH 里也不在这个位置时，在卡片里填 `claude` 程序的路径。Windows 上用 npm 安装的 Claude Code 只有 `claude.cmd` 等脚本，经 `cmd.exe` 转发会改坏参数，不支持。
 - 服务商选 Claude Code，模型填别名 `sonnet`、`opus`、`haiku`、`fable`，或完整的模型 ID（如 `claude-opus-5-5`）。命令行 `v2s llm models --provider claudecode` 能列出可用的名字，不消耗额度。思考强度可选 LOW、MEDIUM、HIGH、XHIGH、MAX，或者不发送（用 Claude Code 的默认值）。
 - **断句用 sonnet LOW，不要用 haiku**：Claude Code 无法关闭思考，haiku 在断句上思考量很大，LOW 时同一组台词也要想 1 万多 token，常常超出断句的输出上限而失败（失败的组改用规则断句），反而更慢、更费额度。sonnet LOW 每次约 10 秒、输出约 1 千 token。
 - 卡片里的「检查」读取登录方式和订阅档，不消耗额度。本次运行发过请求以后，还会显示最近一次请求时 5 小时和 7 天额度的占用比例和重置时间；处理时的运行日志每次请求也会显示。
-- **只用订阅额度**：每次运行前先查一次登录方式，不是 Claude 订阅登录（例如 Console 账号、API key、Bedrock 或 Vertex）就直接报错，不会悄悄按量计费。为此不会把 `ANTHROPIC_*` 环境变量传给 claude（无头模式下 `ANTHROPIC_API_KEY` 总是优先于订阅登录）。用 `claude setup-token` 生成、放在 `CLAUDE_CODE_OAUTH_TOKEN` 里的订阅令牌可以用。
+- **只用订阅额度**：每次运行前先查一次登录方式，不是 Claude 订阅登录（例如 Console 账号、API key、Bedrock 或 Vertex）就直接报错，不会悄悄按量计费。为此不会把 `ANTHROPIC_*` 环境变量传给 claude（无头模式下 `ANTHROPIC_API_KEY` 总是优先于订阅登录）。用 `claude setup-token` 生成、放在 `CLAUDE_CODE_OAUTH_TOKEN` 里的订阅令牌可以用。运行中如果发现 claude 实际按 API key 计费（例如中途换了登录），会在调用模型之前结束这次请求并报错，重新检查登录。
 - **额度和你平时用 Claude Code 写代码是同一份**。整集翻译会明显占用 5 小时额度，额度用完时那一批直接报错并写明重置时间，重新运行会接着翻；不会在程序里干等几个小时。
 - **开销小、有缓存**：整段系统提示换成翻译提示，只开放交结果用的 `StructuredOutput` 工具，每次请求的固定开销约 1 千 token。Claude 的提示缓存跨请求有效：同一集后面的批次，系统提示（含全片参考）按缓存读取。
 - **不受你的 Claude Code 配置影响**：不加载用户和项目设置（`--setting-sources ""`），所以你的钩子、插件、MCP 服务器和全局 `CLAUDE.md` 都不会进入翻译请求；工作目录是空的临时目录；不保存会话（`--no-session-persistence`），没有要清理的东西。

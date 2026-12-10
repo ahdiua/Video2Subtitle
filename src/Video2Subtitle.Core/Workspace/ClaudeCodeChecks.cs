@@ -24,7 +24,7 @@ public static partial class SettingsChecks
     {
         ct.ThrowIfCancellationRequested();
         string? path = new ToolLocator(settings).Find("claude");
-        if (!File.Exists(path)) return new(false, null, Messages.ClaudeCodeNotFound);
+        if (!ClaudeCodeCli.Usable(path, out string problem)) return new(false, null, problem);
         try
         {
             var auth = await ClaudeCodeCli.ReadAuthAsync(path, settings.Proxy, runner, ct);
@@ -56,7 +56,7 @@ public static partial class SettingsChecks
     {
         ct.ThrowIfCancellationRequested();
         string? path = new ToolLocator(settings).Find("claude");
-        if (!File.Exists(path)) return new(false, Messages.ClaudeCodeNotFound, []);
+        if (!ClaudeCodeCli.Usable(path, out string problem)) return new(false, problem, []);
         var directory = Directory.CreateTempSubdirectory("v2s-claude-check-");
         try
         {

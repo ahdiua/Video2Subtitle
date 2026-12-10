@@ -281,13 +281,50 @@ public sealed class ClaudeCodeTests : IDisposable
     }
 
     [Fact]
-    public async Task NonSubscriptionKeySourceIsChargedAtTheEstimatedPrice()
+    public async Task ApiKeyBillingAfterTheLoginCheckStopsTheRunAndRecordsTheCost()
     {
         var fake = Fake(_ => Output(Init.Replace("\"none\"", "\"ANTHROPIC_API_KEY\""), StructuredCall, Success));
-        var result = await Generate(fake);
-        Assert.Equal(0.0123m, result.Cost);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(fake));
+        Assert.Equal(PipelineFailure.ClaudeCodeLogin, PipelineErrors.Classify(error));
+        Assert.Contains("ANTHROPIC_API_KEY", error.Message);
         using var entry = JsonDocument.Parse(Assert.Single(await File.ReadAllLinesAsync(Paths.Llm, Ct)));
+        Assert.Equal(0.0123m, entry.RootElement.GetProperty("cost").GetDecimal());
+        Assert.Equal(LlmCallLog.Failed, entry.RootElement.GetProperty("result").GetString());
         Assert.False(entry.RootElement.TryGetProperty("billing", out _));
+
+        // 登录缓存已清掉，下一个请求重新检查
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(fake));
+        Assert.Equal(2, fake.Calls.Count(IsAuth));
+    }
+
+    [Fact]
+    public async Task ApiKeyBillingSeenAtInitEndsClaudeBeforeTheModelCall()
+    {
+        string paidInit = Init.Replace("\"none\"", "\"ANTHROPIC_API_KEY\"");
+        var fake = new FakeProcess(async (request, ct) =>
+        {
+            if (IsAuth(request)) return new(0, LoggedIn, "");
+            request.OnOutput!(paidInit);
+            await Task.Delay(Timeout.Infinite, ct);
+            return Output(paidInit, StructuredCall, Success);
+        });
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(fake));
+        Assert.Equal(PipelineFailure.ClaudeCodeLogin, PipelineErrors.Classify(error));
+        using var entry = JsonDocument.Parse(Assert.Single(await File.ReadAllLinesAsync(Paths.Llm, Ct)));
+        Assert.Equal(0m, entry.RootElement.GetProperty("cost").GetDecimal());
+    }
+
+    [Fact]
+    public async Task ConcurrentRequestsShareOneLoginCheck()
+    {
+        var fake = new FakeProcess(async (request, ct) =>
+        {
+            if (!IsAuth(request)) return Output(Init, StructuredCall, Success);
+            await Task.Delay(200, ct);
+            return new(0, LoggedIn, "");
+        });
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Generate(fake)));
+        Assert.Equal(1, fake.Calls.Count(IsAuth));
     }
 
     [Fact]
@@ -407,6 +444,24 @@ public sealed class ClaudeCodeTests : IDisposable
         Assert.Equal(Messages.ClaudeCodeNotFound, message);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(Fake(_ => throw new InvalidOperationException()), missing));
         Assert.Equal(Messages.ClaudeCodeNotFound, error.Message);
+    }
+
+    [Theory]
+    [InlineData("claude.cmd")]
+    [InlineData("CLAUDE.BAT")]
+    [InlineData("claude.ps1")]
+    public async Task ScriptShimsAreRejectedBeforeStartingClaude(string name)
+    {
+        string script = Path.Combine(directory.FullName, name);
+        File.WriteAllBytes(script, []);
+        var shim = new AppSettings { ClaudeCode = new() { ClaudePath = script }, Translate = Route };
+        var (message, _) = WorkspaceSettings.KeyErrorFor(shim, new ProjectOptions { Translate = Route }, new RunPlan([StageName.Translate], false));
+        Assert.Equal(Messages.ClaudeCodeScriptUnsupported, message);
+        var fake = Fake(_ => throw new InvalidOperationException("不应启动脚本"));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(fake, shim));
+        Assert.Equal(Messages.ClaudeCodeScriptUnsupported, error.Message);
+        Assert.Equal(Messages.ClaudeCodeScriptUnsupported, (await SettingsChecks.ClaudeCodeStatusAsync(shim, fake, Ct)).Message);
+        Assert.Empty(fake.Calls);
     }
 
     [Fact]

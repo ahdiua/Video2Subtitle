@@ -21,7 +21,7 @@ public sealed record SttResponse
         // 整块没有人声（如片尾只有音乐）时，服务返回空 text 并省略 words；源生成器对缺失的 init 属性给 null。
         if (response is { Words: null } && string.IsNullOrWhiteSpace(response.Text)) response = response with { Words = [] };
         if (response is not { Words: not null, Segments: not null } || response.Words.Any(w => w?.Word is null) ||
-            response.Segments.Any(s => s is null) || response.Words.Length == 0 && !string.IsNullOrWhiteSpace(response.Text))
+            response.Segments.Any(s => s is null))
             throw new JsonException(Messages.TheSpeechResponseIsMissingWordsOrTimestamps);
         return response;
     }

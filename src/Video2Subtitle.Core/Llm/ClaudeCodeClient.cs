@@ -32,7 +32,8 @@ internal sealed class ClaudeCodeClient(AppSettings settings, LlmCallLog log, IPr
     // 一次正常的结构化输出占 2 轮（调用工具、收到结果），校验不过会再来；联网查证另需若干轮
     private const int MaxTurns = 8, WebSearchMaxTurns = 24;
     private static readonly TimeSpan LoginCheckInterval = TimeSpan.FromMinutes(10);
-    private static readonly ConcurrentDictionary<string, DateTimeOffset> VerifiedLogins = new(StringComparer.Ordinal);
+    // 每个程序一份登录检查：并发请求共享同一次检查，成功后 10 分钟内不再查
+    private static readonly ConcurrentDictionary<string, Lazy<Task<DateTimeOffset>>> LoginChecks = new(StringComparer.Ordinal);
 
     /// <summary>本进程最近一次调用报告的订阅额度占用，供设置页显示。</summary>
     internal static SubscriptionQuota[]? LastQuota { get; private set; }
@@ -47,7 +48,7 @@ internal sealed class ClaudeCodeClient(AppSettings settings, LlmCallLog log, IPr
         var options = settings.ClaudeCode;
         SettingsLimits.ValidateClaudeCode(options);
         string? executable = new ToolLocator(settings).Find("claude");
-        if (!File.Exists(executable)) throw new InvalidOperationException(Messages.ClaudeCodeNotFound);
+        if (!ClaudeCodeCli.Usable(executable, out string problem)) throw new InvalidOperationException(problem);
         await EnsureSubscriptionAsync(executable, ct);
 
         var timer = Stopwatch.StartNew();
@@ -68,27 +69,44 @@ internal sealed class ClaudeCodeClient(AppSettings settings, LlmCallLog log, IPr
     // 只用订阅额度：API key、Console 账号或第三方云的登录会按量计费，又不受费用上限约束，直接拒绝。
     private async Task EnsureSubscriptionAsync(string executable, CancellationToken ct)
     {
-        if (VerifiedLogins.TryGetValue(executable, out var checkedAt) && DateTimeOffset.UtcNow - checkedAt < LoginCheckInterval) return;
+        while (true)
+        {
+            var check = LoginChecks.GetOrAdd(executable, path => new(() => CheckSubscriptionAsync(path)));
+            DateTimeOffset verifiedAt;
+            // 检查自带 30 秒超时，不随单个请求取消；失败时移除，下一个请求重新检查
+            try { verifiedAt = await check.Value.WaitAsync(ct); }
+            catch when (!ct.IsCancellationRequested)
+            {
+                LoginChecks.TryRemove(new(executable, check));
+                throw;
+            }
+            if (DateTimeOffset.UtcNow - verifiedAt < LoginCheckInterval) return;
+            LoginChecks.TryRemove(new(executable, check));
+        }
+    }
+
+    private async Task<DateTimeOffset> CheckSubscriptionAsync(string executable)
+    {
         ClaudeCodeAuth auth;
-        try { auth = await ClaudeCodeCli.ReadAuthAsync(executable, settings.Proxy, process, ct); }
+        try { auth = await ClaudeCodeCli.ReadAuthAsync(executable, settings.Proxy, process, CancellationToken.None); }
         catch (Win32Exception ex)
         {
             throw new InvalidOperationException(UiCulture.Format(Messages.ClaudeCodeStartFailed, HttpRedactor.Empty.Summary(ex.Message)));
         }
         catch (Exception ex) when (ex is JsonException or IOException or TimeoutException)
         {
-            ct.ThrowIfCancellationRequested();
             throw new InvalidOperationException(UiCulture.Format(Messages.ClaudeCodeAuthCheckFailed, HttpRedactor.Empty.Summary(ex.Message)));
         }
         if (!auth.LoggedIn) throw LoginRequired();
-        if (!auth.IsSubscription)
-            throw new InvalidOperationException(UiCulture.Format(Messages.ClaudeCodeNotSubscription, auth.Method))
-                .WithFailure(PipelineFailure.ClaudeCodeLogin);
-        VerifiedLogins[executable] = DateTimeOffset.UtcNow;
+        if (!auth.IsSubscription) throw NotSubscription(auth.Method);
+        return DateTimeOffset.UtcNow;
     }
 
     private static Exception LoginRequired() =>
         new InvalidOperationException(Messages.ClaudeCodeLoginRequired).WithFailure(PipelineFailure.ClaudeCodeLogin);
+
+    private static Exception NotSubscription(string method) =>
+        new InvalidOperationException(UiCulture.Format(Messages.ClaudeCodeNotSubscription, method)).WithFailure(PipelineFailure.ClaudeCodeLogin);
 
     // 返回结果表示成功；结果为空时按返回的时长等待后重试（额度未用完的 429）；其余情况抛出。
     private async Task<(LlmResult<T>? Result, TimeSpan Delay)> RunAttemptAsync<T>(string executable, LlmRoute route,
@@ -118,19 +136,29 @@ internal sealed class ClaudeCodeClient(AppSettings settings, LlmCallLog log, IPr
             arguments.AddRange(["--max-turns", (request.WebSearch ? WebSearchMaxTurns : MaxTurns).ToString(CultureInfo.InvariantCulture),
                 "--system-prompt-file", systemFile, "--json-schema", schema.StrictJsonSchema().ToJsonString(), "--model", route.Model]);
             if (route.ThinkingLevel is { } effort) arguments.AddRange(["--effort", effort.ToLowerInvariant()]);
+            // init 事件在调用模型之前输出：发现按 API key 计费就立即结束进程，不让这次请求产生费用
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var command = ClaudeCodeCli.Request(executable, workspace, arguments, TimeSpan.FromSeconds(options.TimeoutSeconds), settings.Proxy,
-                maxOutputTokens: request.MaxOutputTokens) with { StandardInput = payload + "\n", OnOutput = output.ReadLine, CollectOutput = false };
-            ProcessResult result;
-            try { result = await process.RunAsync(command, ct); }
+                maxOutputTokens: request.MaxOutputTokens) with
+            {
+                StandardInput = payload + "\n", CollectOutput = false,
+                OnOutput = line =>
+                {
+                    output.ReadLine(line);
+                    if (output.PaidLogin && !stop.IsCancellationRequested) _ = stop.CancelAsync();
+                }
+            };
+            ProcessResult? result = null;
+            try { result = await process.RunAsync(command, stop.Token); }
             catch (Win32Exception ex)
             {
                 throw new InvalidOperationException(UiCulture.Format(Messages.ClaudeCodeStartFailed, HttpRedactor.Empty.Summary(ex.Message)));
             }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && output.PaidLogin) { }
             ct.ThrowIfCancellationRequested();
             if (output.Quota != null) LastQuota = output.Quota;
             var final = output.Result;
-            // 环境和登录检查之后仍不是订阅时，按 claude 估算的标价记账，不冒充免费
-            paid = output.ApiKeySource is { Length: > 0 } source && source != "none";
+            paid = output.PaidLogin;
             if (output.HasResult)
             {
                 if (final.Field("usage") is { ValueKind: JsonValueKind.Object } tokens) usage = ReadUsage(tokens);
@@ -138,7 +166,13 @@ internal sealed class ClaudeCodeClient(AppSettings settings, LlmCallLog log, IPr
                     cost = amount;
                 finish = final.Text("terminal_reason") ?? final.Text("stop_reason");
             }
-            if (Failure(output, result) is { } failure)
+            // 登录检查之后 claude 实际仍按 API key 计费（例如中途换了登录）：已产生的费用照记，停止运行并重新检查登录
+            if (paid)
+            {
+                LoginChecks.TryRemove(executable, out _);
+                throw NotSubscription(output.ApiKeySource!);
+            }
+            if (Failure(output, result!) is { } failure)
             {
                 // 额度用完要等到窗口重置（可能几小时），不在这里等
                 if (failure is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } && output.Rejected == null &&
@@ -245,6 +279,8 @@ internal sealed class ClaudeCodeClient(AppSettings settings, LlmCallLog log, IPr
     {
         public string? Model { get; private set; }
         public string? ApiKeySource { get; private set; }
+        // 订阅登录时 init 的 apiKeySource 为 none，其他值表示按 API key 计费
+        public bool PaidLogin => ApiKeySource is { Length: > 0 } source && source != "none";
         public bool HasResult { get; private set; }
         public JsonElement Result { get; private set; }
         public int SearchQueries { get; private set; }

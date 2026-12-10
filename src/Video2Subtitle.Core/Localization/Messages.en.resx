@@ -1500,6 +1500,9 @@
   <data name="ClaudeCodeSettingInvalid" xml:space="preserve">
     <value>Claude Code setting {0}. {1}</value>
   </data>
+  <data name="ClaudeCodeScriptUnsupported" xml:space="preserve">
+    <value>claude cannot be started through a script (.cmd, .bat or .ps1). On Windows, an npm install of Claude Code only provides scripts, which corrupt the arguments passed to claude. Install Claude Code with the official install script, or set the path to claude.exe in settings.</value>
+  </data>
   <data name="ClaudeCodeNotFound" xml:space="preserve">
     <value>claude was not found. Install Claude Code or set the path to the claude program in settings.</value>
   </data>
