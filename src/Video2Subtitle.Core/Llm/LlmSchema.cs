@@ -44,7 +44,8 @@ public sealed record LlmSchema
         if (Values != null)
         {
             var values = new JsonArray();
-            foreach (string value in Values) values.Add(value);
+            // 转成 JsonNode? 走非泛型 Add：泛型 Add<T> 在裁剪发布时会报不安全
+            foreach (string value in Values) values.Add((JsonNode?)value);
             if (allowNull && strict) values.Add((JsonNode?)null);
             node["enum"] = values;
         }
@@ -57,8 +58,8 @@ public sealed record LlmSchema
             foreach (var field in Fields)
             {
                 properties.Add(field.Name, field.Schema.Render(strict, !field.Required));
-                order.Add(field.Name);
-                if (strict || field.Required) required.Add(field.Name);
+                order.Add((JsonNode?)field.Name);
+                if (strict || field.Required) required.Add((JsonNode?)field.Name);
             }
             node["properties"] = properties;
             node["required"] = required;

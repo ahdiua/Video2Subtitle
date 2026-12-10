@@ -4,6 +4,8 @@
     <NeutralLanguage>zh-CN</NeutralLanguage>
     <!-- LibraryImport 生成的封送代码需要 unsafe -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Linux、macOS 版命令行裁剪发布；平时构建就报出不兼容裁剪的写法 -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Video2Subtitle.Core.Localization" />

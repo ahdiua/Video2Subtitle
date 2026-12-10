@@ -152,7 +152,7 @@ internal static class BatchTranslationData
             if (message.Length == 0) continue;
             string user = message.ToString();
             try { texts.Add(JsonNode.Parse(user)); }
-            catch (JsonException) { texts.Add(user); }
+            catch (JsonException) { texts.Add((JsonNode?)user); }
         }
         return texts.Count == 0 ? null : CanonicalHash(texts);
     }

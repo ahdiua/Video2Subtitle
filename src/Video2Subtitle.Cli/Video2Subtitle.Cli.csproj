@@ -4,6 +4,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>v2s</AssemblyName>
   </PropertyGroup>
+  <!-- Linux、macOS 版单独发布，裁掉 .NET 运行时里用不到的部分（压缩包约小一半）。
+       partial：只裁剪声明可裁剪的程序集（主要是运行时本身），本项目和第三方库原样保留。
+       Windows 版和 App 发布在同一目录、共用运行时，不裁剪。 -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <!-- Vertex 服务账号的凭据和令牌响应由 Newtonsoft 反射读写，这几个程序集整个保留 -->
+    <TrimmerRootAssembly Include="Google.Apis;Google.Apis.Auth;Google.Apis.Core;Newtonsoft.Json" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Video2Subtitle.Core\Video2Subtitle.Core.csproj" />
     <PackageReference Include="System.CommandLine" />

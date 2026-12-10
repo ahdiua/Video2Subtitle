@@ -47,6 +47,8 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 - Linux 和 macOS 版只有命令行：`./scripts/Build-Cli.ps1 -Runtime linux-x64 -Version 1.2.3` 在 `artifacts/` 里生成 `v2s-<版本>-<运行时>.tar.gz`。
   - 运行时可选 `linux-x64`、`linux-arm64`、`osx-arm64`。ONNX Runtime 没有 Intel Mac 的原生库，所以没有 `osx-x64`。
   - 要在 Linux 或 macOS 上运行：在 Windows 上打的 tar 包里 `v2s` 没有可执行权限；macOS 版的启动器只有在 macOS 上发布才会签名，否则 Apple 芯片拒绝运行。
+  - 这几个运行时发布时会裁剪（`Video2Subtitle.Cli.csproj`，`TrimMode=partial`）：只裁声明了可裁剪的程序集（主要是 .NET 运行时本身），本项目和其余第三方库原样保留，压缩包约小一半。Vertex 认证用的 Google.Apis 和 Newtonsoft.Json 靠反射，另外显式保留。Windows 版命令行和 App 发布在同一目录、共用运行时，不裁剪。
+  - 裁剪后 `System.Text.Json` 不能再走反射，序列化一律用源生成的 `V2sJsonContext`。Core 开了裁剪分析器，平时构建就会对不兼容的写法报 `IL2026` 等警告，按 0 警告处理。
 - **macOS 自己编译**：核心按 macOS 做了适配（系统 ICU 用 `libicucore`，文件锁按 macOS 的错误码），但没有在 Mac 上验证过，Releases 里也不提供。在 Apple 芯片的 Mac 上：
   1. 装 [.NET 11 SDK](https://dotnet.microsoft.com/download)、PowerShell 和 ffmpeg，例如 `brew install powershell ffmpeg`。
   2. 先跑一遍测试：`dotnet test tests/Video2Subtitle.Core.Tests`。
