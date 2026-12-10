@@ -2,7 +2,7 @@
 
 ## 环境
 
-- Windows 10 或 11。只改核心和命令行时，也可以在 Linux 或 macOS 上构建和测试，见下文。
+- Windows 10 或 11。只改核心和命令行时，也可以在 Linux 上构建和测试，见下文（macOS 理论上也行，没验证过）。
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) 或更新版本。
 - PATH 里有 `ffmpeg` 和 `ffprobe`。部分测试会用 ffmpeg 合成音频。
 - PATH 里有 `pwsh`（PowerShell 7）。打包脚本和部分进程测试要用它。
@@ -21,7 +21,7 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 - App 引用了微软的 WinUI 分析器（`Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer`），构建时会报 `WUIxxxx` 警告，提交前保持 0 警告。绑定的是不会变的数据（只读属性、record、不会被替换的集合）时，显式写 `Mode=OneTime`。
 
 **在 Linux 和 macOS 上**
-- App 只能在 Windows 上构建。核心和命令行能在 Linux、macOS 上构建，只跑测试项目：
+- App 只能在 Windows 上构建。核心和命令行能在 Linux 上构建（macOS 未验证），只跑测试项目：
 
   ```sh
   dotnet test tests/Video2Subtitle.Core.Tests
@@ -47,9 +47,14 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 - Linux 和 macOS 版只有命令行：`./scripts/Build-Cli.ps1 -Runtime linux-x64 -Version 1.2.3` 在 `artifacts/` 里生成 `v2s-<版本>-<运行时>.tar.gz`。
   - 运行时可选 `linux-x64`、`linux-arm64`、`osx-arm64`。ONNX Runtime 没有 Intel Mac 的原生库，所以没有 `osx-x64`。
   - 要在 Linux 或 macOS 上运行：在 Windows 上打的 tar 包里 `v2s` 没有可执行权限；macOS 版的启动器只有在 macOS 上发布才会签名，否则 Apple 芯片拒绝运行。
+- **macOS 自己编译**：核心按 macOS 做了适配（系统 ICU 用 `libicucore`，文件锁按 macOS 的错误码），但没有在 Mac 上验证过，Releases 里也不提供。在 Apple 芯片的 Mac 上：
+  1. 装 [.NET 11 SDK](https://dotnet.microsoft.com/download)、PowerShell 和 ffmpeg，例如 `brew install powershell ffmpeg`。
+  2. 先跑一遍测试：`dotnet test tests/Video2Subtitle.Core.Tests`。
+  3. 打包：`pwsh ./scripts/Build-Cli.ps1 -Runtime osx-arm64`，解压 `artifacts/` 里的 tar.gz 使用；或者不打包，直接 `dotnet publish src/Video2Subtitle.Cli -c Release -r osx-arm64 --self-contained -o <目录>`。
+  4. 遇到问题欢迎提 issue。
 - 推送 `v1.2.3` 格式的标签时，`.github/workflows/release.yml` 会：
   - 在 Windows 上跑全部测试，打 7z 便携版和安装器；
-  - 同时在 Linux 和 macOS 上跑核心和命令行的测试，打 `linux-x64`、`linux-arm64`、`osx-arm64` 三个命令行包，并解压本机架构的包运行一次 `v2s --version` 和 `v2s doctor`；
+  - 同时在 Linux 上跑核心和命令行的测试，打 `linux-x64`、`linux-arm64` 两个命令行包，并解压 x64 的包运行一次 `v2s --version` 和 `v2s doctor`；
   - 全部成功后，统一计算 `SHA256SUMS.txt` 并发布 Release。版本号带 `-` 的会标成预发布。
 - 在 Actions 页面手动运行这个工作流，只打包并上传各平台的构建产物（保留 3 天），不创建 Release。
 - 目前没有代码签名。

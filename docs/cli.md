@@ -5,7 +5,8 @@
 ## 运行
 
 - **Windows**：安装器和便携版里都带 `v2s.exe`，和 App 在同一个目录。
-- **Linux、macOS**：Releases 里有单独的命令行包 `v2s-<版本>-<平台>.tar.gz`，解压后运行其中的 `v2s`，见 README「安装」。
+- **Linux**：Releases 里有单独的命令行包 `v2s-<版本>-linux-<架构>.tar.gz`，解压后运行其中的 `v2s`，见 README「安装」。
+- **macOS**：暂不提供安装包，需要自己编译，见[开发指南](development.md)「打包发布」。
 - **从源码运行**：
 
   ```powershell

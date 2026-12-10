@@ -62,7 +62,7 @@ The interface is available in English and Chinese. Translation currently targets
   - Set a cost limit per run; the amount spent so far is always visible.
 - **English and Chinese interface**: follows the system language by default and can be switched in Settings. The interface language does not affect the subtitles' source or target language.
 - **Proxy**: follows the system proxy by default. You can also set an HTTP or SOCKS5 proxy in Settings (domain names are resolved by the proxy).
-- **Command line**: `v2s` shares the same core as the app, which is handy for batch jobs and troubleshooting. It is also available for Linux and macOS.
+- **Command line**: `v2s` shares the same core as the app, which is handy for batch jobs and troubleshooting. It is also available for Linux.
 
 | Project page | Glossary page |
 |---|---|
@@ -74,7 +74,7 @@ The screenshots show the Chinese interface.
 
 | Item | Notes |
 |---|---|
-| OS | App: Windows 10 1809 or later, x64. The command-line tool `v2s` is also available for Linux (x64, arm64) and macOS (Apple silicon) |
+| OS | App: Windows 10 1809 or later, x64. The command-line tool `v2s` is also available for Linux (x64, arm64) |
 | ffmpeg | Needs `ffmpeg` and `ffprobe` on PATH, or set their paths in Settings |
 | OpenRouter API key | Required for speech recognition |
 | Language models | OpenRouter by default, sharing the speech recognition key. Can be switched to any OpenAI-compatible endpoint, Gemini AI Studio or Vertex AI |
@@ -95,7 +95,7 @@ Notes:
 - The app is not code-signed, so Windows may show "Windows protected your PC" on first launch. Click "More info" → "Run anyway".
 - Settings and project data are stored in `%LOCALAPPDATA%\Video2Subtitle` and are kept when you uninstall.
 
-**Linux and macOS (command line only)**: download `v2s-<version>-linux-x64.tar.gz`, `v2s-<version>-linux-arm64.tar.gz` or `v2s-<version>-osx-arm64.tar.gz`, extract it and run the `v2s` inside:
+**Linux (command line only)**: download `v2s-<version>-linux-x64.tar.gz` or `v2s-<version>-linux-arm64.tar.gz`, extract it and run the `v2s` inside:
 
 ```sh
 tar -xzf v2s-<version>-linux-x64.tar.gz
@@ -103,9 +103,10 @@ tar -xzf v2s-<version>-linux-x64.tar.gz
 ```
 
 - These are self-contained too, so you don't need to install .NET. To run `v2s` from any folder, add the extracted folder to PATH, or create a symbolic link to it in a folder that is already on PATH.
-- On Linux, the system ICU library (`libicu`) is required. Most distributions include it.
-- On macOS, only Apple silicon is supported, not Intel Macs. The program is not notarized by Apple, so after downloading with a browser, the first launch may say the developer cannot be verified. Run `xattr -dr com.apple.quarantine v2s-<version>-osx-arm64` first.
+- The system ICU library (`libicu`) is required. Most distributions include it.
 - There is no graphical interface. With the default settings you only need the `OR_API` environment variable and ffmpeg. For changing models and the location of the settings file, see [Command line](docs/cli.md) (in Chinese).
+
+**macOS**: the code has been adapted, but we have no way to test it, so no package is provided yet. To try it, build it yourself on an Apple silicon Mac as described under "打包发布" in the [development guide](docs/development.md) (in Chinese).
 
 To build it yourself, see the [development guide](docs/development.md) (in Chinese).
 

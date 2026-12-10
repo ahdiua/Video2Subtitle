@@ -1,6 +1,7 @@
-# 推送 v1.2.3 这样的标签时：分别在 Windows、Linux、macOS 上跑测试和打包，全部成功后直接发布 Release。
+# 推送 v1.2.3 这样的标签时：分别在 Windows、Linux 上跑测试和打包，全部成功后直接发布 Release。
 #   Windows：7z 便携版和安装器（App 和 v2s 命令行）。
-#   Linux x64、Linux arm64、macOS（Apple 芯片）：只有 v2s 命令行，tar.gz。
+#   Linux x64、Linux arm64：只有 v2s 命令行，tar.gz。
+#   macOS 没有条件验证，暂不发布；scripts/Build-Cli.ps1 仍支持在 Mac 上自己打 osx-arm64。
 # 也可以在 Actions 页面手动运行，只上传构建产物（保留 3 天），不建 Release。
 name: Release
 
@@ -83,16 +84,12 @@ jobs:
   cli:
     needs: version
     strategy:
-      fail-fast: false
       matrix:
         include:
           # arm64 版在 x64 机器上交叉发布，只有 native 那个运行时做冒烟测试
           - os: ubuntu-24.04
             runtimes: linux-x64 linux-arm64
             native: linux-x64
-          - os: macos-15
-            runtimes: osx-arm64
-            native: osx-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -161,7 +158,8 @@ jobs:
           VERSION: ${{ needs.version.outputs.value }}
         run: |
           $files = @(Get-ChildItem dist -File | Sort-Object Name)
-          if ($files.Count -lt 5) { throw "构建产物不全：$($files.Name -join ', ')" }
+          # Windows 的 7z 和安装器，Linux 的 x64 和 arm64
+          if ($files.Count -lt 4) { throw "构建产物不全：$($files.Name -join ', ')" }
           $sums = foreach ($file in $files) { '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant(), $file.Name }
           Set-Content -Encoding utf8NoBOM dist/SHA256SUMS.txt $sums
           $options = @('--repo', $env:GITHUB_REPOSITORY, '--title', "Video2Subtitle $env:VERSION", '--generate-notes')
