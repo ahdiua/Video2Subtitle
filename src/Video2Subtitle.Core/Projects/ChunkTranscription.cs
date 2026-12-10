@@ -54,6 +54,18 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
         async Task<AudioChunk[]> ProcessChunkAsync(AudioChunk chunk)
         {
             var clock = Stopwatch.StartNew();
+            // 整块（含前后余量）没有一帧人声时不发请求，按没有台词处理，例如片尾只剩音乐。
+            // 全片都没有人声时 VAD 多半不适应这段音频，不据此跳过。
+            if (vad.Speech.Length > 0 && !vad.Speech.Any(s => s.StartMs < chunk.EndMs && s.EndMs > chunk.StartMs))
+            {
+                await LogAsync(chunk.Index, new(DateTimeOffset.UtcNow, stt.Model, 0, null, 0, 0, null, "无人声"));
+                lock (sync)
+                {
+                    finished.Add(new(chunk, []));
+                    progress?.Report(new(StageName.Transcribe, finished.Count, ChunkCount, chunk, false, clock.Elapsed, 0, Cost));
+                }
+                return [];
+            }
             var cache = new ChunkCache(paths.Stt, audioHash, stt, chunk);
             var (split, parsed) = options.Force ? default : await cache.ReadAsync(token);
             bool knownSplit = split;

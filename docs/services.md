@@ -31,8 +31,9 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 1. 音频先转成 16 kHz 单声道 FLAC。
 2. 用 Silero VAD 找出说话的区间。
-3. 在静音处切成约 5 分钟的块，同时发 3 个请求。
-4. 每块的原始响应都缓存在项目目录里，重跑时不会重复付费。
+3. 在静音处切成约 5 分钟的块，同时发 3 个请求。最后剩下不到 1 分钟时并入前一块，不单独请求。
+4. 整块都没有人声的（例如片尾只剩音乐）不发请求，按没有台词处理。全片都没检测到人声时照常全部发送。
+5. 每块的原始响应都缓存在项目目录里，重跑时不会重复付费。
 
 ## 大模型
 
@@ -156,6 +157,7 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 - 先安装 Claude Code，在终端运行 `claude`，用 `/login` 登录 Claude 订阅账号。官方安装脚本装在 `~/.local/bin`；不在 PATH 里也不在这个位置时，在卡片里填 `claude` 程序的路径。
 - 服务商选 Claude Code，模型填别名 `sonnet`、`opus`、`haiku`、`fable`，或完整的模型 ID（如 `claude-opus-5-5`）。命令行 `v2s llm models --provider claudecode` 能列出可用的名字，不消耗额度。思考强度可选 LOW、MEDIUM、HIGH、XHIGH、MAX，或者不发送（用 Claude Code 的默认值）。
+- **断句用 sonnet LOW，不要用 haiku**：Claude Code 无法关闭思考，haiku 在断句上思考量很大，LOW 时同一组台词也要想 1 万多 token，常常超出断句的输出上限而失败（失败的组改用规则断句），反而更慢、更费额度。sonnet LOW 每次约 10 秒、输出约 1 千 token。
 - 卡片里的「检查」读取登录方式和订阅档，不消耗额度。本次运行发过请求以后，还会显示最近一次请求时 5 小时和 7 天额度的占用比例和重置时间；处理时的运行日志每次请求也会显示。
 - **只用订阅额度**：每次运行前先查一次登录方式，不是 Claude 订阅登录（例如 Console 账号、API key、Bedrock 或 Vertex）就直接报错，不会悄悄按量计费。为此不会把 `ANTHROPIC_*` 环境变量传给 claude（无头模式下 `ANTHROPIC_API_KEY` 总是优先于订阅登录）。用 `claude setup-token` 生成、放在 `CLAUDE_CODE_OAUTH_TOKEN` 里的订阅令牌可以用。
 - **额度和你平时用 Claude Code 写代码是同一份**。整集翻译会明显占用 5 小时额度，额度用完时那一批直接报错并写明重置时间，重新运行会接着翻；不会在程序里干等几个小时。
@@ -163,7 +165,7 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - **不受你的 Claude Code 配置影响**：不加载用户和项目设置（`--setting-sources ""`），所以你的钩子、插件、MCP 服务器和全局 `CLAUDE.md` 都不会进入翻译请求；工作目录是空的临时目录；不保存会话（`--no-session-persistence`），没有要清理的东西。
 - **网络**：跟随设置页「网络」里当前生效的代理。选 HTTP 时代理地址通过 `HTTPS_PROXY` 传给 claude；选「不使用代理」时直连。**Claude Code 不支持 SOCKS5 代理**，这时会直接报错，请改用 HTTP 代理。
 - **超时与并发**：单次请求默认等 900 秒，整个程序同时最多发 2 个 claude 请求。被限流时会退避重试，最多 3 次；额度用完不重试。
-- **实测**：一批 8 条台词（sonnet，MEDIUM，系统提示约 6.6k 字符）约 21 秒、一次完成，输入约 6.8k token、输出约 300 token，按标价折合约 $0.03。
+- **实测**：10 分钟的访谈纪录片，断句 sonnet LOW、分析和翻译 sonnet MEDIUM（Pro 订阅）：断句 7 次、分析 1 次（联网搜索 1 次）、翻译 12 次，全部一次成功，三个阶段共约 2 分钟，5 小时额度约用掉 4%。
 - **没装 claude 时**：计划要执行的阶段里有用 Claude Code 的，会在发出任何付费请求（包括语音识别）之前报错。
 - **费用**：账目里记为 $0。「每次运行费用上限」不拦截 Claude Code 请求，`--max-cost 0` 也照常发送。
 - **条款**：Claude Code 的[法律与合规说明](https://code.claude.com/docs/en/legal-and-compliance)不允许第三方程序提供 Claude 账号登录、经手登录凭据，或者替用户转发订阅额度；同时写明不妨碍用户用自己的订阅登录未修改的 Claude Code。Video2Subtitle 不附带 claude，只启动你自己安装并登录的官方程序，不读取登录凭据。订阅额度按个人的日常使用设计，Anthropic 保留不经通知限制用量的权利，大量处理前请自行斟酌。

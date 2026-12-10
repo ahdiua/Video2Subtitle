@@ -1,5 +1,8 @@
 using Video2Subtitle.Core.Asr;
 using Video2Subtitle.Core.Audio;
+using Video2Subtitle.Core.Media;
+using Video2Subtitle.Core.Projects;
+using Video2Subtitle.Core.Settings;
 using Xunit;
 
 namespace Video2Subtitle.Core.Tests;
@@ -50,6 +53,83 @@ public sealed class ChunkTests
         Assert.Equal(CutQuality.Silence, small[1].CutQuality);
         Assert.Empty(ChunkPlanner.Split(vad, small[0]));
         Assert.Empty(ChunkPlanner.Split(vad, children[1] with { CoreStartMs = 60001 }));
+    }
+
+    [Fact]
+    public void ShortTailStaysWithTheLastChunk()
+    {
+        // 剩余 316 秒：不超过目标 + 60 秒，整段作为最后一块，不再切出几秒的尾巴。
+        var vad = Vad(599104, new(0, 280000), new(283000, 585246));
+        var chunks = ChunkPlanner.Plan(vad);
+        Assert.Equal(2, chunks.Length);
+        Assert.Equal((283000L - 1500, 599104L, CutQuality.End), (chunks[1].CoreStartMs, chunks[1].CoreEndMs, chunks[1].CutQuality));
+
+        // 剩余更长时切点受限：不限制会切在 603–606 秒的静音中间、只剩 55.5 秒；现在最后一块至少 60 秒。
+        var longer = ChunkPlanner.Plan(Vad(660000, new(0, 280000), new(283000, 603000), new(606000, 660000)));
+        Assert.Equal(3, longer.Length);
+        Assert.True(longer[2].CoreEndMs - longer[2].CoreStartMs >= 60000);
+        Assert.Equal(CutQuality.End, longer[2].CutQuality);
+    }
+
+    [Fact]
+    public async Task ChunkWithoutSpeechIsNotSentUnlessVadFoundNoSpeechAnywhere()
+    {
+        var dir = Directory.CreateTempSubdirectory("v2s-chunks-");
+        try
+        {
+            string ffmpeg = Path.Combine(dir.FullName, "ffmpeg.exe");
+            File.WriteAllBytes(ffmpeg, [1]);
+            var extractor = new AudioExtractor(new ToolLocator(new AppSettings { FfmpegPath = ffmpeg }), new FileRunner());
+            AudioChunk[] plan = [new("000", 0, 300000, 0, 302000, CutQuality.Silence),
+                new("001", 300000, 400000, 298000, 400000, CutQuality.End)];
+
+            async Task<(int Calls, int Tokens, string Log)> RunAsync(string name, VadResult vad)
+            {
+                var paths = new ProjectPaths(Path.Combine(dir.FullName, name));
+                Directory.CreateDirectory(paths.DirectoryPath);
+                var transcriber = new Transcriber();
+                var worker = new ChunkTranscription(paths, "hash", new("model", "ja", "verbatim", []), vad, new(),
+                    extractor, transcriber, null, true);
+                var merged = await worker.RunAsync(plan, TestContext.Current.CancellationToken);
+                return (transcriber.Calls, merged.Tokens.Length, File.Exists(paths.SttLog) ? File.ReadAllText(paths.SttLog) : "");
+            }
+
+            var skipped = await RunAsync("skipped", Vad(400000, new SpeechInterval(1000, 290000)));
+            Assert.Equal((1, 1), (skipped.Calls, skipped.Tokens));
+            Assert.Contains("\"chunk\":\"001\"", skipped.Log);
+            Assert.Contains("无人声", skipped.Log);
+
+            // 人声延伸到第二块的前置余量里，仍要发送。
+            var edge = await RunAsync("edge", Vad(400000, new SpeechInterval(1000, 298500)));
+            Assert.Equal((2, 2), (edge.Calls, edge.Tokens));
+            Assert.DoesNotContain("无人声", edge.Log);
+
+            // 全片都没有人声时不信任 VAD，全部发送。
+            var silent = await RunAsync("silent", Vad(400000));
+            Assert.Equal((2, 2), (silent.Calls, silent.Tokens));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private sealed class FileRunner : IProcessRunner
+    {
+        public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
+        {
+            await File.WriteAllBytesAsync(request.ArgumentList[^1], [1], ct);
+            return new(0, "", "");
+        }
+    }
+
+    private sealed class Transcriber : ITranscriber
+    {
+        private const string Raw = """{"words":[{"word":"はい","start":5,"end":5.5}],"segments":[{"start":0,"end":6}]}""";
+        private int calls;
+        public int Calls => calls;
+        public Task<TranscriptionResponse> TranscribeAsync(string chunkAudioPath, SttOptions options, CancellationToken ct)
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult(new TranscriptionResponse(Raw, SttResponse.Parse(Raw), "gen"));
+        }
     }
 
     [Fact]

@@ -65,6 +65,21 @@ public sealed class TokenNormalizerTests
         Assert.All(tokens, t => Assert.Equal(unknown, t.EndMs is null));
     }
 
+    [Fact]
+    public void ChunkWithoutSpeechMayOmitWords()
+    {
+        // MAI-Transcribe 对只有音乐的块返回空 text，并省略 words。
+        var silent = SttResponse.Parse("""{"text":"","usage":{"seconds":9,"cost":0.00025},"language":"unk","duration":8.93,"segments":[{"id":0,"start":0,"end":8.929,"text":""}]}""");
+        Assert.Empty(silent.Words);
+        Assert.Equal(0.00025m, silent.Usage?.Cost);
+        Assert.Empty(TokenNormalizer.Normalize(silent, 590175));
+
+        Assert.Throws<System.Text.Json.JsonException>(() => SttResponse.Parse("""{"text":"こんにちは","segments":[{"start":0,"end":2}]}"""));
+        Assert.Throws<System.Text.Json.JsonException>(() => SttResponse.Parse("""{"text":"こんにちは","words":[],"segments":[{"start":0,"end":2}]}"""));
+        Assert.Empty(SttResponse.Parse("""{"text":"","words":null,"segments":[]}""").Words);
+        Assert.Throws<System.Text.Json.JsonException>(() => SttResponse.Parse("""{"text":"","words":[]}"""));
+    }
+
     private static SttResponse Fixture(string name) =>
         SttResponse.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "stt", name + ".json")));
 }

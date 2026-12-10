@@ -8,18 +8,20 @@ public sealed record AudioChunk(string Index, long CoreStartMs, long CoreEndMs, 
 public static class ChunkPlanner
 {
     public const long DefaultTargetMs = 300_000;
-    private const int WindowMs = 30_000, MinSilenceMs = 300, PaddingMs = 2000;
+    private const int WindowMs = 30_000, MinSilenceMs = 300, PaddingMs = 2000, MaxTailMs = 60_000;
 
     public static AudioChunk[] Plan(VadResult vad, long targetChunkMs = DefaultTargetMs)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(targetChunkMs);
+        // 剩余部分只比目标长一点时整段作为最后一块；否则切点至少给最后留出 tail，避免几秒的碎块单独请求。
+        long tail = Math.Min(MaxTailMs, targetChunkMs / 5);
         var chunks = new List<AudioChunk>();
         long start = 0;
         while (start < vad.DurationMs)
         {
-            var (end, quality) = vad.DurationMs - start <= targetChunkMs
+            var (end, quality) = vad.DurationMs - start <= targetChunkMs + tail
                 ? (vad.DurationMs, CutQuality.End)
-                : FindCut(vad, start, vad.DurationMs, start + targetChunkMs, 1);
+                : FindCut(vad, start, vad.DurationMs - tail, start + targetChunkMs, 1);
             chunks.Add(Make(chunks.Count.ToString("D3", CultureInfo.InvariantCulture), start, end, quality, vad.DurationMs));
             start = end;
         }
