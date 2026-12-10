@@ -89,6 +89,9 @@ internal sealed class LlmProgress(AppSettings settings, IProgress<PipelineProgre
         bool hasAccounting = attempt.HttpStatus is >= 200 and < 300 || attempt.Cost is > 0 ||
             attempt.Usage is { Input: not 0 } or { Output: not 0 } or { Thoughts: not 0 } or { Cached: not 0 };
         string searches = attempt.SearchQueries is int count and > 0 ? UiCulture.Format(Messages.LlmLogSearches, count) : "";
+        if (attempt.Quota is { Length: > 0 } quota)
+            searches += UiCulture.Format(Messages.LlmLogQuota, string.Join(Messages.ListSeparator, quota.Select(q =>
+                UiCulture.Format(Messages.LlmLogQuotaWindow, ClaudeCodeClient.WindowName(q.Window, shortName: true), q.Utilization))));
         if (status != null && !hasAccounting)
             return UiCulture.Format(Messages.LlmLogAttemptStatusLine, model, status, seconds, number) + searches;
 

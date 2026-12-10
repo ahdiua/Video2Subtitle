@@ -16,7 +16,8 @@ internal static class LlmRouteLimiter
     internal static async Task<IDisposable> EnterAsync(LlmRoute route, string location, int limit, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-        var key = route.Provider == LlmProvider.Antigravity ? new RouteKey(route.Provider, "", "") :
+        // 订阅 CLI 的额度和限流按账号算，不分模型
+        var key = route.Provider.UsesSubscription() ? new RouteKey(route.Provider, "", "") :
             new RouteKey(route.Provider, location, route.Model);
         Gate gate;
         lock (Routes)

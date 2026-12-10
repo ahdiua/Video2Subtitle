@@ -1527,13 +1527,13 @@ Log location: {1}</value>
     <value>Checking agy sign-in and quota…</value>
   </data>
   <data name="SettingsAgyModelCannotContainColon" xml:space="preserve">
-    <value>The Antigravity model name for {0} cannot contain a colon. Set the effort in the separate dropdown.</value>
+    <value>The model name for {0} cannot contain a colon. Set the effort in the separate dropdown.</value>
   </data>
   <data name="OnlyMissingItemsWillUseSubscriptionQuota" xml:space="preserve">
-    <value>Only missing items will be processed. This uses Antigravity subscription quota.</value>
+    <value>Only missing items will be processed. This uses subscription quota.</value>
   </data>
   <data name="CompletedStagesWillUseSubscriptionQuota" xml:space="preserve">
-    <value>Completed stages will run again: {0}. This may use Antigravity subscription quota.</value>
+    <value>Completed stages will run again: {0}. This may use subscription quota.</value>
   </data>
   <data name="CompletedStageModelDiffers" xml:space="preserve">
     <value>The completed {0} stage used {1}. New requests will use {2} from Settings.</value>
@@ -1609,5 +1609,29 @@ Log location: {1}</value>
   </data>
   <data name="SettingsAnalyzeWebSearchHint.Text" xml:space="preserve">
     <value>Looks up established names and terms online; a few cents per video</value>
+  </data>
+  <data name="ClaudeCode" xml:space="preserve">
+    <value>Claude Code</value>
+  </data>
+  <data name="SettingsClaudeProgram.Text" xml:space="preserve">
+    <value>claude executable</value>
+  </data>
+  <data name="SettingsClaudeProgramHint.Text" xml:space="preserve">
+    <value>The official Claude Code. Run claude in a terminal and use /login to sign in with your Claude subscription first</value>
+  </data>
+  <data name="SettingsClaudePath.PlaceholderText" xml:space="preserve">
+    <value>Leave blank to find it automatically</value>
+  </data>
+  <data name="SettingsClaudeCheck.Content" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="SettingsClaudeQuotaNote.Text" xml:space="preserve">
+    <value>Uses your Claude subscription quota, with no per-request charge. The quota is shared with your own Claude Code use. API key sign-in and SOCKS5 proxies are not supported</value>
+  </data>
+  <data name="SettingsClaudeTimeoutHint.Text" xml:space="preserve">
+    <value>Time limit per request. Too many at once on one account may be rate limited</value>
+  </data>
+  <data name="ClaudeCodeChecking" xml:space="preserve">
+    <value>Checking claude sign-in…</value>
   </data>
 </root>

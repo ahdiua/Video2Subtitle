@@ -577,7 +577,7 @@ public sealed class AntigravityTests : IDisposable
         Assert.Contains("Vertex", Assert.Throws<ArgumentException>(() => (settings with { Translate = Route }).ResolveTranslationMode(true, false)).Message);
         Assert.Equal(TranslationMode.FullContext, settings.ResolveTranslationMode(false, false, Route, fullContext: true));
         Assert.Contains("模型名不能包含冒号", Assert.Throws<ArgumentException>(() =>
-            (Route with { Model = "test:low" }).ValidateAntigravity()).Message);
+            (Route with { Model = "test:low" }).ValidateCliRoute()).Message);
     }
 
     [Fact]

@@ -134,9 +134,9 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                 {
                     GlossaryChanged = true,
                     RerunReason = UiCulture.Format(Messages.GlossaryChangedHint, result.RerunReason),
-                    PaidReruns = p.UsedBible != null && route.Provider != LlmProvider.Antigravity
+                    PaidReruns = p.UsedBible != null && !route.Provider.UsesSubscription()
                         ? result.PaidReruns.Append(StageName.Translate).Distinct().ToArray() : result.PaidReruns,
-                    SubscriptionReruns = p.UsedBible != null && route.Provider == LlmProvider.Antigravity
+                    SubscriptionReruns = p.UsedBible != null && route.Provider.UsesSubscription()
                         ? result.SubscriptionReruns.Append(StageName.Translate).Distinct().ToArray() : result.SubscriptionReruns
                 } : result;
                 if (!ProjectAnalysis.InspectExisting(p, bible, ref analysis, out var manual))
@@ -194,7 +194,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
             var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Proofread &&
                 p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray();
             bool UsesSubscription(StageName s) => s != StageName.Transcribe &&
-                ProjectRoutes.ForStage(planned, s).Provider == LlmProvider.Antigravity;
+                ProjectRoutes.ForStage(planned, s).Provider.UsesSubscription();
             var change = saved?.TargetLanguage != updated?.TargetLanguage ? InputChange.TargetLanguage :
                 saved?.SourceLanguage != updated?.SourceLanguage ? InputChange.SourceLanguage :
                 saved?.AudioIndex != updated?.AudioIndex ? InputChange.AudioTrack :

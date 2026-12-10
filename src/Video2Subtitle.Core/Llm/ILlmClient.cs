@@ -34,6 +34,7 @@ public sealed record LlmResult<T>(T Value, string RawText, LlmUsage Usage, decim
     public TimeSpan RetryWait { get; init; }
     public ConversationCleanup? ConversationCleanup { get; init; }
     public int? SearchQueries { get; init; }
+    public SubscriptionQuota[]? Quota { get; init; }
 }
 
 public enum ConversationCleanup { Deleted, Failed, Disabled, NoId }
@@ -56,6 +57,7 @@ public sealed class LlmRouter : ILlmClient
     private readonly AiStudioGeminiClient aiStudio;
     private readonly OpenAiCompatibleClient compatible;
     private readonly AntigravityClient antigravity;
+    private readonly ClaudeCodeClient claudeCode;
 
     public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null, LlmCostBudget? budget = null)
         : this(settings, project, http, budget, new Media.ProcessRunner()) { }
@@ -69,6 +71,7 @@ public sealed class LlmRouter : ILlmClient
         aiStudio = new(settings, log, http) { Budget = budget };
         compatible = new(settings, log, http) { Budget = budget };
         antigravity = agyDataDirectory == null ? new(settings, log, process) : new(settings, log, process) { AgyDataDirectory = agyDataDirectory };
+        claudeCode = new(settings, log, process);
     }
 
     public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
@@ -80,6 +83,7 @@ public sealed class LlmRouter : ILlmClient
             LlmProvider.AiStudio => aiStudio,
             LlmProvider.OpenAiCompatible => compatible,
             LlmProvider.Antigravity => antigravity,
+            LlmProvider.ClaudeCode => claudeCode,
             _ => throw new ArgumentOutOfRangeException(nameof(request), Messages.UnknownLanguageModelProvider)
         };
         return client.GenerateJsonAsync(request, schema, type, ct);

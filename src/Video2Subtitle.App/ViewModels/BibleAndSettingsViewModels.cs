@@ -78,8 +78,8 @@ public sealed partial class LlmRouteRow : ObservableObject
     // 行模板里的下拉选项（DataTemplate 内拿不到页面 ViewModel）
     public string[] Providers => SettingsViewModel.ProviderNames;
 
-    public string[] ThinkingLevels => IsAntigravity ? SettingsViewModel.AntigravityThinkingLevelNames : SettingsViewModel.ThinkingLevelNames;
-    private string[] ThinkingCodes => IsAntigravity ? SettingsViewModel.AntigravityThinkingCodes : SettingsViewModel.ThinkingCodes;
+    public string[] ThinkingLevels => UsesCliEffort ? SettingsViewModel.AntigravityThinkingLevelNames : SettingsViewModel.ThinkingLevelNames;
+    private string[] ThinkingCodes => UsesCliEffort ? SettingsViewModel.AntigravityThinkingCodes : SettingsViewModel.ThinkingCodes;
     internal string? ThinkingLevel => ThinkingCodes.ElementAtOrDefault(ThinkingIndex);
     internal int ThinkingIndexFor(string? level)
     {
@@ -97,6 +97,8 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     public bool IsAiStudio => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.AiStudio);
     public bool IsAntigravity => Provider == LlmProvider.Antigravity;
+    /// <summary>agy 和 claude 的强度档同为 LOW…MAX，模型名不能带冒号。</summary>
+    public bool UsesCliEffort => Provider?.UsesSubscription() == true;
     internal LlmProvider? Provider => (uint)ProviderIndex < (uint)SettingsViewModel.ProviderOrder.Length
         ? SettingsViewModel.ProviderOrder[ProviderIndex] : null;
     internal bool ChangingProvider { get; private set; }
@@ -108,14 +110,14 @@ public sealed partial class LlmRouteRow : ObservableObject
     [ObservableProperty] public partial string OutputPrice { get; set; } = "";
     [ObservableProperty] public partial string CachedInputPrice { get; set; } = "";
 
-    private bool wasAntigravity;
+    private bool wasCliEffort;
     private string? previousEffort;
     private readonly Dictionary<LlmProvider, string> modelDrafts = [];
 
     partial void OnProviderIndexChanging(int value)
     {
         ChangingProvider = true;
-        wasAntigravity = IsAntigravity;
+        wasCliEffort = UsesCliEffort;
         previousEffort = ThinkingLevel;
         if (Provider is { } provider && Model.Length > 0) modelDrafts[provider] = Model;
     }
@@ -124,9 +126,10 @@ public sealed partial class LlmRouteRow : ObservableObject
         if (!IsAiStudio) ServiceTierIndex = (int)ServiceTier.Standard;
         if (Provider is { } provider && modelDrafts.TryGetValue(provider, out var model)) Model = model;
         else if (IsAntigravity) Model = AntigravitySettings.DefaultModel;
-        if (wasAntigravity != IsAntigravity)
+        else if (Provider == LlmProvider.ClaudeCode) Model = ClaudeCodeSettings.DefaultModel;
+        if (wasCliEffort != UsesCliEffort)
         {
-            OnPropertyChanged(nameof(IsAntigravity));
+            OnPropertyChanged(nameof(UsesCliEffort));
             OnPropertyChanged(nameof(ThinkingLevels));
             ThinkingIndex = ThinkingIndexFor(previousEffort);
             OnPropertyChanged(nameof(ThinkingIndex));
@@ -194,9 +197,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ---- 大模型 ----
     internal static readonly LlmProvider[] ProviderOrder = [LlmProvider.OpenRouter, LlmProvider.OpenAiCompatible,
-        LlmProvider.AiStudio, LlmProvider.Vertex, LlmProvider.Antigravity];
+        LlmProvider.AiStudio, LlmProvider.Vertex, LlmProvider.Antigravity, LlmProvider.ClaudeCode];
     internal static readonly string[] ProviderNames = [AppText.Get("OpenRouter"), AppText.Get("OpenAICompatible"),
-        AppText.Get("AiStudio"), AppText.Get("VertexAi"), AppText.Get("Antigravity")];
+        AppText.Get("AiStudio"), AppText.Get("VertexAi"), AppText.Get("Antigravity"), AppText.Get("ClaudeCode")];
     internal static int ProviderIndexFor(LlmProvider provider) => Array.IndexOf(ProviderOrder, provider);
 
     internal static readonly string[] ThinkingCodes = ["MINIMAL", "LOW", "MEDIUM", "HIGH"];
@@ -215,6 +218,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ProviderUse AiStudioUse { get; } = new(LlmProvider.AiStudio);
     public ProviderUse VertexUse { get; } = new(LlmProvider.Vertex);
     public ProviderUse AntigravityUse { get; } = new(LlmProvider.Antigravity);
+    public ProviderUse ClaudeCodeUse { get; } = new(LlmProvider.ClaudeCode);
 
     private void UpdateProviderUse()
     {
@@ -222,6 +226,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         AiStudioUse.Update(Routes);
         VertexUse.Update(Routes);
         AntigravityUse.Update(Routes);
+        ClaudeCodeUse.Update(Routes);
     }
 
     [ObservableProperty]

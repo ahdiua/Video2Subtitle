@@ -2,7 +2,13 @@ using System.Text.Json.Serialization;
 
 namespace Video2Subtitle.Core.Settings;
 
-public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible, Antigravity }
+public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible, Antigravity, ClaudeCode }
+
+public static class LlmProviders
+{
+    /// <summary>调用本机官方 CLI、用订阅额度的后端：不按次计费，不受费用上限约束。</summary>
+    public static bool UsesSubscription(this LlmProvider provider) => provider is LlmProvider.Antigravity or LlmProvider.ClaudeCode;
+}
 public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch, FullContext }
 public enum PlayerMode { Embedded, External }
@@ -24,7 +30,7 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
     public override string ToString() => HashPrefix(Provider) is { } prefix
         ? $"{prefix}:{Model}" + (ThinkingLevel == null ? "" : "#" + ThinkingLevel.ToLowerInvariant())
         : $"{Provider.ToString().ToLowerInvariant()}:{Model}" + (ThinkingLevel == null && ServiceTier == ServiceTier.Standard ? "" :
-            ":" + (Provider == LlmProvider.Antigravity ? ThinkingLevel?.ToUpperInvariant() : ThinkingLevel))
+            ":" + (Provider.UsesSubscription() ? ThinkingLevel?.ToUpperInvariant() : ThinkingLevel))
             + (ServiceTier == ServiceTier.Standard ? "" : ":" + ServiceTier.ToString().ToLowerInvariant());
 
     private static string? HashPrefix(LlmProvider provider) => provider switch
@@ -45,16 +51,19 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
             throw new ArgumentException(UiCulture.Format(Messages.IsAvailableOnlyWithAIStudio, ServiceTier));
     }
 
-    public LlmRoute ValidateAntigravity()
+    /// <summary>核对 agy、claude 这类订阅 CLI 路由：模型名不含冒号，强度为 LOW…MAX 或省略，并统一为大写。其他服务商原样返回。</summary>
+    public LlmRoute ValidateCliRoute()
     {
-        if (Provider != LlmProvider.Antigravity) return this;
+        if (!Provider.UsesSubscription()) return this;
+        bool claude = Provider == LlmProvider.ClaudeCode;
         ValidateServiceTier();
-        if (string.IsNullOrWhiteSpace(Model)) throw new ArgumentException(Messages.AntigravityRouteFormat);
-        if (Model.Contains(':')) throw new ArgumentException(Messages.AntigravityModelCannotContainColon);
+        if (string.IsNullOrWhiteSpace(Model)) throw new ArgumentException(claude ? Messages.ClaudeCodeRouteFormat : Messages.AntigravityRouteFormat);
+        if (Model.Contains(':'))
+            throw new ArgumentException(claude ? Messages.ClaudeCodeModelCannotContainColon : Messages.AntigravityModelCannotContainColon);
         if (ThinkingLevel == null) return this;
         string effort = ThinkingLevel.ToUpperInvariant();
         if (effort is not ("LOW" or "MEDIUM" or "HIGH" or "XHIGH" or "MAX"))
-            throw new ArgumentException(Messages.AntigravityInvalidEffort);
+            throw new ArgumentException(claude ? Messages.ClaudeCodeInvalidEffort : Messages.AntigravityInvalidEffort);
         return effort == ThinkingLevel ? this : this with { ThinkingLevel = effort };
     }
 
@@ -83,12 +92,20 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
                 throw new ArgumentException(UiCulture.Format(Messages.UseBeforeOpenRouterReasoningEffortEGOpenrouter, format));
             return new(provider, fields[0], effort?.ToUpperInvariant());
         }
-        if (parts[0].Equals("antigravity", StringComparison.OrdinalIgnoreCase))
+        LlmProvider? cli = parts[0].ToLowerInvariant() switch
         {
-            if (parts.Length == 4) throw new ArgumentException(Messages.AntigravityServiceTierUnsupported);
+            "antigravity" => LlmProvider.Antigravity,
+            "claudecode" => LlmProvider.ClaudeCode,
+            _ => null
+        };
+        if (cli is { } subscription)
+        {
+            bool claude = subscription == LlmProvider.ClaudeCode;
+            if (parts.Length == 4)
+                throw new ArgumentException(claude ? Messages.ClaudeCodeServiceTierUnsupported : Messages.AntigravityServiceTierUnsupported);
             if (parts.Length is < 2 or > 3 || (requireLevel && parts.Length < 3) || parts.Skip(1).Any(string.IsNullOrWhiteSpace))
-                throw new ArgumentException(Messages.AntigravityRouteFormat);
-            return new LlmRoute(LlmProvider.Antigravity, parts[1], parts.ElementAtOrDefault(2)).ValidateAntigravity();
+                throw new ArgumentException(claude ? Messages.ClaudeCodeRouteFormat : Messages.AntigravityRouteFormat);
+            return new LlmRoute(subscription, parts[1], parts.ElementAtOrDefault(2)).ValidateCliRoute();
         }
         bool omittedEffort = !requireLevel && parts.Length == 4 && parts[2].Length == 0 &&
             parts[0].Equals(nameof(LlmProvider.AiStudio), StringComparison.OrdinalIgnoreCase);
@@ -178,6 +195,7 @@ public sealed record AppSettings
     public AiStudioSettings AiStudio { get; init; } = new();
     public OpenAiEndpointSettings OpenAiCompatible { get; init; } = new();
     public AntigravitySettings Antigravity { get; init; } = new();
+    public ClaudeCodeSettings ClaudeCode { get; init; } = new();
     public Dictionary<string, LlmPricing> LlmPricing { get; init; } = Settings.LlmPricing.Defaults();
     public bool LogLlmBodies { get; init; } = true;
     public int LlmMaxConcurrency { get; init; } = 4;
@@ -205,6 +223,17 @@ public sealed record AntigravitySettings
     public int MaxAttempts { get; init; } = 3;
     public int RetryWaitBudgetSeconds { get; init; } = 300;
     public bool DeleteConversations { get; init; } = true;
+}
+
+/// <summary>本机官方 Claude Code（claude）的无头模式，只用 Claude 订阅额度。</summary>
+public sealed record ClaudeCodeSettings
+{
+    public const string DefaultModel = "sonnet";
+    public string? ClaudePath { get; init; }
+    public int TimeoutSeconds { get; init; } = 900;
+    public int MaxConcurrency { get; init; } = 2;
+    public int MaxAttempts { get; init; } = 3;
+    public int RetryWaitBudgetSeconds { get; init; } = 300;
 }
 
 public sealed record AiStudioSettings

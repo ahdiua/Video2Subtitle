@@ -97,7 +97,7 @@
                         </DropDownButton.Flyout>
                     </DropDownButton>
                 </Grid>
-                <!-- Antigravity 的强度档与 Gemini 不同（LOW…MAX），切换服务商时选项随之更换 -->
+                <!-- Antigravity、Claude Code 的强度档与 Gemini 不同（LOW…MAX），切换服务商时选项随之更换 -->
                 <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels, Mode=OneWay}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
                 <!-- 档位只有 AI Studio 能选，其他服务商固定为标准 -->
                 <ComboBox x:Uid="SettingsFlexCostsLessButMayTakeMinutesPer"
@@ -475,6 +475,57 @@
                                     <TextBlock x:Uid="SettingsAgyDeleteConversationsHint" Style="{StaticResource RowHintStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.AgyDeleteConversations, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Claude Code：启动本机官方 claude 的无头模式，用 Claude 订阅额度，没有密钥要填；不留会话，没有清理开关 -->
+                    <Border Style="{StaticResource ProviderCardStyle}" Visibility="{x:Bind ViewModel.ClaudeCodeUse.IsUsed, Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Spacing="22">
+                            <ContentPresenter Content="{x:Bind ViewModel.ClaudeCodeUse, Mode=OneTime}" ContentTemplate="{StaticResource ProviderHeaderTemplate}" Margin="0,0,0,-4" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsClaudeProgram" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsClaudeProgramHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Uid="SettingsClaudePath" FontFamily="{StaticResource V2sMonoFont}" FontSize="13" Text="{x:Bind ViewModel.ClaudePath, Mode=TwoWay}" />
+                                        <Button x:Uid="SettingsClaudeCheck" Grid.Column="1" Command="{x:Bind ViewModel.CheckClaudeCodeCommand}" />
+                                    </Grid>
+                                    <!-- 检查结果多行：登录状态和订阅档；本次运行发过请求后，另有 5 小时、7 天额度的占用和重置时间 -->
+                                    <TextBlock Text="{x:Bind ViewModel.ClaudeCodeStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap" Visibility="{x:Bind app:Ui.ShowText(ViewModel.ClaudeCodeStatus), Mode=OneWay}" />
+                                    <TextBlock x:Uid="SettingsClaudeQuotaNote" Style="{StaticResource RowHintStyle}" Margin="0" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsTimeoutAndConcurrency" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsClaudeTimeoutHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <NumberBox Width="140" Minimum="1" Maximum="86400" SmallChange="60" LargeChange="300" Value="{x:Bind ViewModel.ClaudeTimeoutSeconds, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
+                                        <NumberBox Minimum="1" Maximum="64" Value="{x:Bind ViewModel.ClaudeMaxConcurrency, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind ViewModel.ClaudeCodeTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.ClaudeCodeTimeoutError), Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.ClaudeCodeConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.ClaudeCodeConcurrencyError), Mode=OneWay}" />
+                                </StackPanel>
                             </Grid>
                         </StackPanel>
                     </Border>

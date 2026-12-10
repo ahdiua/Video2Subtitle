@@ -621,7 +621,7 @@ public sealed partial class ProjectViewModel
 
     private string Describe(string message, decimal? limit, PipelineFailure failure)
     {
-        string detail = SettingsChecks.Redact(message, settings!.Current, summarize: failure != PipelineFailure.AntigravityModelSelection);
+        string detail = SettingsChecks.Redact(message, settings!.Current, summarize: !PipelineErrors.ShowsFullMessage(failure));
         if (failure == PipelineFailure.ProjectBusy) detail = AppText.Get("AnotherProcessIsWorkingOnThisProjectWait");
         else if (failure == PipelineFailure.Budget)
         {

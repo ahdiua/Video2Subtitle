@@ -20,16 +20,17 @@ internal sealed class LlmRetryPlan
     internal bool SwitchedAfterQuota { get; private set; }
     internal TimeSpan TotalWait { get; private set; }
 
+    // cli：agy、claude 这类订阅 CLI 自己的重试次数和等待预算。
     internal LlmRetryPlan(LlmProvider provider, VertexSettings settings, string? preferredLocation = null,
-        AiStudioSettings? studio = null, AntigravitySettings? antigravity = null)
+        AiStudioSettings? studio = null, (int MaxAttempts, int RetryWaitBudgetSeconds)? cli = null)
     {
         vertex = provider == LlmProvider.Vertex;
-        bounded = provider is LlmProvider.AiStudio or LlmProvider.Antigravity;
+        bounded = provider == LlmProvider.AiStudio || provider.UsesSubscription();
         if (bounded)
         {
             studio ??= new();
-            quotaAttempts = antigravity?.MaxAttempts ?? studio.MaxAttempts;
-            int seconds = antigravity?.RetryWaitBudgetSeconds ?? studio.RetryWaitBudgetSeconds;
+            quotaAttempts = cli?.MaxAttempts ?? studio.MaxAttempts;
+            int seconds = cli?.RetryWaitBudgetSeconds ?? studio.RetryWaitBudgetSeconds;
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quotaAttempts);
             ArgumentOutOfRangeException.ThrowIfNegative(seconds);
             budget = TimeSpan.FromSeconds(seconds);

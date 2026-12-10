@@ -1312,7 +1312,7 @@
     <value>Could not determine the system proxy. Check your proxy configuration.</value>
   </data>
   <data name="LlmRouteSyntaxWithAntigravity" xml:space="preserve">
-    <value>openai:&lt;model&gt;[#effort], openrouter:&lt;model&gt;[#effort], antigravity:&lt;model&gt;[:effort], or provider:model[:level[:tier]]</value>
+    <value>openai:&lt;model&gt;[#effort], openrouter:&lt;model&gt;[#effort], antigravity:&lt;model&gt;[:effort], claudecode:&lt;model&gt;[:effort], or provider:model[:level[:tier]]</value>
   </data>
   <data name="AntigravityRouteFormat" xml:space="preserve">
     <value>Use antigravity:&lt;model&gt;[:effort] for an Antigravity route.</value>
@@ -1481,5 +1481,86 @@
   </data>
   <data name="LlmLogSearches" xml:space="preserve">
     <value>, {0} searches</value>
+  </data>
+  <data name="ClaudeCodeRouteFormat" xml:space="preserve">
+    <value>Use claudecode:&lt;model&gt;[:effort] for a Claude Code route.</value>
+  </data>
+  <data name="ClaudeCodeInvalidEffort" xml:space="preserve">
+    <value>Claude Code accepts LOW, MEDIUM, HIGH, XHIGH, or MAX as the effort. You can also omit it.</value>
+  </data>
+  <data name="ClaudeCodeServiceTierUnsupported" xml:space="preserve">
+    <value>Claude Code routes do not support service tiers.</value>
+  </data>
+  <data name="ClaudeCodeModelCannotContainColon" xml:space="preserve">
+    <value>A Claude Code model name cannot contain a colon. Enter the model name and set the effort separately.</value>
+  </data>
+  <data name="ClaudeCodeSettingsMustBeObject" xml:space="preserve">
+    <value>Claude Code settings must be a JSON object.</value>
+  </data>
+  <data name="ClaudeCodeSettingInvalid" xml:space="preserve">
+    <value>Claude Code setting {0}. {1}</value>
+  </data>
+  <data name="ClaudeCodeNotFound" xml:space="preserve">
+    <value>claude was not found. Install Claude Code or set the path to the claude program in settings.</value>
+  </data>
+  <data name="ClaudeCodeStartFailed" xml:space="preserve">
+    <value>Could not start claude. {0}</value>
+  </data>
+  <data name="ClaudeCodeMissingResult" xml:space="preserve">
+    <value>claude exited without returning a result event.</value>
+  </data>
+  <data name="ClaudeCodeProcessFailed" xml:space="preserve">
+    <value>claude exited with code {0}. {1}</value>
+  </data>
+  <data name="ClaudeCodeLoginRequired" xml:space="preserve">
+    <value>Run claude in a terminal and use /login to sign in with your Claude subscription.</value>
+  </data>
+  <data name="ClaudeCodeNotSubscription" xml:space="preserve">
+    <value>Claude Code is signed in with {0}, not a Claude subscription. Only subscription usage is supported here. Run claude in a terminal and use /login to sign in with your Claude subscription.</value>
+  </data>
+  <data name="ClaudeCodeAuthCheckFailed" xml:space="preserve">
+    <value>Could not confirm how Claude Code is signed in. {0}</value>
+  </data>
+  <data name="ClaudeCodeRequestFailed" xml:space="preserve">
+    <value>The Claude Code request failed. {0}</value>
+  </data>
+  <data name="ClaudeCodeQuotaExhausted" xml:space="preserve">
+    <value>The {0} of your Claude subscription is used up. It resets at {1:yyyy-MM-dd HH:mm}.</value>
+  </data>
+  <data name="ClaudeCodeSocksUnsupported" xml:space="preserve">
+    <value>Claude Code does not support SOCKS5 proxies. Use an HTTP proxy, the system setting, or no proxy.</value>
+  </data>
+  <data name="ClaudeCodeLoggedIn" xml:space="preserve">
+    <value>Found claude at {0}, signed in with a Claude {1} subscription.</value>
+  </data>
+  <data name="ClaudeCodeFoundNotLoggedIn" xml:space="preserve">
+    <value>Found claude at {0}. {1}</value>
+  </data>
+  <data name="ClaudeCodeStatusFailed" xml:space="preserve">
+    <value>Found claude at {0}, but could not check sign-in. {1}</value>
+  </data>
+  <data name="ClaudeCodeModelsFailed" xml:space="preserve">
+    <value>Could not fetch the Claude Code model list. {0}</value>
+  </data>
+  <data name="ClaudeCodeLastQuota" xml:space="preserve">
+    <value>After the latest request: {0}</value>
+  </data>
+  <data name="ClaudeCodeQuotaUsed" xml:space="preserve">
+    <value>{0} {1:P0} used, resets {2:MM-dd HH:mm}</value>
+  </data>
+  <data name="QuotaSevenDayWindow" xml:space="preserve">
+    <value>7-day quota</value>
+  </data>
+  <data name="QuotaFiveHourShort" xml:space="preserve">
+    <value>5h</value>
+  </data>
+  <data name="QuotaSevenDayShort" xml:space="preserve">
+    <value>7d</value>
+  </data>
+  <data name="LlmLogQuota" xml:space="preserve">
+    <value>, quota used: {0}</value>
+  </data>
+  <data name="LlmLogQuotaWindow" xml:space="preserve">
+    <value>{0} {1:P0}</value>
   </data>
 </root>

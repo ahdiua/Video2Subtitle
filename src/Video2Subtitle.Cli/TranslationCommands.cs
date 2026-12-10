@@ -124,7 +124,7 @@ internal static class TranslationCommands
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 error.WriteLine(SettingsChecks.Redact(ex.Message, settings,
-                    summarize: PipelineErrors.Classify(ex) != PipelineFailure.AntigravityModelSelection));
+                    summarize: !PipelineErrors.ShowsFullMessage(PipelineErrors.Classify(ex))));
                 return 1;
             }
             finally
@@ -254,7 +254,7 @@ internal static class TranslationCommands
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Console.Error.WriteLine(SettingsChecks.Redact(ex.Message, settings,
-                    summarize: PipelineErrors.Classify(ex) != PipelineFailure.AntigravityModelSelection));
+                    summarize: !PipelineErrors.ShowsFullMessage(PipelineErrors.Classify(ex))));
                 return 1;
             }
             finally

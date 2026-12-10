@@ -1312,7 +1312,7 @@
     <value>无法确定系统代理，请检查网络代理配置。</value>
   </data>
   <data name="LlmRouteSyntaxWithAntigravity" xml:space="preserve">
-    <value>openai:&lt;模型&gt;[#强度]、openrouter:&lt;模型&gt;[#强度]、antigravity:&lt;模型&gt;[:强度] 或 provider:model[:level[:tier]]</value>
+    <value>openai:&lt;模型&gt;[#强度]、openrouter:&lt;模型&gt;[#强度]、antigravity:&lt;模型&gt;[:强度]、claudecode:&lt;模型&gt;[:强度] 或 provider:model[:level[:tier]]</value>
   </data>
   <data name="AntigravityRouteFormat" xml:space="preserve">
     <value>Antigravity 路由格式为 antigravity:&lt;模型&gt;[:强度]。</value>
@@ -1481,5 +1481,86 @@
   </data>
   <data name="LlmLogSearches" xml:space="preserve">
     <value>，搜索 {0} 次</value>
+  </data>
+  <data name="ClaudeCodeRouteFormat" xml:space="preserve">
+    <value>Claude Code 路由格式为 claudecode:&lt;模型&gt;[:强度]。</value>
+  </data>
+  <data name="ClaudeCodeInvalidEffort" xml:space="preserve">
+    <value>Claude Code 思考强度只接受 LOW、MEDIUM、HIGH、XHIGH、MAX，也可省略。</value>
+  </data>
+  <data name="ClaudeCodeServiceTierUnsupported" xml:space="preserve">
+    <value>Claude Code 路由不支持服务档位。</value>
+  </data>
+  <data name="ClaudeCodeModelCannotContainColon" xml:space="preserve">
+    <value>Claude Code 模型名不能包含冒号。请填写模型名，思考强度另行选择。</value>
+  </data>
+  <data name="ClaudeCodeSettingsMustBeObject" xml:space="preserve">
+    <value>Claude Code 设置必须是 JSON 对象。</value>
+  </data>
+  <data name="ClaudeCodeSettingInvalid" xml:space="preserve">
+    <value>Claude Code 设置 {0}：{1}</value>
+  </data>
+  <data name="ClaudeCodeNotFound" xml:space="preserve">
+    <value>找不到 claude。请安装 Claude Code，或在设置中填写 claude 程序的路径。</value>
+  </data>
+  <data name="ClaudeCodeStartFailed" xml:space="preserve">
+    <value>无法启动 claude。{0}</value>
+  </data>
+  <data name="ClaudeCodeMissingResult" xml:space="preserve">
+    <value>claude 已退出，但未返回 result 事件。</value>
+  </data>
+  <data name="ClaudeCodeProcessFailed" xml:space="preserve">
+    <value>claude 退出，代码为 {0}。{1}</value>
+  </data>
+  <data name="ClaudeCodeLoginRequired" xml:space="preserve">
+    <value>请先在终端运行 claude，用 /login 登录 Claude 订阅账号。</value>
+  </data>
+  <data name="ClaudeCodeNotSubscription" xml:space="preserve">
+    <value>Claude Code 当前的登录方式是 {0}，不是 Claude 订阅。这里只使用订阅额度，请在终端运行 claude，用 /login 登录 Claude 订阅账号。</value>
+  </data>
+  <data name="ClaudeCodeAuthCheckFailed" xml:space="preserve">
+    <value>无法确认 Claude Code 的登录方式。{0}</value>
+  </data>
+  <data name="ClaudeCodeRequestFailed" xml:space="preserve">
+    <value>Claude Code 请求失败。{0}</value>
+  </data>
+  <data name="ClaudeCodeQuotaExhausted" xml:space="preserve">
+    <value>Claude 订阅的{0}已用完，{1:yyyy-MM-dd HH:mm} 重置。</value>
+  </data>
+  <data name="ClaudeCodeSocksUnsupported" xml:space="preserve">
+    <value>Claude Code 不支持 SOCKS5 代理。请改用 HTTP 代理，或改为跟随系统、不使用代理。</value>
+  </data>
+  <data name="ClaudeCodeLoggedIn" xml:space="preserve">
+    <value>找到 claude（{0}），已登录 Claude {1} 订阅。</value>
+  </data>
+  <data name="ClaudeCodeFoundNotLoggedIn" xml:space="preserve">
+    <value>找到 claude（{0}）。{1}</value>
+  </data>
+  <data name="ClaudeCodeStatusFailed" xml:space="preserve">
+    <value>找到 claude（{0}），但无法查询登录状态。{1}</value>
+  </data>
+  <data name="ClaudeCodeModelsFailed" xml:space="preserve">
+    <value>无法获取 Claude Code 模型列表。{0}</value>
+  </data>
+  <data name="ClaudeCodeLastQuota" xml:space="preserve">
+    <value>最近一次请求后：{0}</value>
+  </data>
+  <data name="ClaudeCodeQuotaUsed" xml:space="preserve">
+    <value>{0}已用 {1:P0}，{2:MM-dd HH:mm} 重置</value>
+  </data>
+  <data name="QuotaSevenDayWindow" xml:space="preserve">
+    <value>7 天额度</value>
+  </data>
+  <data name="QuotaFiveHourShort" xml:space="preserve">
+    <value>5 小时</value>
+  </data>
+  <data name="QuotaSevenDayShort" xml:space="preserve">
+    <value>7 天</value>
+  </data>
+  <data name="LlmLogQuota" xml:space="preserve">
+    <value>，额度已用：{0}</value>
+  </data>
+  <data name="LlmLogQuotaWindow" xml:space="preserve">
+    <value>{0} {1:P0}</value>
   </data>
 </root>

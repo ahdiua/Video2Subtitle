@@ -27,7 +27,11 @@ internal sealed record LlmAttempt(DateTimeOffset Time, string Purpose, string Pr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConversationCleanup = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WebSearch = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SearchQueries = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SearchQueries = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SubscriptionQuota[]? Quota = null);
+
+/// <summary>订阅额度窗口的占用比例（0～1）和重置时间，来自 Claude Code 每次调用附带的 rate_limit_event。</summary>
+public sealed record SubscriptionQuota(string Window, double Utilization, DateTimeOffset ResetsAt);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(LlmAttempt))]
@@ -96,8 +100,9 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         LlmBlockedException => Messages.GenerationBlocked,
         _ => PipelineErrors.Classify(ex) switch
         {
-            PipelineFailure.AntigravityModelSelection => Messages.LlmLogModelSelection,
+            PipelineFailure.AntigravityModelSelection or PipelineFailure.ClaudeCodeModelSelection => Messages.LlmLogModelSelection,
             PipelineFailure.AntigravityLogin => Messages.AntigravityLoginRequired,
+            PipelineFailure.ClaudeCodeLogin => Messages.ClaudeCodeLoginRequired,
             _ => Messages.LlmLogRequestError
         }
     };

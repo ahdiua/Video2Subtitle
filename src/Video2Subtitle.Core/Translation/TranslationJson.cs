@@ -77,7 +77,7 @@ internal static class TranslationText
 
     internal static void CheckBudget(LlmCostBudget? budget, LlmRoute route)
     {
-        if (budget?.Limit == 0 && route.Provider != LlmProvider.Antigravity)
+        if (budget?.Limit == 0 && !route.Provider.UsesSubscription())
             throw new LlmBudgetException(Messages.TheCostLimitIsZeroModelRequestsAre);
     }
 }

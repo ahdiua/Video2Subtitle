@@ -3,7 +3,7 @@
 Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 - **语音识别**：通过 OpenRouter 调用 `microsoft/mai-transcribe-2.5`。
-- **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、任意 OpenAI 兼容端点（DeepSeek、硅基流动、本地 Ollama 等）、Gemini AI Studio 或 Vertex AI，三个用途各选各的。
+- **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、任意 OpenAI 兼容端点（DeepSeek、硅基流动、本地 Ollama 等）、Gemini AI Studio 或 Vertex AI，也可以借用本机的 Antigravity CLI 或 Claude Code 用订阅额度，三个用途各选各的。
 
 所有设置都在 App 的设置页，保存在 `%LOCALAPPDATA%\Video2Subtitle\settings.json`。Linux 和 macOS 上只有命令行，设置文件的位置和手动修改方法见[命令行](cli.md)「在 Linux 和 macOS 上」。
 
@@ -55,6 +55,7 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 | Vertex、AI Studio | Google 搜索 | 搜索按次计费：每月 5000 次免费，之后每 1000 次 $14。程序按 $0.014/次 估算，不扣免费额度。一部片通常搜 5–12 次 |
 | OpenRouter | `openrouter:web_search`，每次请求最多 8 次 | 服务端返回的费用已含搜索费 |
 | Antigravity | agy 自带的搜索 | 订阅额度；处理的 token 是不搜时的 3–5 倍 |
+| Claude Code | claude 自带的 WebSearch 工具 | 订阅额度 |
 | OpenAI 兼容端点 | 不支持，照常分析 | — |
 
 查证只在生成全片参考时做一次，翻译和校对不联网。开关和片名都不影响已完成的分析：之前分析过的项目不会因此重跑，想用新方式重做就在项目页对「全片分析」选「从这里重跑」，或在术语页「重新分析全片」。
@@ -149,6 +150,25 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - **条款**：Antigravity 附加服务条款（2026 年 12 月修订）允许以无头模式运行未修改的 agy，或者从别的程序把它当作工具调用。Video2Subtitle 只启动官方 agy，不读取它的登录凭据。
 - **限制**：不支持批量翻译；档位只有 Standard。
 
+### Claude Code（订阅额度）
+
+用自己的 Claude 订阅（Pro、Max 等）额度，不按次付费。每次请求在本机启动一次官方 Claude Code（`claude`）的无头模式（`claude -p`），不需要密钥。
+
+- 先安装 Claude Code，在终端运行 `claude`，用 `/login` 登录 Claude 订阅账号。官方安装脚本装在 `~/.local/bin`；不在 PATH 里也不在这个位置时，在卡片里填 `claude` 程序的路径。
+- 服务商选 Claude Code，模型填别名 `sonnet`、`opus`、`haiku`、`fable`，或完整的模型 ID（如 `claude-opus-5-5`）。命令行 `v2s llm models --provider claudecode` 能列出可用的名字，不消耗额度。思考强度可选 LOW、MEDIUM、HIGH、XHIGH、MAX，或者不发送（用 Claude Code 的默认值）。
+- 卡片里的「检查」读取登录方式和订阅档，不消耗额度。本次运行发过请求以后，还会显示最近一次请求时 5 小时和 7 天额度的占用比例和重置时间；处理时的运行日志每次请求也会显示。
+- **只用订阅额度**：每次运行前先查一次登录方式，不是 Claude 订阅登录（例如 Console 账号、API key、Bedrock 或 Vertex）就直接报错，不会悄悄按量计费。为此不会把 `ANTHROPIC_*` 环境变量传给 claude（无头模式下 `ANTHROPIC_API_KEY` 总是优先于订阅登录）。用 `claude setup-token` 生成、放在 `CLAUDE_CODE_OAUTH_TOKEN` 里的订阅令牌可以用。
+- **额度和你平时用 Claude Code 写代码是同一份**。整集翻译会明显占用 5 小时额度，额度用完时那一批直接报错并写明重置时间，重新运行会接着翻；不会在程序里干等几个小时。
+- **开销小、有缓存**：整段系统提示换成翻译提示，只开放交结果用的 `StructuredOutput` 工具，每次请求的固定开销约 1 千 token。Claude 的提示缓存跨请求有效：同一集后面的批次，系统提示（含全片参考）按缓存读取。
+- **不受你的 Claude Code 配置影响**：不加载用户和项目设置（`--setting-sources ""`），所以你的钩子、插件、MCP 服务器和全局 `CLAUDE.md` 都不会进入翻译请求；工作目录是空的临时目录；不保存会话（`--no-session-persistence`），没有要清理的东西。
+- **网络**：跟随设置页「网络」里当前生效的代理。选 HTTP 时代理地址通过 `HTTPS_PROXY` 传给 claude；选「不使用代理」时直连。**Claude Code 不支持 SOCKS5 代理**，这时会直接报错，请改用 HTTP 代理。
+- **超时与并发**：单次请求默认等 900 秒，整个程序同时最多发 2 个 claude 请求。被限流时会退避重试，最多 3 次；额度用完不重试。
+- **实测**：一批 8 条台词（sonnet，MEDIUM，系统提示约 6.6k 字符）约 21 秒、一次完成，输入约 6.8k token、输出约 300 token，按标价折合约 $0.03。
+- **没装 claude 时**：计划要执行的阶段里有用 Claude Code 的，会在发出任何付费请求（包括语音识别）之前报错。
+- **费用**：账目里记为 $0。「每次运行费用上限」不拦截 Claude Code 请求，`--max-cost 0` 也照常发送。
+- **条款**：Claude Code 的[法律与合规说明](https://code.claude.com/docs/en/legal-and-compliance)不允许第三方程序提供 Claude 账号登录、经手登录凭据，或者替用户转发订阅额度；同时写明不妨碍用户用自己的订阅登录未修改的 Claude Code。Video2Subtitle 不附带 claude，只启动你自己安装并登录的官方程序，不读取登录凭据。订阅额度按个人的日常使用设计，Anthropic 保留不经通知限制用量的权利，大量处理前请自行斟酌。
+- **限制**：不支持批量翻译；档位只有 Standard。
+
 ## 翻译方式
 
 设置页「翻译方式」决定整片翻译怎么跑：实时（默认）、批量或全片上下文。
@@ -185,11 +205,11 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 **怎么看花了多少**
 - 项目页的「累计费用」是这个视频到目前为止的已知费用，包括语音识别和大模型。
 - 每次大模型调用都记在项目目录的 `llm.jsonl` 里，包括模型、用量、费用和实际档位。
-- 处理过程中，项目页的「运行日志」和命令行都会逐次显示每个请求的用量、费用和耗时，以及限流退避和换区。每个阶段结束前还有一行汇总。Antigravity 的请求显示「订阅额度」，账目里仍记 $0。
+- 处理过程中，项目页的「运行日志」和命令行都会逐次显示每个请求的用量、费用和耗时，以及限流退避和换区。每个阶段结束前还有一行汇总。Antigravity 和 Claude Code 的请求显示「订阅额度」，账目里仍记 $0；Claude Code 还会显示 5 小时和 7 天额度已用的比例。
 - 写不进 `llm.jsonl`（例如项目目录变成只读）时，日志里会提示一条，但已经完成的请求结果照常使用和缓存，不会因此重新付费。
 
 **怎么控制**
-- **每次运行费用上限**：只算大模型。每次请求前先按预计用量预留额度；超出上限时停在当前阶段，下次可以接着跑。设置里填 0 表示不限。Antigravity 请求不受这个上限限制（命令行 `--max-cost 0` 也拦不住），因为它消耗的是订阅额度而不是钱。
+- **每次运行费用上限**：只算大模型。每次请求前先按预计用量预留额度；超出上限时停在当前阶段，下次可以接着跑。设置里填 0 表示不限。Antigravity 和 Claude Code 请求不受这个上限限制（命令行 `--max-cost 0` 也拦不住），因为它们消耗的是订阅额度而不是钱。
 - **缓存**：已经付过费的识别结果和翻译批次都会缓存。中断后续跑、或者改了与之无关的设置，都不会重复请求。
 - **重跑前提示**：改了模型或参数后重新处理时，会先列出哪些阶段要重新付费，确认后才开始。
 - **只重译选中的**：校对时只重译选中的几条，按项目的翻译模型计费。
@@ -198,7 +218,7 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - Gemini（Vertex、AI Studio）：内置单价，写在 `src/Video2Subtitle.Core/Settings/LlmPricing.cs`。
 - OpenRouter：优先用服务端返回的实际费用，没有时按内置单价估算。用自己的上游密钥（BYOK）时，服务端把 OpenRouter 的手续费和上游模型费用分开返回，程序会把两者相加。
 - OpenAI 兼容端点：没有内置单价，见下一节。
-- Antigravity：用订阅额度，记为 $0。
+- Antigravity、Claude Code：用订阅额度，记为 $0。
 
 ### 兼容端点的单价
 

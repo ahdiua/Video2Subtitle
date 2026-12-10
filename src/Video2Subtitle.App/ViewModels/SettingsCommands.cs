@@ -77,6 +77,9 @@ public sealed partial class SettingsViewModel
         AgyTimeoutSeconds = s.Antigravity.TimeoutSeconds;
         AgyMaxConcurrency = s.Antigravity.MaxConcurrency;
         AgyDeleteConversations = s.Antigravity.DeleteConversations;
+        ClaudePath = s.ClaudeCode.ClaudePath ?? "";
+        ClaudeTimeoutSeconds = s.ClaudeCode.TimeoutSeconds;
+        ClaudeMaxConcurrency = s.ClaudeCode.MaxConcurrency;
         SttModel = s.Stt.Model;
         VertexCredentialsPath = s.Vertex.CredentialsPath ?? "";
         VertexProjectId = s.Vertex.ProjectId ?? "";
@@ -122,7 +125,8 @@ public sealed partial class SettingsViewModel
         ValidateMode(service.Current);
         UpdateEndpointStatus(service.Current.OpenAiCompatible);
         await Task.WhenAll(RefreshChecksAsync(), SettingsChecks.UsesAntigravity(service.Current)
-            ? CheckAntigravityAsync(CancellationToken.None) : Task.CompletedTask);
+            ? CheckAntigravityAsync(CancellationToken.None) : Task.CompletedTask, SettingsChecks.UsesClaudeCode(service.Current)
+            ? CheckClaudeCodeAsync(CancellationToken.None) : Task.CompletedTask);
     }
 
     private async void FieldChanged(object? sender, PropertyChangedEventArgs args)
@@ -209,7 +213,7 @@ public sealed partial class SettingsViewModel
                 RouteError = AppText.Format("CheckTheProviderModelAndServiceTierFor", row.Purpose);
                 return original;
             }
-            if (row.IsAntigravity && row.Model.Contains(':'))
+            if (row.UsesCliEffort && row.Model.Contains(':'))
             {
                 RouteError = AppText.Format("SettingsAgyModelCannotContainColon", row.Purpose);
                 return original;
@@ -229,6 +233,7 @@ public sealed partial class SettingsViewModel
             OpenRouterKeyRef = OpenRouterKeyRef == s.OpenRouterKeyRef.Reference ? s.OpenRouterKeyRef : SettingsChecks.KeyReference(OpenRouterKeyRef),
             AiStudio = s.AiStudio with { ApiKey = AiStudioKeyRef == s.AiStudio.ApiKey.Reference ? s.AiStudio.ApiKey : SettingsChecks.KeyReference(AiStudioKeyRef) },
             Antigravity = ReadAntigravity(s.Antigravity),
+            ClaudeCode = ReadClaudeCode(s.ClaudeCode),
             Vertex = s.Vertex with { CredentialsPath = Optional(VertexCredentialsPath), ProjectId = Optional(VertexProjectId),
                 Location = Optional(VertexLocation) ?? "global", BatchBucket = Optional(VertexBatchBucket) },
             Translate = Route(Routes[0], s.Translate), Analyze = Route(Routes[1], s.Analyze), Split = Route(Routes[2], s.Split),
@@ -265,7 +270,8 @@ public sealed partial class SettingsViewModel
         }
         string[] errors = [TranslationModeError, MaxCostPerRunError, SttModelError, RouteError, SourceSoftLimitError,
             SourceHardLimitError, TranslationLimitError, MinDurationSecError, MaxDurationSecError, CpsWarningError,
-            AntigravityUse.IsUsed ? AntigravityTimeoutError : "", AntigravityUse.IsUsed ? AntigravityConcurrencyError : ""];
+            AntigravityUse.IsUsed ? AntigravityTimeoutError : "", AntigravityUse.IsUsed ? AntigravityConcurrencyError : "",
+            ClaudeCodeUse.IsUsed ? ClaudeCodeTimeoutError : "", ClaudeCodeUse.IsUsed ? ClaudeCodeConcurrencyError : ""];
         service.Update(proposed, errors.FirstOrDefault(e => e.Length > 0) ?? "");
     }
 
@@ -315,7 +321,7 @@ public sealed partial class SettingsViewModel
         {
             var s = service.Current;
             var test = tester!.TestAsync(s, source.Token);
-            await Task.WhenAll(test, CheckAntigravityAsync(source.Token));
+            await Task.WhenAll(test, CheckAntigravityAsync(source.Token), CheckClaudeCodeAsync(source.Token));
             var result = await test;
             if (version == connectionVersion)
                 (OpenRouterKeyStatus, AiStudioKeyStatus, VertexCredentialsStatus) = (result.OpenRouter, result.AiStudio, result.Vertex);

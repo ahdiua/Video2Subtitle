@@ -42,6 +42,7 @@ internal sealed class PlayerLocations(IPlayerEnvironment environment)
     internal static PlayerLocations SystemLocations { get; } = new(new PlayerEnvironment());
 
     internal string? LocalAppData => Root("LOCALAPPDATA");
+    internal string? UserHome => OperatingSystem.IsWindows() ? Root("USERPROFILE") : Root("HOME");
 
     internal IEnumerable<string> PathDirectories => (environment.Variable("PATH") ?? "")
         .Split(Path.PathSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

@@ -1527,13 +1527,13 @@
     <value>正在检查 agy 的登录状态和额度…</value>
   </data>
   <data name="SettingsAgyModelCannotContainColon" xml:space="preserve">
-    <value>{0}的 Antigravity 模型名不能包含冒号。请在强度下拉框单独选择思考强度。</value>
+    <value>{0}的模型名不能包含冒号。请在强度下拉框单独选择思考强度。</value>
   </data>
   <data name="OnlyMissingItemsWillUseSubscriptionQuota" xml:space="preserve">
-    <value>只处理这些缺项，将使用 Antigravity 订阅额度。</value>
+    <value>只处理这些缺项，将使用订阅额度。</value>
   </data>
   <data name="CompletedStagesWillUseSubscriptionQuota" xml:space="preserve">
-    <value>已完成的{0}将重新执行，可能消耗 Antigravity 订阅额度。</value>
+    <value>已完成的{0}将重新执行，可能消耗订阅额度。</value>
   </data>
   <data name="CompletedStageModelDiffers" xml:space="preserve">
     <value>已完成的{0}用的是 {1}，之后的新请求用设置里的 {2}。</value>
@@ -1609,5 +1609,29 @@
   </data>
   <data name="SettingsAnalyzeWebSearchHint.Text" xml:space="preserve">
     <value>让模型上网查人名和术语的通行译名，每部片多花几美分</value>
+  </data>
+  <data name="ClaudeCode" xml:space="preserve">
+    <value>Claude Code</value>
+  </data>
+  <data name="SettingsClaudeProgram.Text" xml:space="preserve">
+    <value>claude 程序</value>
+  </data>
+  <data name="SettingsClaudeProgramHint.Text" xml:space="preserve">
+    <value>官方 Claude Code。先在终端运行 claude，用 /login 登录 Claude 订阅账号</value>
+  </data>
+  <data name="SettingsClaudePath.PlaceholderText" xml:space="preserve">
+    <value>留空自动查找</value>
+  </data>
+  <data name="SettingsClaudeCheck.Content" xml:space="preserve">
+    <value>检查</value>
+  </data>
+  <data name="SettingsClaudeQuotaNote.Text" xml:space="preserve">
+    <value>用的是 Claude 订阅额度，不按次计费，和平时用 Claude Code 共用同一份额度。不支持用 API key 登录，也不支持 SOCKS5 代理</value>
+  </data>
+  <data name="SettingsClaudeTimeoutHint.Text" xml:space="preserve">
+    <value>单次请求的时限；同一账号同时开太多容易被限流</value>
+  </data>
+  <data name="ClaudeCodeChecking" xml:space="preserve">
+    <value>正在检查 claude 的登录状态…</value>
   </data>
 </root>

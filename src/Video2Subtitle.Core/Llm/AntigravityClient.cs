@@ -30,14 +30,14 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
     public async Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var route = request.Route.ValidateAntigravity();
+        var route = request.Route.ValidateCliRoute();
         var options = settings.Antigravity;
         SettingsLimits.ValidateAntigravity(options);
         string? executable = new ToolLocator(settings).Find("agy");
         if (!File.Exists(executable)) throw new InvalidOperationException(Messages.AntigravityNotFound);
 
         var timer = Stopwatch.StartNew();
-        var retry = new LlmRetryPlan(route.Provider, settings.Vertex, antigravity: options);
+        var retry = new LlmRetryPlan(route.Provider, settings.Vertex, cli: (options.MaxAttempts, options.RetryWaitBudgetSeconds));
         string payload = new JsonObject
         {
             ["event"] = "user", ["message"] = new JsonObject { ["content"] = Prompt(request.System, request.User, request.WebSearch) }

@@ -23,16 +23,23 @@ public sealed record SettingsLimits(double SourceSoftLimit, double SourceHardLim
     public static string AntigravityTimeoutError(double seconds) => Range(seconds, 1, 86400, true);
     public static string AntigravityConcurrencyError(double count) => Range(count, 1, 64, true);
 
-    internal static void ValidateAntigravity(AntigravitySettings settings)
+    internal static void ValidateAntigravity(AntigravitySettings settings) => ValidateCli(Messages.AntigravitySettingInvalid,
+        settings.TimeoutSeconds, settings.MaxConcurrency, settings.MaxAttempts, settings.RetryWaitBudgetSeconds);
+
+    internal static void ValidateClaudeCode(ClaudeCodeSettings settings) => ValidateCli(Messages.ClaudeCodeSettingInvalid,
+        settings.TimeoutSeconds, settings.MaxConcurrency, settings.MaxAttempts, settings.RetryWaitBudgetSeconds);
+
+    // 订阅 CLI 共用的范围：超时与并发同设置页，重试次数与等待预算只在 settings.json 里改。
+    private static void ValidateCli(string format, int timeoutSeconds, int maxConcurrency, int maxAttempts, int retryWaitBudgetSeconds)
     {
         (string Name, string Error)[] errors =
         [
-            ("timeoutSeconds", AntigravityTimeoutError(settings.TimeoutSeconds)),
-            ("maxConcurrency", AntigravityConcurrencyError(settings.MaxConcurrency)),
-            ("maxAttempts", Range(settings.MaxAttempts, 1, 64, true)),
-            ("retryWaitBudgetSeconds", Range(settings.RetryWaitBudgetSeconds, 0, 86400, true))
+            ("timeoutSeconds", AntigravityTimeoutError(timeoutSeconds)),
+            ("maxConcurrency", AntigravityConcurrencyError(maxConcurrency)),
+            ("maxAttempts", Range(maxAttempts, 1, 64, true)),
+            ("retryWaitBudgetSeconds", Range(retryWaitBudgetSeconds, 0, 86400, true))
         ];
         foreach (var (name, error) in errors)
-            if (error.Length > 0) throw new ArgumentException(UiCulture.Format(Messages.AntigravitySettingInvalid, name, error));
+            if (error.Length > 0) throw new ArgumentException(UiCulture.Format(format, name, error));
     }
 }

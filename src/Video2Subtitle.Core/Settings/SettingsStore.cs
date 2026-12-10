@@ -59,6 +59,8 @@ public sealed class SettingsStore(string? filePath = null)
             FillMissing(compatible, defaults["openAiCompatible"]!.AsObject());
             if (root["antigravity"] is not JsonObject antigravity) throw new JsonException(Messages.AntigravitySettingsMustBeObject);
             FillMissing(antigravity, defaults["antigravity"]!.AsObject());
+            if (root["claudeCode"] is not JsonObject claudeCode) throw new JsonException(Messages.ClaudeCodeSettingsMustBeObject);
+            FillMissing(claudeCode, defaults["claudeCode"]!.AsObject());
             if (root["llmPricing"] is JsonObject prices)
                 foreach (var (_, value) in prices)
                     if (value is JsonObject price)
@@ -83,21 +85,20 @@ public sealed class SettingsStore(string? filePath = null)
     {
         settings = settings with { Proxy = settings.Proxy.Normalize(),
             NewProjectStyle = settings.NewProjectStyle is { } id && AssStyle.PresetIds.Contains(id) ? id : null };
-        if (SettingsChecks.UsesAntigravity(settings))
-        {
-            SettingsLimits.ValidateAntigravity(settings.Antigravity);
-            settings = ApplyAntigravityRoutes(settings);
-        }
+        bool antigravity = SettingsChecks.UsesAntigravity(settings), claudeCode = SettingsChecks.UsesClaudeCode(settings);
+        if (antigravity) SettingsLimits.ValidateAntigravity(settings.Antigravity);
+        if (claudeCode) SettingsLimits.ValidateClaudeCode(settings.ClaudeCode);
+        if (antigravity || claudeCode) settings = ApplyCliRoutes(settings);
         settings.OpenAiCompatible.Validate(settings.Translate.Provider == LlmProvider.OpenAiCompatible ||
             settings.Analyze.Provider == LlmProvider.OpenAiCompatible || settings.Split.Provider == LlmProvider.OpenAiCompatible);
         return AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);
     }
 
-    private static AppSettings ApplyAntigravityRoutes(AppSettings settings) => settings with
+    private static AppSettings ApplyCliRoutes(AppSettings settings) => settings with
     {
-        Translate = settings.Translate.ValidateAntigravity(),
-        Analyze = settings.Analyze.ValidateAntigravity(),
-        Split = settings.Split.ValidateAntigravity()
+        Translate = settings.Translate.ValidateCliRoute(),
+        Analyze = settings.Analyze.ValidateCliRoute(),
+        Split = settings.Split.ValidateCliRoute()
     };
 
     private static void FillMissing(JsonObject target, JsonObject defaults)

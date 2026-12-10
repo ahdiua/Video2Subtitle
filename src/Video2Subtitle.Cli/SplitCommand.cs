@@ -19,7 +19,7 @@ internal static class SplitCommand
     {
         return new Option<decimal?>("--max-cost")
         {
-            Description = $"本次模型调用费用软上限（美元），显式 0 禁止发送新请求。省略时沿用设置，设置为 0 表示不限。{BudgetNote}。Antigravity（agy）用订阅额度，不受此上限限制，0 也照常发送。",
+            Description = $"本次模型调用费用软上限（美元），显式 0 禁止发送新请求。省略时沿用设置，设置为 0 表示不限。{BudgetNote}。Antigravity（agy）和 Claude Code（claude）用订阅额度，不受此上限限制，0 也照常发送。",
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = result =>
             {

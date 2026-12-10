@@ -11,7 +11,8 @@ internal static class AnalysisContext
         "如果能确定作品，用搜索查证人物和术语在目标语言里的通行译名（优先官方正版译名，其次最常见的字幕组译名），以及语音识别可能听错的专有名词的正确写法。最多搜索 8 次，只查拿不准的，不要逐个查。查到的依据在 notes 或 note 里用一句话写明（例如“官方译名”“通行译名”），没查到的照常按台词判断。";
 
     internal static bool SupportsWebSearch(LlmRoute route) =>
-        route.Provider is LlmProvider.Vertex or LlmProvider.AiStudio or LlmProvider.OpenRouter or LlmProvider.Antigravity;
+        route.Provider is LlmProvider.Vertex or LlmProvider.AiStudio or LlmProvider.OpenRouter or LlmProvider.Antigravity
+            or LlmProvider.ClaudeCode;
 
     internal static string BuildSystem(string basePrompt, bool webSearch)
     {
