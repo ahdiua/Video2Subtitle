@@ -56,6 +56,7 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
   - 在 Windows 上跑全部测试，打 7z 便携版和安装器；
   - 同时在 Linux 上跑核心和命令行的测试，打 `linux-x64`、`linux-arm64` 两个命令行包，并解压 x64 的包运行一次 `v2s --version` 和 `v2s doctor`；
   - 全部成功后，统一计算 `SHA256SUMS.txt` 并发布 Release。版本号带 `-` 的会标成预发布。
+  - Release 说明开头是 `.github/release-notes.md` 里的下载指引，`{version}`、`{tag}`、`{repo}` 会换成实际值，后面接 GitHub 自动生成的变更列表。改了发布的文件或平台，记得同步改这个模板。
 - 在 Actions 页面手动运行这个工作流，只打包并上传各平台的构建产物（保留 3 天），不创建 Release。
 - 目前没有代码签名。
 

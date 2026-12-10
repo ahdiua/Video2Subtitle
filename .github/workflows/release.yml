@@ -147,6 +147,12 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     steps:
+      # 只取下载指引的模板
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v7
         with:
           path: dist
@@ -162,7 +168,11 @@ jobs:
           if ($files.Count -lt 4) { throw "构建产物不全：$($files.Name -join ', ')" }
           $sums = foreach ($file in $files) { '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant(), $file.Name }
           Set-Content -Encoding utf8NoBOM dist/SHA256SUMS.txt $sums
-          $options = @('--repo', $env:GITHUB_REPOSITORY, '--title', "Video2Subtitle $env:VERSION", '--generate-notes')
+          # 下载指引在前，GitHub 自动生成的变更列表接在后面
+          $notes = (Get-Content -Raw .github/release-notes.md).Replace('{version}', $env:VERSION).Replace('{tag}', $env:GITHUB_REF_NAME).Replace('{repo}', $env:GITHUB_REPOSITORY)
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          Set-Content -Encoding utf8NoBOM $notesFile $notes
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--title', "Video2Subtitle $env:VERSION", '--notes-file', $notesFile, '--generate-notes')
           if ($env:VERSION.Contains('-')) { $options += '--prerelease' }
           gh release create $env:GITHUB_REF_NAME @($files.FullName) dist/SHA256SUMS.txt @options
           if ($LASTEXITCODE -ne 0) { throw '创建 Release 失败' }
