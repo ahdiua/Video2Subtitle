@@ -5,14 +5,14 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - **语音识别**：通过 OpenRouter 调用 `microsoft/mai-transcribe-2.5`。
 - **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、任意 OpenAI 兼容端点（DeepSeek、硅基流动、本地 Ollama 等）、Gemini AI Studio 或 Vertex AI，三个用途各选各的。
 
-所有设置都在 App 的设置页，保存在 `%LOCALAPPDATA%\Video2Subtitle\settings.json`。
+所有设置都在 App 的设置页，保存在 `%LOCALAPPDATA%\Video2Subtitle\settings.json`。Linux 和 macOS 上只有命令行，设置文件的位置和手动修改方法见[命令行](cli.md)「在 Linux 和 macOS 上」。
 
 ## 密钥怎么保存
 
 密钥输入框接受两种写法：
 
 - **`env:变量名`**：从环境变量读取，例如 `env:OR_API`。设置文件里只记录变量名。
-- **直接粘贴密钥**：点「加密保存」后，用当前 Windows 账户的 DPAPI 加密，设置文件里存的是 `dpapi:` 开头的密文。密文只有同一台电脑上的同一个账户能解开。
+- **直接粘贴密钥**：点「加密保存」后，用当前 Windows 账户的 DPAPI 加密，设置文件里存的是 `dpapi:` 开头的密文。密文只有同一台电脑上的同一个账户能解开。Linux 和 macOS 没有 DPAPI，只能用 `env:` 写法。
 
 明文密钥不会写进设置文件或日志。界面和日志里出现的请求信息都会先脱敏。
 

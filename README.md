@@ -26,7 +26,7 @@
 - **翻译**：先通读全片，整理出角色和术语，再动手翻译。
 - **校对**：在校对页里一边看画面一边改。
 
-*A Windows (WinUI 3) app that turns raw video into bilingual subtitles: cloud speech recognition with word-level timestamps, LLM-assisted line splitting, context-aware translation into Chinese, an editor with an embedded mpv player, and ASS/SRT export. The interface is available in Chinese and English.*
+*A Windows (WinUI 3) app that turns raw video into bilingual subtitles: cloud speech recognition with word-level timestamps, LLM-assisted line splitting, context-aware translation into Chinese, an editor with an embedded mpv player, and ASS/SRT export. The interface is available in Chinese and English. The command-line tool `v2s` also runs on Linux and macOS.*
 
 ## 功能
 
@@ -62,7 +62,7 @@
   - 可以给每次运行设费用上限，界面上随时能看到已经花了多少。
 - **中英文界面**：默认跟随系统语言，也可以在设置里切换。界面语言不影响字幕的源语言和目标语言。
 - **代理**：默认跟随系统代理，也可以在设置里指定 HTTP 或 SOCKS5 代理（由代理解析域名）。
-- **命令行**：`v2s` 和界面共用同一套核心，适合批量处理和排查问题。
+- **命令行**：`v2s` 和界面共用同一套核心，适合批量处理和排查问题。另有 Linux 和 macOS 版。
 
 | 项目页 | 术语页 |
 |---|---|
@@ -72,11 +72,11 @@
 
 | 项目 | 说明 |
 |---|---|
-| 系统 | Windows 10 1809 或更新版本，x64 |
+| 系统 | App：Windows 10 1809 或更新版本，x64。命令行 `v2s` 另有 Linux（x64、arm64）和 macOS（Apple 芯片）版 |
 | ffmpeg | 需要 `ffmpeg` 和 `ffprobe`，放进 PATH，或者在设置里指定路径 |
 | OpenRouter 密钥 | 语音识别必须用它 |
 | 大模型 | 默认用 OpenRouter，和识别共用一个密钥。也可以换成任意 OpenAI 兼容端点、Gemini AI Studio 或 Vertex AI |
-| mpv.net（可选） | 内嵌预览要用它自带的 `libmpv-2.dll`。不装也行：可以用外部 mpv 窗口预览，或者不预览 |
+| mpv.net（可选，仅 Windows） | 内嵌预览要用它自带的 `libmpv-2.dll`。不装也行：可以用外部 mpv 窗口预览，或者不预览 |
 | 字体（可选） | 界面推荐装 [MiSans](https://hyperos.mi.com/font/) 和 [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（日文原文用），选静态版，不要文件名带 `VF`、`VariableFont` 的可变字体。没装时用 Windows 自带的微软雅黑和 Yu Gothic。导出字幕的推荐字体见[使用指南](docs/usage.md)「字幕样式」 |
 
 各项服务怎么配置、大概花多少钱，见[服务、密钥与费用](docs/services.md)。
@@ -92,6 +92,18 @@
 - 两者都是自包含版本，不用另装 .NET。命令行 `v2s.exe` 在同一个目录里。
 - 程序没有代码签名，第一次运行时 Windows 可能提示「Windows 已保护你的电脑」。点「更多信息」→「仍要运行」即可。
 - 设置和项目数据存放在 `%LOCALAPPDATA%\Video2Subtitle`，卸载时不会删除。
+
+**Linux 和 macOS（只有命令行）**：下载 `v2s-<版本>-linux-x64.tar.gz`、`v2s-<版本>-linux-arm64.tar.gz` 或 `v2s-<版本>-osx-arm64.tar.gz`，解压后运行其中的 `v2s`：
+
+```sh
+tar -xzf v2s-<版本>-linux-x64.tar.gz
+./v2s-<版本>-linux-x64/v2s doctor
+```
+
+- 同样是自包含版本，不用另装 .NET。想在任意目录直接用 `v2s`，把解压出的目录加进 PATH，或者在 PATH 里的目录建一个指向它的符号链接。
+- Linux 需要系统的 ICU 库（`libicu`），大多数发行版默认就有。
+- macOS 只支持 Apple 芯片，不支持 Intel 芯片的 Mac。程序没有经过苹果公证，用浏览器下载时，第一次运行可能提示无法验证开发者。先执行 `xattr -dr com.apple.quarantine v2s-<版本>-osx-arm64` 再运行。
+- 没有图形界面。默认设置下只要设好环境变量 `OR_API`、装好 ffmpeg 就能用；换模型、设置文件的位置等见[命令行](docs/cli.md)。
 
 想自己构建，见[开发指南](docs/development.md)。
 

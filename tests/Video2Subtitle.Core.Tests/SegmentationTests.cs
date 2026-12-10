@@ -20,12 +20,13 @@ public sealed class SegmentationTests
     [Fact]
     public void IcuAndFallbackUseUtf16TokenOffsets()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            var offsets = WordBreaker.IcuWords("東京都に行く");
-            Assert.Contains(6, offsets);
-            Assert.True(offsets.Count > 2);
-        }
+        // 发布的三个平台（Windows、Linux、macOS）都要能加载系统 ICU，否则断句退化为规则。
+        Assert.True(WordBreaker.IcuAvailable);
+        var offsets = WordBreaker.IcuWords("東京都に行く");
+        Assert.Contains(0, offsets);
+        Assert.Contains(6, offsets);
+        Assert.True(offsets.Count > 2);
+        Assert.Equal(7, WordBreaker.IcuWords("𠮷野家に行く").Max()); // 代理对按 UTF-16 计，末尾边界 = Length
         Token[] tokens = [new("東",0),new("京",100),new("は",200),new("あ",300),new("か",400,420,"、"),
             new("ね",500,520),new("る",820,850,"。"),new("か",851)];
         List<string> messages = [];
@@ -153,16 +154,13 @@ public sealed class SegmentationTests
         Assert.NotEqual(ProjectSegmentation.BoundaryHash([pause]), ProjectSegmentation.BoundaryHash([comma]));
         Assert.NotEqual(ProjectSegmentation.BoundaryHash([comma]), ProjectSegmentation.BoundaryHash(
             [new(1, new(0, 1), tokens, breaker), new(2, new(1, 3), tokens, breaker)]));
-        if (OperatingSystem.IsWindows())
-        {
-            var words = "東京大学医学部附属病院".Select((c, i) => new Token(c.ToString(), i * 100)).ToArray();
-            var span = new TokenSpan(0, words.Length);
-            var icu = new SplitGroup(1, span, words, new WordBreaker());
-            var fallback = new SplitGroup(1, span, words, breaker);
-            Assert.NotEmpty(icu.Candidates);
-            Assert.Empty(fallback.Candidates);
-            Assert.NotEqual(ProjectSegmentation.BoundaryHash([icu]), ProjectSegmentation.BoundaryHash([fallback]));
-        }
+        var words = "東京大学医学部附属病院".Select((c, i) => new Token(c.ToString(), i * 100)).ToArray();
+        var span = new TokenSpan(0, words.Length);
+        var icu = new SplitGroup(1, span, words, new WordBreaker());
+        var fallback = new SplitGroup(1, span, words, breaker);
+        Assert.NotEmpty(icu.Candidates);
+        Assert.Empty(fallback.Candidates);
+        Assert.NotEqual(ProjectSegmentation.BoundaryHash([icu]), ProjectSegmentation.BoundaryHash([fallback]));
     }
 
     [Fact]

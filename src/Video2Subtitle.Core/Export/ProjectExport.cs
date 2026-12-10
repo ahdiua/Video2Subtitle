@@ -112,7 +112,8 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
 
         ExportResult Result(bool skipped) => new(files, skipped)
         {
-            Fonts = catalog == null ? [] : AssStyle.Load(inputs.Preset).DescribeFonts(inputs.Layout,
+            // 查不到本机字体时不作说明，否则每个推荐字体都会被误报为“未安装”。
+            Fonts = catalog is not { Known: true } ? [] : AssStyle.Load(inputs.Preset).DescribeFonts(inputs.Layout,
                 AssWriter.IsJapanese(inputs.SourceLanguage, cues, true), AssWriter.IsJapanese(inputs.TargetLanguage, cues, false), catalog)
         };
 

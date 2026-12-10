@@ -1,4 +1,6 @@
-# 推送 v1.2.3 这样的标签时：跑测试、打 7z 便携版和安装器，并直接发布 Release。
+# 推送 v1.2.3 这样的标签时：分别在 Windows、Linux、macOS 上跑测试和打包，全部成功后直接发布 Release。
+#   Windows：7z 便携版和安装器（App 和 v2s 命令行）。
+#   Linux x64、Linux arm64、macOS（Apple 芯片）：只有 v2s 命令行，tar.gz。
 # 也可以在 Actions 页面手动运行，只上传构建产物（保留 3 天），不建 Release。
 name: Release
 
@@ -15,13 +17,29 @@ on:
 permissions:
   contents: write
 
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+    steps:
+      - name: 确定版本号
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : $env:INPUT_VERSION
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "版本号格式不对：$version" }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+  windows:
+    needs: version
     runs-on: windows-2025
     timeout-minutes: 40
-    defaults:
-      run:
-        shell: pwsh
     steps:
       - uses: actions/checkout@v5
 
@@ -31,15 +49,6 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
-
-      - name: 确定版本号
-        id: version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : $env:INPUT_VERSION
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "版本号格式不对：$version" }
-          "value=$version" >> $env:GITHUB_OUTPUT
 
       - name: 安装 ffmpeg 和 Inno Setup
         run: |
@@ -58,29 +67,104 @@ jobs:
 
       - name: 打包
         env:
-          VERSION: ${{ steps.version.outputs.value }}
+          VERSION: ${{ needs.version.outputs.value }}
         run: ./scripts/Build-Release.ps1 -Version $env:VERSION -Iscc $env:ISCC
 
       - name: 上传构建产物
-        if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v6
         with:
-          name: Video2Subtitle-${{ steps.version.outputs.value }}
+          name: windows
           path: |
             artifacts/*.7z
             artifacts/*-setup.exe
-            artifacts/SHA256SUMS.txt
           retention-days: 3
           compression-level: 0
 
+  cli:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # arm64 版在 x64 机器上交叉发布，只有 native 那个运行时做冒烟测试
+          - os: ubuntu-24.04
+            runtimes: linux-x64 linux-arm64
+            native: linux-x64
+          - os: macos-15
+            runtimes: osx-arm64
+            native: osx-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: 安装 ffmpeg
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            if ($IsMacOS) { brew install ffmpeg } else { sudo apt-get update -q; sudo apt-get install -y -q --no-install-recommends ffmpeg }
+            if ($LASTEXITCODE -ne 0) { throw '安装 ffmpeg 失败' }
+          }
+
+      # App 只能在 Windows 上构建，这里只测核心和命令行。
+      - name: 测试
+        run: dotnet test tests/Video2Subtitle.Core.Tests -nologo
+
+      - name: 打包
+        env:
+          VERSION: ${{ needs.version.outputs.value }}
+          RUNTIMES: ${{ matrix.runtimes }}
+        run: |
+          foreach ($runtime in $env:RUNTIMES -split ' ') { ./scripts/Build-Cli.ps1 -Runtime $runtime -Version $env:VERSION }
+
+      - name: 冒烟测试
+        env:
+          VERSION: ${{ needs.version.outputs.value }}
+          NATIVE: ${{ matrix.native }}
+        run: |
+          $name = "v2s-$env:VERSION-$env:NATIVE"
+          $dir = Join-Path $env:RUNNER_TEMP 'smoke'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          tar -xzf "artifacts/$name.tar.gz" -C $dir
+          $v2s = Join-Path $dir $name 'v2s'
+          $reported = & $v2s --version
+          if ($LASTEXITCODE -ne 0 -or -not "$reported".StartsWith($env:VERSION)) { throw "v2s --version 输出不对：$reported" }
+          & $v2s doctor
+          if ($LASTEXITCODE -ne 0) { throw 'v2s doctor 失败' }
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-${{ matrix.native }}
+          path: artifacts/*.tar.gz
+          retention-days: 3
+          compression-level: 0
+
+  release:
+    needs: [version, windows, cli]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: 发布 Release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.value }}
+          VERSION: ${{ needs.version.outputs.value }}
         run: |
-          $files = @(Get-ChildItem artifacts -File | Where-Object { $_.Name -like '*.7z' -or $_.Name -like '*-setup.exe' -or $_.Name -eq 'SHA256SUMS.txt' }).FullName
-          $options = @('--title', "Video2Subtitle $env:VERSION", '--generate-notes')
+          $files = @(Get-ChildItem dist -File | Sort-Object Name)
+          if ($files.Count -lt 5) { throw "构建产物不全：$($files.Name -join ', ')" }
+          $sums = foreach ($file in $files) { '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant(), $file.Name }
+          Set-Content -Encoding utf8NoBOM dist/SHA256SUMS.txt $sums
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--title', "Video2Subtitle $env:VERSION", '--generate-notes')
           if ($env:VERSION.Contains('-')) { $options += '--prerelease' }
-          gh release create $env:GITHUB_REF_NAME @files @options
+          gh release create $env:GITHUB_REF_NAME @($files.FullName) dist/SHA256SUMS.txt @options
           if ($LASTEXITCODE -ne 0) { throw '创建 Release 失败' }

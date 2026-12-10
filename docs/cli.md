@@ -4,13 +4,36 @@
 
 ## 运行
 
-```powershell
-dotnet run --project src/Video2Subtitle.Cli -- <命令> [参数]
-```
+- **Windows**：安装器和便携版里都带 `v2s.exe`，和 App 在同一个目录。
+- **Linux、macOS**：Releases 里有单独的命令行包 `v2s-<版本>-<平台>.tar.gz`，解压后运行其中的 `v2s`，见 README「安装」。
+- **从源码运行**：
 
-也可以先构建，再直接运行 `src/Video2Subtitle.Cli/bin/Debug/net10.0/v2s.exe`。
+  ```powershell
+  dotnet run --project src/Video2Subtitle.Cli -- <命令> [参数]
+  ```
+
+  也可以先构建，再直接运行 `src/Video2Subtitle.Cli/bin/Debug/net10.0/v2s`（Windows 上是 `v2s.exe`）。
 
 每个命令都可以加 `--help` 查看完整参数。
+
+### 在 Linux 和 macOS 上
+
+- **设置文件**：Linux 在 `~/.local/share/Video2Subtitle/settings.json`（设了 `XDG_DATA_HOME` 时在它下面），macOS 在 `~/Library/Application Support/Video2Subtitle/settings.json`。项目目录默认是同一位置下的 `projects/`。
+- **改设置**：没有设置界面。默认设置下，语音识别、断句、全片分析和翻译都走 OpenRouter，只要设好环境变量 `OR_API`、装好 ffmpeg 就能用。要换模型或服务商，手动编辑 `settings.json`。其他项没写时用默认值，但 `translate`、`analyze`、`split` 三个路由要写全：缺少的路由会按早期版本的默认值补成 Vertex。例如把翻译和分析的思考强度调高：
+
+  ```json
+  {
+    "translate": { "provider": "OpenRouter", "model": "google/gemini-4-argon", "thinkingLevel": "HIGH" },
+    "analyze": { "provider": "OpenRouter", "model": "google/gemini-4-argon", "thinkingLevel": "HIGH" },
+    "split": { "provider": "OpenRouter", "model": "google/gemini-3.5-flash-lite", "thinkingLevel": "MINIMAL" }
+  }
+  ```
+
+  各项和 App 设置页一一对应，也可以在 Windows 上用 App 设好，再把 `settings.json` 拷过来。只是临时换一次模型的话，用下面的 `--route` 更方便。
+- **密钥**：只能写环境变量引用（`env:变量名`）。App 里「加密保存」的密钥以 `dpapi:` 开头，只有原来那台 Windows 电脑上的同一个账户能解开，拷过来不能用。
+- **字体**：导出 ASS 时，Linux 用 fontconfig（`fc-list`）查本机装了哪些字体，从样式的推荐字体里挑第一个装了的。macOS 上没有 fontconfig 时，直接写推荐字体名，由播放器自行替换。
+- **断句**用系统的 ICU 做日文分词。找不到 ICU 时会提示，并改用较粗的规则断句。
+- 预览播放器只在 Windows App 里有，命令行不需要 mpv。
 
 ## 常用命令
 

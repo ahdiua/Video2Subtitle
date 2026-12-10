@@ -109,9 +109,19 @@ public sealed class WorkspaceTests : IDisposable
         Environment.SetEnvironmentVariable(env, secret);
         Assert.Equal($"已从环境变量 {env} 读取。", SettingsChecks.Key(reference));
         Assert.DoesNotContain(secret, SettingsChecks.Key(new(secret)));
-        var protectedKey = SecretRef.Protect(secret);
-        Assert.Contains("可以解密", SettingsChecks.Key(protectedKey));
         Assert.Contains("无法解密", SettingsChecks.Key(new("dpapi:invalid")));
+        SecretRef protectedKey;
+        if (OperatingSystem.IsWindows())
+        {
+            protectedKey = SecretRef.Protect(secret);
+            Assert.Contains("可以解密", SettingsChecks.Key(protectedKey));
+        }
+        else
+        {
+            // 其他系统没有 DPAPI：加密保存报不支持，密钥改从环境变量读。
+            Assert.Throws<PlatformNotSupportedException>(() => SecretRef.Protect(secret));
+            protectedKey = reference;
+        }
         var store = new SettingsStore(Path.Combine(temp.FullName, "settings.json"));
         await store.SaveAsync(new() { OpenRouterKeyRef = protectedKey }, Ct);
         Assert.DoesNotContain(secret, await File.ReadAllTextAsync(store.FilePath, Ct));

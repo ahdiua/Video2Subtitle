@@ -54,6 +54,7 @@ public sealed class PlayerDiscoveryTests : IDisposable
     [Fact]
     public void DiscoveryUsesRegisteredPackageAndPortableLocationsInOrder()
     {
+        if (!OperatingSystem.IsWindows()) Assert.Skip("内嵌播放只用于 Windows App");
         env.Variables["LOCALAPPDATA"] = Dir("local");
         env.Variables["ProgramFiles"] = Dir("programs");
         env.Variables["SCOOP"] = Dir("custom");

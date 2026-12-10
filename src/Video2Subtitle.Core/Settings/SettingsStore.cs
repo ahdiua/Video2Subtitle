@@ -8,9 +8,12 @@ namespace Video2Subtitle.Core.Settings;
 
 public sealed class SettingsStore(string? filePath = null)
 {
+    // Linux：$XDG_DATA_HOME 或 ~/.local/share；macOS：~/Library/Application Support。
+    // DoNotVerify：Unix 上目录还不存在时 GetFolderPath 默认返回空串，路径会退化成当前目录下的相对路径。
     public static string AppDirectory => Path.Combine(
         Environment.GetEnvironmentVariable("LOCALAPPDATA") is { } path && Path.IsPathFullyQualified(path)
-            ? path : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Video2Subtitle");
+            ? path : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "Video2Subtitle");
     public string FilePath { get; } = filePath ?? Path.Combine(AppDirectory, "settings.json");
 
     public async Task<AppSettings> LoadAsync(CancellationToken ct)

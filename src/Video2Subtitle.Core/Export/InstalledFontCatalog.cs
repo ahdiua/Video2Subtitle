@@ -1,5 +1,8 @@
 using System.Collections.Frozen;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Video2Subtitle.Core.Export;
 
@@ -11,6 +14,8 @@ internal sealed class InstalledFontCatalog(IEnumerable<string>? names, IEnumerab
     private static InstalledFontCatalog? cached;
     private static long expiresAt;
 
+    // 是否真的查到了本机字体；查不到（没有 DirectWrite 或 fontconfig）时一律按“未安装”处理，但不该据此提示用户。
+    internal bool Known => installed != null;
     internal bool IsInstalled(string name) => installed?.Contains(name) == true;
     internal bool HasVariableFace(string name) => variable?.Contains(name) == true;
     internal bool IsVariable(string name) => HasVariableFace(name) && !IsInstalled(name);
@@ -20,10 +25,78 @@ internal sealed class InstalledFontCatalog(IEnumerable<string>? names, IEnumerab
         lock (gate)
         {
             if (cached != null && Environment.TickCount64 < expiresAt) return cached;
-            cached = OperatingSystem.IsWindows() ? DirectWriteFonts.ReadCatalog(AssStyle.PresetFontNames) : new(null);
+            cached = OperatingSystem.IsWindows()
+                ? DirectWriteFonts.ReadCatalog(AssStyle.PresetFontNames)
+                : FontConfigFonts.ReadCatalog(AssStyle.PresetFontNames);
             expiresAt = Environment.TickCount64 + 30_000;
             return cached;
         }
+    }
+}
+
+// Linux（以及装了 fontconfig 的 macOS）：libass 在 Linux 上经 fontconfig 找字体，名称口径同为家族名、全名和 PostScript 名。
+internal static class FontConfigFonts
+{
+    // 每个字形先逐行列出名称（N），再以一行 F 结束：variable、namedinstance 两个标记和字体文件。
+    internal const string Format =
+        "%{[]family{N\t%{family}\n}}%{[]fullname{N\t%{fullname}\n}}%{[]postscriptname{N\t%{postscriptname}\n}}" +
+        "F\t%{variable}\t%{namedinstance}\t%{file}\n";
+
+    internal static InstalledFontCatalog ReadCatalog(IReadOnlySet<string> namesToCheck) =>
+        Run() is { } output ? Parse(output, namesToCheck) : new(null);
+
+    internal static InstalledFontCatalog Parse(string output, IReadOnlySet<string> namesToCheck)
+    {
+        var faces = new List<(List<string> Names, string File)>();
+        var variableFiles = new HashSet<string>(StringComparer.Ordinal);
+        var names = new List<string>();
+        foreach (string line in output.Split('\n'))
+        {
+            if (line.StartsWith("N\t", StringComparison.Ordinal))
+            {
+                if (namesToCheck.Contains(line[2..])) names.Add(line[2..]);
+            }
+            else if (line.StartsWith("F\t", StringComparison.Ordinal))
+            {
+                string[] fields = line.Split('\t', 4);
+                string file = fields.Length > 3 ? fields[3] : "";
+                // 可变字体文件除了整体（variable）和各命名实例（namedinstance），还会列出一个两项都为 False 的默认实例，
+                // 所以按文件整体判定，与 Windows 上按 fvar 表判定一致。
+                if (fields.Length > 2 && (fields[1] == "True" || fields[2] == "True")) variableFiles.Add(file);
+                faces.Add((names, file));
+                names = [];
+            }
+        }
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var variable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (faceNames, file) in faces)
+            (variableFiles.Contains(file) ? variable : installed).UnionWith(faceNames);
+        return new(installed, variable);
+    }
+
+    // 没有 fc-list、执行失败或超时都返回 null，表示查不到。
+    private static string? Run()
+    {
+        using var process = new Process();
+        process.StartInfo = new("fc-list")
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8
+        };
+        process.StartInfo.ArgumentList.Add("--format");
+        process.StartInfo.ArgumentList.Add(Format);
+        process.ErrorDataReceived += static (_, _) => { };
+        try
+        {
+            process.Start();
+            process.BeginErrorReadLine();
+            var output = process.StandardOutput.ReadToEndAsync();
+            if (output.Wait(TimeSpan.FromSeconds(10)) && process.WaitForExit(TimeSpan.FromSeconds(2)))
+                return process.ExitCode == 0 ? output.Result : null;
+            process.Kill(entireProcessTree: true);
+            return null;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or AggregateException) { return null; }
     }
 }
 

@@ -66,8 +66,12 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(index)!);
-            // 独占写句柄，多个 CLI 进程共享同一日志时也能保留完整的一行。
-            await using var stream = await OpenAppendAsync();
+            // 写入者互斥，多个写入者（含多个 CLI 进程）共享同一日志时也能保留完整的一行。
+            // Windows 靠写句柄的共享模式互斥。Unix 上 FileShare.Read 不互斥，FileMode.Append 也只在打开时定位到末尾，
+            // 并发写会互相覆盖，所以另用锁文件互斥（不影响读取者）。
+            await using var guard = OperatingSystem.IsWindows() ? null : await FileLock.WaitAsync(() => FileLock.Open(index + ".lock"), 200);
+            await using var stream = await FileLock.WaitAsync(
+                () => new FileStream(index, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, useAsync: true), 200);
             await stream.WriteAsync(line);
         }
         catch (Exception ex) when (bestEffort && ex is (IOException or UnauthorizedAccessException)) { writeFailed = true; }
@@ -97,18 +101,6 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
             _ => Messages.LlmLogRequestError
         }
     };
-
-    private async Task<FileStream> OpenAppendAsync()
-    {
-        for (int i = 0; ; i++)
-        {
-            try { return new(index, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, useAsync: true); }
-            catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33 && i < 200)
-            {
-                await Task.Delay(Random.Shared.Next(5, 25));
-            }
-        }
-    }
 
     internal static JsonNode? SafeBody(string? raw, HttpRedactor redactor)
     {

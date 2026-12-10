@@ -54,10 +54,9 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         Directory.CreateDirectory(paths.DirectoryPath);
         try
         {
-            return new FileStream(Path.Combine(paths.DirectoryPath, lockName),
-                FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            return FileLock.Open(Path.Combine(paths.DirectoryPath, lockName));
         }
-        catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33)
+        catch (IOException ex) when (FileLock.IsContention(ex))
         {
             throw new IOException(Messages.AnotherTaskIsUsingThisProject, ex).WithFailure(PipelineFailure.ProjectBusy);
         }
@@ -69,7 +68,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         {
             ct.ThrowIfCancellationRequested();
             try { return Lock(paths); }
-            catch (IOException ex) when (ex.InnerException is IOException io && (io.HResult & 0xffff) is 32 or 33)
+            catch (IOException ex) when (ex.InnerException is IOException io && FileLock.IsContention(io))
             {
                 await Task.Delay(50, ct);
             }
@@ -209,8 +208,8 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            try { return new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-            catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33) { await Task.Delay(20, ct); }
+            try { return FileLock.Open(path); }
+            catch (IOException ex) when (FileLock.IsContention(ex)) { await Task.Delay(20, ct); }
         }
     }
 

@@ -227,6 +227,60 @@ public sealed class AssStyleTests
         Assert.True(fonts.HasVariableFace(name));
     }
 
+    [Fact]
+    public void FontConfigListingSeparatesStaticAndVariableFiles()
+    {
+        // 结构取自 fc-list 实测：可变字体文件有整体项、命名实例，以及一个两项都为 False 的默认实例。
+        const string output = """
+            N	Noto Sans SC
+            N	Noto Sans SC Medium
+            F	False	True	/fonts/NotoSansSC-VF.ttf
+            N	Noto Sans SC
+            F	True	False	/fonts/NotoSansSC-VF.ttf
+            N	Noto Sans SC
+            N	NotoSansSC-Thin
+            F	False	False	/fonts/NotoSansSC-VF.ttf
+            N	Microsoft YaHei
+            N	微软雅黑
+            N	MicrosoftYaHei
+            F	False	False	/fonts/msyh.ttc
+            N	Noto Sans JP
+            N	Noto Sans JP Medium
+            N	NotoSansJP-Medium
+            F	False	False	/fonts/NotoSansJP-Medium.ttf
+            N	Noto Sans CJK SC
+            F	False		/fonts/old-fontconfig.otf
+
+            """;
+        var check = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "Noto Sans SC", "Noto Sans SC Medium", "Microsoft YaHei", "微软雅黑", "Noto Sans JP Medium", "noto sans cjk sc", "Yu Gothic" };
+        var fonts = FontConfigFonts.Parse(output.ReplaceLineEndings("\n"), check);
+        Assert.True(fonts.Known);
+        Assert.True(fonts.IsVariable("Noto Sans SC"));
+        Assert.True(fonts.IsVariable("noto sans sc medium"));
+        Assert.True(fonts.IsInstalled("Microsoft YaHei"));
+        Assert.True(fonts.IsInstalled("微软雅黑"));
+        Assert.True(fonts.IsInstalled("Noto Sans JP Medium"));
+        Assert.True(fonts.IsInstalled("Noto Sans CJK SC"));      // 旧版 fontconfig 没有 namedinstance 字段
+        Assert.False(fonts.IsInstalled("Noto Sans JP"));          // 不在检查名单里
+        Assert.False(fonts.IsInstalled("Yu Gothic"));
+        Assert.False(fonts.IsVariable("Yu Gothic"));
+
+        var style = AssStyle.Load("ass-shadow").ResolveFonts(fonts);
+        Assert.Equal("Microsoft YaHei", style.FontName);
+        Assert.False(new InstalledFontCatalog(null).Known);
+        Assert.True(FontConfigFonts.Parse("", check).Known);    // fc-list 能跑但没有字体：确实一个都没装
+    }
+
+    [Fact]
+    public void FontConfigDirectoryIsUsedOutsideWindows()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("Windows 用 DirectWrite");
+        var fonts = InstalledFontCatalog.SystemFonts();
+        Assert.False(fonts.IsInstalled(Guid.NewGuid().ToString("N")));
+        if (OperatingSystem.IsLinux()) Assert.True(fonts.Known, "Linux 上应能通过 fc-list 读取字体目录");
+    }
+
     private static string Write(AssStyle style) => AssWriter.Write([], new(), SubtitleLayout.TranslationAbove, style, 20, "en", "zh", Ct);
 
     private static string[] StyleLine(string ass, string name) =>

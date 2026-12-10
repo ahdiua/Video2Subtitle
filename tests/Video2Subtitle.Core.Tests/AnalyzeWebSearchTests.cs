@@ -77,12 +77,39 @@ public sealed class AnalyzeWebSearchTests : IDisposable
     [InlineData(@"C:\Users\ep01.mkv", @"C:\Users\Alice", "ep01.mkv")]
     [InlineData(@"C:/Users/Alice/Videos/ep01.mkv", @"C:\Users\Alice", "Videos/ep01.mkv")]
     [InlineData(@"C:\Users\Alice2\Videos\ep01.mkv", @"C:\Users\Alice", "Alice2/Videos/ep01.mkv")]
-    [InlineData("ep01.mkv", @"C:\Users\Alice", "ep01.mkv")]
-    [InlineData("ep01.mkv", null, "ep01.mkv")]
     [InlineData(@"Show\S2\ep01.mkv", null, "Show/S2/ep01.mkv")]
     public void VideoLabelExtractsUpToTwoSafeParentFolders(string videoPath, string? userProfile, string expected)
     {
+        // 盘符、UNC 和反斜杠只是 Windows 上的路径写法；其他系统上反斜杠是文件名里的普通字符。
+        if (!OperatingSystem.IsWindows()) Assert.Skip("Windows 路径写法");
         Assert.Equal(expected, AnalysisContext.VideoLabel(videoPath, userProfile));
+    }
+
+    [Theory]
+    [InlineData("/home/alice/Videos/Show/ep01.mkv", "/home/alice", "Videos/Show/ep01.mkv")]
+    [InlineData("/home/alice/Videos/ep01.mkv", "/home/alice/", "Videos/ep01.mkv")]
+    [InlineData("/home/alice/ep01.mkv", "/home/alice", "ep01.mkv")]
+    [InlineData("/home/ep01.mkv", "/home/alice", "ep01.mkv")]
+    [InlineData("/home/alice2/Videos/ep01.mkv", "/home/alice", "alice2/Videos/ep01.mkv")]
+    [InlineData("/Users/alice/Movies/Anime/S1/ep01.mkv", "/Users/alice", "Anime/S1/ep01.mkv")]
+    [InlineData("/mnt/nas/Anime/第四季/ep01.mkv", "/home/alice", "Anime/第四季/ep01.mkv")]
+    [InlineData("/ep01.mkv", "/home/alice", "ep01.mkv")]
+    [InlineData("ep01.mkv", "/home/alice", "ep01.mkv")]
+    [InlineData("ep01.mkv", null, "ep01.mkv")]
+    [InlineData("Show/S2/ep01.mkv", null, "Show/S2/ep01.mkv")]
+    public void VideoLabelHandlesUnixStylePaths(string videoPath, string? userProfile, string expected)
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("Unix 路径写法");
+        Assert.Equal(expected, AnalysisContext.VideoLabel(videoPath, userProfile));
+    }
+
+    [Theory]
+    [InlineData("ep01.mkv", "ep01.mkv")]
+    [InlineData("", "")]
+    public void VideoLabelKeepsBareFileNames(string videoPath, string expected)
+    {
+        Assert.Equal(expected, AnalysisContext.VideoLabel(videoPath, null));
+        Assert.Equal(expected, AnalysisContext.VideoLabel(videoPath, OperatingSystem.IsWindows() ? @"C:\Users\Alice" : "/home/alice"));
     }
 
     // ---- 二、分析请求内容、多段、评测与兼容端点 ----
@@ -795,6 +822,7 @@ public sealed class AnalyzeWebSearchTests : IDisposable
     [Fact]
     public async Task AntigravitySwallowsBrainDirectoryDeletionFailureWithoutChangingResult()
     {
+        if (!OperatingSystem.IsWindows()) Assert.Skip("只有 Windows 上打开的文件会阻止删除目录");
         string agyExe = Path.Combine(dir.FullName, "agy.exe");
         await File.WriteAllBytesAsync(agyExe, [], Ct);
         string agyData = Path.Combine(dir.FullName, "agy-locked");

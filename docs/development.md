@@ -2,9 +2,10 @@
 
 ## 环境
 
-- Windows 10 或 11。
+- Windows 10 或 11。只改核心和命令行时，也可以在 Linux 或 macOS 上构建和测试，见下文。
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) 或更新版本。
 - PATH 里有 `ffmpeg` 和 `ffprobe`。部分测试会用 ffmpeg 合成音频。
+- PATH 里有 `pwsh`（PowerShell 7）。打包脚本和部分进程测试要用它。
 - 可选：Visual Studio，装「WinUI 应用程序开发」工作负载，用来调试 XAML。命令行构建不需要它。
 
 ## 构建和测试
@@ -19,8 +20,21 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 - 项目使用中央包管理（`Directory.Packages.props`），所有包的版本都固定写死。
 - App 引用了微软的 WinUI 分析器（`Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer`），构建时会报 `WUIxxxx` 警告，提交前保持 0 警告。绑定的是不会变的数据（只读属性、record、不会被替换的集合）时，显式写 `Mode=OneTime`。
 
+**在 Linux 和 macOS 上**
+- App 只能在 Windows 上构建。核心和命令行能在 Linux、macOS 上构建，只跑测试项目：
+
+  ```sh
+  dotnet test tests/Video2Subtitle.Core.Tests
+  ```
+
+- 只在 Windows 上成立的测试（DPAPI、DirectWrite 字体、内嵌播放器、Windows 路径写法等）会自动跳过。
+- 核心里和平台有关的地方：
+  - 断句的日文分词调系统 ICU：Windows 用 `System32\icu.dll`，macOS 用 `libicucore`，Linux 用发行版的 `libicuuc.so.<版本>`（导出名带版本后缀）。
+  - 导出 ASS 时查本机字体：Windows 用 DirectWrite，Linux 用 `fc-list`。
+  - 项目锁和 `llm.jsonl` 的并发写入：Unix 上 .NET 的 `FileShare` 只是 flock 模拟，`FileMode.Append` 也不是原子追加，统一走 `Serialization/FileLock`。
+
 **打包发布**
-- `.\scripts\Build-Release.ps1 -Version 1.2.3` 在 `artifacts/` 里生成三个文件：
+- Windows：`.\scripts\Build-Release.ps1 -Version 1.2.3` 在 `artifacts/` 里生成三个文件：
   - 7z 便携版；
   - Inno Setup 安装器；
   - `SHA256SUMS.txt`。
@@ -30,11 +44,14 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
   - 安装时可选「为所有用户」或「仅为我」。
   - `AppId` 决定升级和卸载认的是哪个程序，发布后不要再改。
   - 简体中文界面文字来自 Inno Setup 的非官方翻译，放在 `installer/Languages/`。
-- 推送 `v1.2.3` 格式的标签时，`.github/workflows/release.yml` 会依次：
-  - 跑全部测试；
-  - 打包；
-  - 直接发布 Release。版本号带 `-` 的会标成预发布。
-- 在 Actions 页面手动运行这个工作流，只打包并上传构建产物（保留 3 天），不创建 Release。
+- Linux 和 macOS 版只有命令行：`./scripts/Build-Cli.ps1 -Runtime linux-x64 -Version 1.2.3` 在 `artifacts/` 里生成 `v2s-<版本>-<运行时>.tar.gz`。
+  - 运行时可选 `linux-x64`、`linux-arm64`、`osx-arm64`。ONNX Runtime 没有 Intel Mac 的原生库，所以没有 `osx-x64`。
+  - 要在 Linux 或 macOS 上运行：在 Windows 上打的 tar 包里 `v2s` 没有可执行权限；macOS 版的启动器只有在 macOS 上发布才会签名，否则 Apple 芯片拒绝运行。
+- 推送 `v1.2.3` 格式的标签时，`.github/workflows/release.yml` 会：
+  - 在 Windows 上跑全部测试，打 7z 便携版和安装器；
+  - 同时在 Linux 和 macOS 上跑核心和命令行的测试，打 `linux-x64`、`linux-arm64`、`osx-arm64` 三个命令行包，并解压本机架构的包运行一次 `v2s --version` 和 `v2s doctor`；
+  - 全部成功后，统一计算 `SHA256SUMS.txt` 并发布 Release。版本号带 `-` 的会标成预发布。
+- 在 Actions 页面手动运行这个工作流，只打包并上传各平台的构建产物（保留 3 天），不创建 Release。
 - 目前没有代码签名。
 
 **付费的实测**
