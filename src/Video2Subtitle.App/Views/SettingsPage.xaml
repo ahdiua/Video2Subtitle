@@ -491,8 +491,21 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 翻译方式：实时 / 批量 / 全片上下文，各写明取舍 -->
+                    <!-- 全片分析时联网查证译名：各翻译方式都适用，所以放在翻译方式前面 -->
                     <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Uid="SettingsAnalyzeWebSearch" Style="{StaticResource RowLabelStyle}" />
+                            <TextBlock x:Uid="SettingsAnalyzeWebSearchHint" Style="{StaticResource RowHintStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.AnalyzeWebSearch, Mode=TwoWay}" />
+                    </Grid>
+
+                    <!-- 翻译方式：实时 / 批量 / 全片上下文，各写明取舍 -->
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource LabelColumn}" />
                             <ColumnDefinition Width="*" />
@@ -552,19 +565,6 @@
                             <TextBlock x:Uid="SettingsProofreadSourceOnlyHint" Style="{StaticResource RowHintStyle}" />
                         </StackPanel>
                         <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.ProofreadSourceOnly, Mode=TwoWay}" />
-                    </Grid>
-
-                    <!-- 全片分析时联网查证译名 -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource LabelColumn}" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Uid="SettingsAnalyzeWebSearch" Style="{StaticResource RowLabelStyle}" />
-                            <TextBlock x:Uid="SettingsAnalyzeWebSearchHint" Style="{StaticResource RowHintStyle}" />
-                        </StackPanel>
-                        <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.AnalyzeWebSearch, Mode=TwoWay}" />
                     </Grid>
 
                     <Grid>
