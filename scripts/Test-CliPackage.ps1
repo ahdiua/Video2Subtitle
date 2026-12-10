@@ -140,3 +140,5 @@ finally {
 }
 if ($failures.Count) { throw "包检查失败：$($failures -join '、')" }
 Write-Host '包检查全部通过'
+# 最后一条 v2s 命令按预期以非零退出；GitHub Actions 的 pwsh 步骤结束时会 exit $LASTEXITCODE，这里显式归零
+exit 0
