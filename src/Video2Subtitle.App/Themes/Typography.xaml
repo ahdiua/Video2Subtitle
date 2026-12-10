@@ -2,7 +2,8 @@
 <!--
     字体：
     - MiSans：界面与中文（与用户 mpv 的字幕字体一致）。
-    - Yu Gothic UI：日文原文（避免中文字体把日文汉字渲染成中式字形）。
+    - Noto Sans JP → Yu Gothic Medium → Meiryo：日文原文（避免中文字体把日文汉字渲染成中式字形）。
+      不用 Yu Gothic UI / Meiryo UI：UI 变体把假名和「、・！」压成半宽，原文显得挤。
     - Cascadia Mono：只用于时间码，为了列对齐。
     字号阶梯：12 / 14 / 15 / 20 / 28。
 -->
@@ -11,7 +12,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <FontFamily x:Key="V2sUiFont">MiSans, Microsoft YaHei UI</FontFamily>
-    <FontFamily x:Key="V2sJaFont">Yu Gothic UI, Meiryo UI</FontFamily>
+    <FontFamily x:Key="V2sJaFont">Noto Sans JP, Yu Gothic Medium, Meiryo</FontFamily>
     <FontFamily x:Key="V2sMonoFont">Cascadia Mono, Consolas</FontFamily>
 
     <!-- 原生控件默认字体 -->
