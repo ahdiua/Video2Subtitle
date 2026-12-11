@@ -1,6 +1,7 @@
 using Video2Subtitle.Core.Pipeline;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Serialization;
@@ -10,7 +11,13 @@ namespace Video2Subtitle.Core.Projects;
 
 public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
 {
-    public static string DirectoryName(string videoPath, long size)
+    private static bool PlatformIgnoresCase => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+    internal bool IgnorePathCase { get; init; } = PlatformIgnoresCase;
+    private StringComparison PathComparison => IgnorePathCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    public static string DirectoryName(string videoPath, long size) => DirectoryName(videoPath, size, PlatformIgnoresCase);
+
+    internal static string DirectoryName(string videoPath, long size, bool ignorePathCase)
     {
         var fullPath = Path.GetFullPath(videoPath);
         var stem = Path.GetFileNameWithoutExtension(fullPath);
@@ -23,13 +30,44 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
                 break;
             name.Append(rune);
         }
-        var identity = FormattableString.Invariant($"{fullPath.ToLowerInvariant()}\n{size}");
+        var identity = FormattableString.Invariant($"{(ignorePathCase ? fullPath.ToLowerInvariant() : fullPath)}\n{size}");
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
         return $"{name.ToString().TrimEnd(' ', '.')}-{Convert.ToHexStringLower(hash.AsSpan(0, 4))}";
     }
 
-    public ProjectPaths GetPaths(string videoPath, long size) =>
-        new(Path.Combine(settings.ProjectsRoot, DirectoryName(videoPath, size)));
+    public ProjectPaths GetPaths(string videoPath, long size)
+    {
+        string full = Path.GetFullPath(videoPath);
+        ProjectPaths Paths(bool ignoreCase) => new(Path.Combine(settings.ProjectsRoot, DirectoryName(full, size, ignoreCase)));
+        var current = Paths(IgnorePathCase);
+        if (IgnorePathCase) return current;
+
+        if (full == full.ToLowerInvariant())
+        {
+            // 全小写源的新旧哈希相同，旧目录可能已归大小写不同的另一份源文件所有。
+            var separate = new ProjectPaths(current.DirectoryPath + "-case");
+            if (File.Exists(separate.Manifest)) return separate;
+            string? owner = ManifestOwner(current);
+            return owner != null && owner != full && owner.ToLowerInvariant() == full ? separate : current;
+        }
+        if (File.Exists(current.Manifest)) return current;
+        var legacy = Paths(true);
+        return legacy.DirectoryPath != current.DirectoryPath && ManifestOwner(legacy) == full ? legacy : current;
+    }
+
+    private static string? ManifestOwner(ProjectPaths paths)
+    {
+        if (!File.Exists(paths.Manifest)) return null;
+        try
+        {
+            using var stream = new FileStream(paths.Manifest, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return JsonSerializer.Deserialize(stream, V2sJsonContext.Default.Project)?.VideoPath;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     public ProjectPaths GetPaths(Project project) => GetPaths(project.VideoPath, project.VideoSize);
 
@@ -119,7 +157,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
     internal async Task<Project> ReadManifestAsync(ProjectPaths paths, string video, bool saveMigration, CancellationToken ct)
     {
         var project = await AtomicJson.ReadAsync(paths.Manifest, V2sJsonContext.Default.Project, ct);
-        if (!string.Equals(video, project.VideoPath, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(video, project.VideoPath, PathComparison))
             throw new IOException(Messages.TheProjectInThisFolderBelongsToAnother);
         await Editing.EditorStore.RecoverAsync(project, paths, ct);
         await Editing.BibleStore.RecoverAsync(project, paths, ct);
@@ -154,7 +192,7 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         if (File.Exists(paths.Manifest))
         {
             var project = await ReadManifestAsync(paths, video.FullName, true, ct);
-            if (string.Equals(video.FullName, project.VideoPath, StringComparison.OrdinalIgnoreCase) &&
+            if (string.Equals(video.FullName, project.VideoPath, PathComparison) &&
                 video.Length == project.VideoSize && video.LastWriteTimeUtc == project.VideoMtimeUtc &&
                 project.Stages.GetValueOrDefault(StageName.Segment)?.Status == StageStatus.Done)
                 return project;

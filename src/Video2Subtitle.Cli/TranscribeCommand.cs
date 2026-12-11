@@ -42,8 +42,9 @@ internal sealed class TranscribeCommand : IProgress<TranscriptionProgress>
             var result = await operation.TranscribeAsync(args.GetValue(video)!, options, new TranscribeCommand(), ct);
             if (result.Skipped) Console.WriteLine("已复用项目中的转写结果。");
             Console.WriteLine($"项目目录 {result.Paths.DirectoryPath}");
-            Console.WriteLine($"块数 {result.ChunkCount}，命中缓存 {result.CachedCount}，本次总费用 ${result.Cost:F8}，" +
-                $"token 数 {result.Tokens.Length}，去重 {result.DuplicateCount}");
+            Console.WriteLine($"块数 {result.ChunkCount}，命中缓存 {result.CachedCount}，本次已知费用 ${result.Cost:F8}，" +
+                $"token 数 {result.Tokens.Length}，去重 {result.DuplicateCount}" +
+                (result.UnknownCostRequests > 0 ? $"，另有 {result.UnknownCostRequests} 次请求费用未知" : ""));
             Console.WriteLine($"VAD {result.VadElapsed.TotalSeconds:F2} 秒，STT {result.SttElapsed.TotalSeconds:F2} 秒，" +
                 $"总耗时 {result.Elapsed.TotalSeconds:F2} 秒");
             if (args.GetValue(dump)) Dump(result.Tokens);
@@ -56,7 +57,10 @@ internal sealed class TranscribeCommand : IProgress<TranscriptionProgress>
         if (value.Chunk is { } chunk)
             Console.WriteLine($"块 {chunk.Index}（{value.Completed}/{value.Total}） 核心区 [{chunk.CoreStartMs},{chunk.CoreEndMs}) " +
                 $"cutQuality={chunk.CutQuality}，{(value.Cached ? "缓存命中" : "完成")}，耗时 {value.Elapsed.TotalSeconds:F2} 秒，" +
-                $"本块 ${value.Cost:F8}，累计 ${value.TotalCost:F8}");
+                (value.Cost is decimal cost ? $"本块 ${cost:F8}" : "本块费用未知") + $"，累计 ${value.TotalCost:F8}");
+        else if (value.Stage == StageName.Transcribe && (value.TotalCost > 0 || value.UnknownCostRequests > 0))
+            Console.WriteLine($"转写已完成 {value.Completed}/{value.Total} 块，累计 ${value.TotalCost:F8}" +
+                (value.UnknownCostRequests > 0 ? $"，另有 {value.UnknownCostRequests} 次请求费用未知" : ""));
         else if (value.Stage == StageName.Vad && value.Completed == 1)
             Console.WriteLine($"VAD {(value.Cached ? "缓存命中" : "完成")}，耗时 {value.Elapsed.TotalSeconds:F2} 秒");
         else

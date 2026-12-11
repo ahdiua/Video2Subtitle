@@ -180,6 +180,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         {
             if (waiting && first < StageName.Translate)
                 throw new InvalidOperationException(Messages.CollectOrCancelTheExistingBatchJobFirst);
+            applicable = StageApplicability.ForProject(p, settings, options, waiting, first);
             var stages = applicable.Where(s => s >= first).ToArray();
             var recorded = updated ?? new ProjectOptions();
             var planned = ProjectRoutes.Planned(recorded, settings, options, stages, collectionRoute);

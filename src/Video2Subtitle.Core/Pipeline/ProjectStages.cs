@@ -46,7 +46,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                 return new(await Transcription().RunVadAsync(video, force, ct));
             case StageName.Transcribe:
                 var stt = await Transcription(run.Budget.Limit != 0).RunSttAsync(video, force,
-                    new InlineProgress<TranscriptionProgress>(p => report(p.Completed, p.Total, UiCulture.Format(Messages.TranscribingChunks, p.Completed, p.Total), p.TotalCost, PipelineSignal.Transcribing)),
+                    new InlineProgress<TranscriptionProgress>(p =>
+                    {
+                        run.SttUnknownCostRequests = p.UnknownCostRequests;
+                        report(p.Completed, p.Total, UiCulture.Format(Messages.TranscribingChunks, p.Completed, p.Total), p.TotalCost, PipelineSignal.Transcribing);
+                    }),
                     options.Stt, ct);
                 return new(stt.Skipped, OtherCost: stt.Cost);
             case StageName.Segment:
@@ -113,6 +117,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
 
     public async Task<StageName[]> ApplicableStagesAsync(PipelineRun run, CancellationToken ct)
     {
+        try { return (await new RunPlanner(store, settings).PlanAsync(run.Video, run.Options, ct)).Applicable; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // 由 PrepareAsync 在阶段生命周期内报告具体预检错误。
+        }
         var source = ProjectStore.SourceFile(run.Video);
         var paths = store.GetPaths(source.FullName, source.Length);
         Project? project = null;
@@ -139,10 +148,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = ProjectStore.Lock(paths);
         var current = await new RunPlanner(store, settings).PlanAsync(run.Video, options, ct);
-        if (Reviewed != null && !Reviewed.SameWork(current)) throw new InvalidOperationException(RunPlan.ChangedMessage);
+        if (!run.ApplicableStages.SequenceEqual(current.Applicable) || Reviewed != null && !Reviewed.SameWork(current))
+            throw new InvalidOperationException(RunPlan.ChangedMessage);
         if (WorkspaceSettings.KeyErrorFor(settings, new(), current) is { Message.Length: > 0 } error)
             throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
-        run.ApplicableStages = current.Applicable;
+
         if (current.WaitingForBatch) run.Mode = TranslationMode.Batch;
         var project = await store.OpenAsync(source, paths, ct);
         var updated = EffectiveOptions(project, options);

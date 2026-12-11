@@ -44,6 +44,7 @@ internal sealed record PipelineRun(string Video, PipelineOptions Options, Transl
     internal StageName[] ApplicableStages { get; set; } = StageApplicability.All;
     internal IProgress<PipelineProgress>? LogProgress { get; init; }
     internal string? TranslatedCuesHash { get; set; }
+    internal int SttUnknownCostRequests { get; set; }
     internal string? OptionsHash { get; set; }
 }
 internal sealed record StageOutcome(bool Skipped = false, bool Waiting = false, decimal OtherCost = 0,
@@ -97,8 +98,12 @@ public sealed class PipelineRunner
             int n = 0, m = 1;
             decimal currentCost = 0;
             var sync = new object();
-            void Notify(PipelineEvent kind, string message, PipelineSignal signal = PipelineSignal.None) =>
+            void Notify(PipelineEvent kind, string message, PipelineSignal signal = PipelineSignal.None)
+            {
+                if (stage == StageName.Transcribe && kind == PipelineEvent.Ended && run.SttUnknownCostRequests > 0)
+                    message += UiCulture.Format(Messages.SttUnknownCostRequests, run.SttUnknownCostRequests);
                 progress?.Report(new(stage, kind, n, m, otherCost + currentCost + budget.KnownCost, message, signal));
+            }
             void Report(int completed, int total, string message, decimal cost, PipelineSignal signal)
             {
                 lock (sync)
@@ -150,7 +155,7 @@ public sealed class PipelineRunner
         return Result(PipelineOutcome.Completed);
 
         PipelineResult Result(PipelineOutcome outcome, string? error = null, PipelineFailure failure = PipelineFailure.None) =>
-            new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows, timer.Elapsed, files, error, failure)
+            new(outcome, states, otherCost + budget.KnownCost, budget.UnknownRows + run.SttUnknownCostRequests, timer.Elapsed, files, error, failure)
                 { CorrelationId = run.Correlation, Fonts = fonts };
     }
 }

@@ -22,7 +22,8 @@ public sealed class TimelineScrubTests
             Calls.Writer.TryWrite(($"seek {ms}", Stopwatch.GetTimestamp()));
             return Task.CompletedTask;
         }
-        public override Task StartAsync(string video, string preview, long startMs, CancellationToken ct) => throw new NotSupportedException();
+        public override Task StartAsync(string video, string preview, long startMs, int audioIndex, CancellationToken ct) => throw new NotSupportedException();
+        public override Task SetAudioTrackAsync(int audioIndex, CancellationToken ct) => throw new NotSupportedException();
         public override Task ReloadAsync(CancellationToken ct) => throw new NotSupportedException();
         protected override Task CycleAsync(string property, CancellationToken ct) => throw new NotSupportedException();
         public override Task RequestStop() => Task.CompletedTask;

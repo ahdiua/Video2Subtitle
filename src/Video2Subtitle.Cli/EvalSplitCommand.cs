@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text;
 using Video2Subtitle.Core.Llm;
+using Video2Subtitle.Core.Media;
 using Video2Subtitle.Core.Models;
 using Video2Subtitle.Core.Projects;
 using Video2Subtitle.Core.Segmentation;
@@ -21,11 +22,12 @@ internal static class EvalSplitCommand
         split.SetAction(async (r, ct) =>
         {
             var settings = await CliSettings.LoadAsync(ct);
-            var service = SplitCommand.Service(settings);
+            var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+            var service = new ProjectSegmentation(store, settings);
             string path = r.GetValue(video)!;
             var file = new FileInfo(path);
-            var paths = new ProjectPaths(Path.Combine(settings.ProjectsRoot, ProjectStore.DirectoryName(file.FullName, file.Length)));
-            string log = Path.Combine(paths.DirectoryPath, ProjectPaths.LlmFile);
+            var paths = store.GetPaths(file.FullName, file.Length);
+            string log = paths.Llm;
             var ass = SplitReference.Parse(await File.ReadAllLinesAsync(r.GetValue(reference)!, ct));
             if (ass.Dialogue.Length == 0) throw new InvalidDataException("参考 ASS 中没有 Default 对白。");
             int repeats = r.GetValue(rounds);

@@ -108,6 +108,8 @@ public sealed partial class EditorViewModel
             if (HasPlayer) _ = ClosePlayerAsync();
             return;
         }
+        if (player is { } active && document?.Project.Id == p.Id)
+            _ = SyncPlayerAudioAsync(active);
         if (p.Id == loadingId && session.Store == loadingStore) return;
         if (p.Id == document?.Project.Id && session.Store == loadedStore && document.Project.VideoPath == p.VideoPath)
         {

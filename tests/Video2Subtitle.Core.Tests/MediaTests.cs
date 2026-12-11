@@ -49,7 +49,7 @@ public sealed class MediaTests
     public void FfmpegArgumentsKeepPathsIntactAndSeekBeforeInput()
     {
         Assert.Equal(["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats",
-            "-i", "in file", "-map", "0:a:2", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "flac", "out file"],
+            "-i", "in file", "-map", "0:a:2", "-vn", "-ac", "1", "-af", "aresample=async=1", "-ar", "16000", "-c:a", "flac", "out file"],
             AudioExtractor.BuildArguments("in file", 2, "out file"));
         Assert.Equal(["-hide_banner", "-nostdin", "-y", "-ss", "1.234", "-i", "in file",
             "-t", "0.067", "-vn", "-c:a", "flac", "out file"],

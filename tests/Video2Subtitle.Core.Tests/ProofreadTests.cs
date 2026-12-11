@@ -57,7 +57,7 @@ public sealed class ProofreadTests : IDisposable
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
         {
             if (request.ArgumentList.Contains("-show_format"))
-                return new(0, """{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"24/1"},{"index":1,"codec_type":"audio","codec_name":"aac","channels":2,"sample_rate":"48000"}],"format":{"duration":"20"}}""", "");
+                return new(0, """{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"24/1"},{"index":1,"codec_type":"audio","codec_name":"aac","channels":2,"sample_rate":"48000"},{"index":2,"codec_type":"audio"}],"format":{"duration":"20"}}""", "");
             if (request.StdoutHandler is { } consume)
             {
                 using var pcm = new MemoryStream(new byte[20 * 16000 * sizeof(float)]);
@@ -67,6 +67,66 @@ public sealed class ProofreadTests : IDisposable
             await File.WriteAllBytesAsync(request.ArgumentList[^1], [1, 2, 3, 4], ct);
             return new(0, "", "");
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SourceOnlyUpstreamRerunProofreadsNewTranscript(bool changeTrack)
+    {
+        var llm = new LlmSplitterTests.Fake(r => r.Purpose switch
+        {
+            LlmPurpose.Analyze => DefaultBibleJson,
+            LlmPurpose.Translate => """{"items":[{"id":1,"zh":"昨日开会"}]}""",
+            LlmPurpose.Proofread => """{"fixes":[]}""",
+            _ => """{"groups":[]}"""
+        });
+        var pipeline = OfflineRunner(settings, llm);
+        var first = await pipeline.RunAsync(video, new(), ct: Ct);
+        Assert.True(first.Outcome == PipelineOutcome.Completed, first.Error);
+        var planner = new RunPlanner(store, settings);
+        var source = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        var export = await planner.PlanAsync(video, source, Ct);
+        Assert.Equal([StageName.Export], export.Stages);
+        Assert.DoesNotContain(StageName.Proofread, export.Applicable);
+        var options = changeTrack ? source with { AudioIndex = 1 } : source with { FromStage = StageName.Extract };
+        var plain = await planner.PlanAsync(video, options with { Proofread = false }, Ct);
+        Assert.DoesNotContain(StageName.Analyze, plain.Applicable);
+        Assert.DoesNotContain(StageName.Proofread, plain.Applicable);
+        var plan = await planner.PlanAsync(video, options, Ct);
+        Assert.Equal(plan.Stages, plan.Applicable);
+        Assert.Contains(StageName.Analyze, plan.Stages);
+        Assert.Contains(StageName.Proofread, plan.Stages);
+        Assert.DoesNotContain(StageName.Proofread, plan.PaidReruns);
+        api.Response = """{"words":[{"word":"明日の予定","start":1,"end":3}],"segments":[{"start":0,"end":4}]}""";
+        var result = await pipeline.RunAsync(video, options, ct: Ct);
+        Assert.True(result.Outcome == PipelineOutcome.Completed, result.Error);
+        Assert.Equal(plan.Applicable, result.Stages.Keys);
+        Assert.Equal(StageStatus.Done, result.Stages[StageName.Analyze]);
+        Assert.Contains(llm.Requests, r => r.Purpose == LlmPurpose.Analyze && r.User.Contains("明日の予定"));
+        Assert.Contains(llm.Requests, r => r.Purpose == LlmPurpose.Proofread && r.User.Contains("明日の予定"));
+    }
+
+    [Fact]
+    public async Task PrepareRejectsChangedTraversalBeforeExtract()
+    {
+        var llm = new LlmSplitterTests.Fake(r => r.Purpose switch
+        {
+            LlmPurpose.Analyze => DefaultBibleJson,
+            LlmPurpose.Translate => """{"items":[{"id":1,"zh":"昨日开会"}]}""",
+            _ => """{"groups":[]}"""
+        });
+        var first = await OfflineRunner(settings, llm).RunAsync(video, new(), ct: Ct);
+        Assert.True(first.Outcome == PipelineOutcome.Completed, first.Error);
+        var options = new PipelineOptions(Export: new(SubtitleLayout.SourceOnly));
+        var run = new PipelineRun(video, options, TranslationMode.Realtime, new(), "test");
+        var stages = new ProjectStages(store, settings);
+        run.ApplicableStages = await stages.ApplicableStagesAsync(run, Ct);
+        var project = await store.OpenOrCreateAsync(video, Ct);
+        File.Delete(store.GetPaths(project).Audio);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => stages.PrepareAsync(run, Ct));
+        Assert.Equal(RunPlan.ChangedMessage, error.Message);
+        Assert.Equal(StageStatus.Done, (await store.OpenOrCreateAsync(video, Ct)).Stages[StageName.Translate].Status);
     }
 
     private sealed class FakeApi : ITranscriber
@@ -232,12 +292,12 @@ public sealed class ProofreadTests : IDisposable
         }
         finally { CultureInfo.CurrentUICulture = originalCulture; }
 
-        // 5. Translate 已完成时，仅原文即使校对开启也不含 Proofread 和 Analyze。
+        // 只有 Translate 有完成记录时仍需从 Extract 开始；显式指定阶段按运行前状态校验。
         var project = await store.OpenOrCreateAsync(video, Ct);
         project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, "translated");
         await store.SaveAsync(project, Ct);
         var translatedPlan = await planner.PlanAsync(video, sourceOnly, Ct);
-        Assert.Equal(sourceOnlyPlain, translatedPlan.Applicable);
+        Assert.Equal(sourceOnlyProofread, translatedPlan.Applicable);
         var translatedProofreadErr = await Assert.ThrowsAsync<ArgumentException>(() =>
             planner.PlanAsync(video, sourceOnly with { FromStage = StageName.Proofread }, Ct));
         Assert.Equal("当前设置下不需要校对原文。", translatedProofreadErr.Message);

@@ -10,6 +10,30 @@ namespace Video2Subtitle.Core.Tests;
 
 public sealed class EditorTests
 {
+    [Theory]
+    [InlineData("hello", 2, 400, 0)]
+    [InlineData("hello there", 5, 1200, 1)]
+    [InlineData("hello there", 9, 1500, 2)]
+    [InlineData("𠮷野家", 2, 333, 0)]
+    [InlineData("こんにちは世界", 2, 480, 0)]
+    [InlineData("こんにちは世界", 6, 1450, 2)]
+    public void SplitInterpolatesInsideWordAndKeepsTokenBoundary(string source, int caret, long expected, int split)
+    {
+        const long offset = 350;
+        Token[] words = source switch
+        {
+            "𠮷野家" => [new("𠮷野家", 0, 1000)],
+            "hello" => [new("hello", 0, 1000)],
+            "hello there" => [new("hello", 0, 1000), new("there", 1200, 1700)],
+            _ => [new("こんにちは", 0), new("世界", 1200)]
+        };
+        var cue = new Cue { Id = 1, Source = source, StartMs = offset, EndMs = 1700 + offset, TokenEnd = words.Length };
+        var halves = CueEditing.Split([cue], 1, caret, words, offset);
+        Assert.Equal((expected + offset, split), (halves[0].EndMs, halves[0].TokenEnd));
+        Assert.Equal((expected + offset, split), (halves[1].StartMs, halves[1].TokenStart));
+        Assert.True(CueEditing.CanMerge(halves, new HashSet<int> { 1, 2 }));
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static Cue Example => new() { Id = 17, StartMs = 100, EndMs = 2100, Source = "花、咲く",
         Translation = "春天 花开", TokenStart = 0, TokenEnd = 3 };

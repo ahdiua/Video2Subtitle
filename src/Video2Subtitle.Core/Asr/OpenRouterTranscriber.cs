@@ -101,7 +101,7 @@ public sealed class OpenRouterTranscriber : ITranscriber
             {
                 if (options.OnAttempt is { } log)
                     await log(new(started, Redact(options.Model, key), clock.ElapsedMilliseconds, status,
-                        usage?.Cost ?? 0, usage?.Seconds ?? 0, generation, timedOut ? "超时" : outcome));
+                        usage?.Cost, usage?.Seconds ?? 0, generation, timedOut ? "超时" : outcome));
             }
 
             ct.ThrowIfCancellationRequested();

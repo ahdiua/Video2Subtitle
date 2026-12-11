@@ -108,6 +108,7 @@ public sealed class OpenRouterTranscriberTests : IDisposable
         };
         await Call();
         Assert.Equal([502, null, 200], attempts.Select(a => a.StatusCode));
+        Assert.Equal([0m, 0m, .001m], attempts.Select(a => a.Cost));
         Assert.Collection(delays, d => Assert.InRange(d.TotalMilliseconds, 500, 749),
             d => Assert.InRange(d.TotalMilliseconds, 1000, 1249));
         Assert.DoesNotContain(key, string.Join(" ", attempts));
@@ -124,6 +125,7 @@ public sealed class OpenRouterTranscriberTests : IDisposable
         var error = await Assert.ThrowsAsync<ChunkSplitException>(() => Call());
         Assert.DoesNotContain(key, error.ToString());
         Assert.Equal(count, attempts.Count);
+        Assert.All(attempts, a => Assert.Equal(0m, a.Cost));
         Assert.Equal(count - 1, delays.Count);
     }
 

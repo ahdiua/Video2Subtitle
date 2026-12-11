@@ -313,6 +313,14 @@ public sealed class MpvTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(0, "--aid=1")]
+    [InlineData(2, "--aid=3")]
+    public void ArgumentsSelectProjectAudioTrack(int audioIndex, string expected)
+    {
+        Assert.Contains(expected, MpvController.Arguments("video", "pipe", "preview", 0, false, audioIndex: audioIndex));
+    }
+
     private sealed class StartupProcess(bool exit) : IProcessRunner
     {
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
@@ -381,6 +389,7 @@ public sealed class MpvTests : IDisposable
             await using var player = new MpvController(new() { MpvPath = exe, MpvDisableUpscale = true })
                 { Runner = fake, ConnectPipe = (name, ct) => fake.Endpoint!.ConnectAsync(name, ct) };
             await player.StartAsync("some video.mkv", preview, 1250, Ct);
+            await player.SetAudioTrackAsync(2, Ct);
             Assert.True(player.State.Connected);
             var muted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             player.Changed += state => { if (state.Muted) muted.TrySetResult(); };
@@ -407,6 +416,7 @@ public sealed class MpvTests : IDisposable
         Assert.Contains("""["observe_property",2,"pause"]""", fake.Commands);
         Assert.Contains("""["observe_property",3,"mute"]""", fake.Commands);
         Assert.Contains("""["set_property","sid",9]""", fake.Commands);
+        Assert.Contains("""["set_property","aid","3"]""", fake.Commands);
         Assert.Contains("""["sub-reload",9]""", fake.Commands);
         Assert.Contains("""["quit"]""", fake.Commands);
     }

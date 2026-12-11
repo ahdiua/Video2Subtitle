@@ -58,6 +58,7 @@ public sealed class ProjectExtraction(ProjectStore store, AudioExtractor extract
         }
     }
 
+    // 补静音仅作用于新抽音，保留原指纹以免已有项目重跑 VAD 和付费转写。
     internal static string InputHash(Project project, int index)
     {
         var identity = FormattableString.Invariant(

@@ -16,11 +16,12 @@ public sealed record TranscriptionOptions(long TargetChunkMs = ChunkPlanner.Defa
     bool Force = false, VadOptions? Vad = null);
 
 public sealed record TranscriptionProgress(StageName Stage, int Completed = 0, int Total = 0, AudioChunk? Chunk = null,
-    bool Cached = false, TimeSpan Elapsed = default, decimal Cost = 0, decimal TotalCost = 0);
+    bool Cached = false, TimeSpan Elapsed = default, decimal? Cost = 0, decimal TotalCost = 0, int UnknownCostRequests = 0);
 
 public sealed record TranscriptionResult(ProjectPaths Paths, Token[] Tokens, int ChunkCount, int CachedCount,
     decimal Cost, int DuplicateCount, TimeSpan VadElapsed, TimeSpan SttElapsed, TimeSpan Elapsed)
 {
+    public int UnknownCostRequests { get; init; }
     public bool Skipped { get; init; }
 }
 
@@ -119,7 +120,7 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
             project.Stages[StageName.Transcribe] = new(StageStatus.Done, DateTimeOffset.UtcNow, hash);
             await store.SaveLockedAsync(project, ct);
             return new(paths, merged.Tokens, worker.ChunkCount, worker.CachedCount, worker.Cost, merged.DuplicateCount,
-                vadElapsed, clock.Elapsed, total.Elapsed);
+                vadElapsed, clock.Elapsed, total.Elapsed) { UnknownCostRequests = worker.UnknownCostRequests };
         }
         catch (Exception ex)
         {

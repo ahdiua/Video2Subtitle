@@ -32,7 +32,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
 
     private static string Sec(long ms) => Seconds(ms).ToString(CultureInfo.InvariantCulture);
 
-    public override async Task StartAsync(string video, string preview, long startMs, CancellationToken ct)
+    public override async Task StartAsync(string video, string preview, long startMs, int audioIndex, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (!File.Exists(video)) throw new FileNotFoundException(UiCulture.Format(Messages.VideoFileNotFound, Path.GetFileName(video)), video);
@@ -40,7 +40,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         {
             ObjectDisposedException.ThrowIf(closed, this);
             if (worker != null) throw new InvalidOperationException(Messages.ThisPlayerSessionHasAlreadyStarted);
-            worker = Task.Factory.StartNew(() => Run(video, preview, startMs), CancellationToken.None,
+            worker = Task.Factory.StartNew(() => Run(video, preview, startMs, audioIndex), CancellationToken.None,
                 TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         try { await ready.Task.WaitAsync(StartupTimeout, ct).ConfigureAwait(false); }
@@ -56,7 +56,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         }
     }
 
-    private void Configure(IMpvClient client, long startMs)
+    private void Configure(IMpvClient client, long startMs, int audioIndex)
     {
         client.Option("config", "no");
         if (headless) { client.Option("vo", "null"); client.Option("ao", "null"); }
@@ -75,6 +75,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         client.Option("force-window", "yes");
         client.Option("pause", "yes");
         client.Option("sub-auto", "no");
+        client.Option("aid", AudioId(audioIndex));
         client.Option("sid", "no");
         client.Option("osc", "no");
         client.Option("osd-level", "0");
@@ -110,7 +111,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         throw new IOException(Messages.CouldnTSelectThePreviewASSSubtitleTrack);
     }
 
-    private void Run(string video, string preview, long startMs)
+    private void Run(string video, string preview, long startMs, int audioIndex)
     {
         IMpvClient? client = null;
         bool initialized = false;
@@ -118,7 +119,7 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
         try
         {
             client = create();
-            Configure(client, startMs);
+            Configure(client, startMs, audioIndex);
             initialized = true;
             if (lifetime.IsCancellationRequested) return;
             Publish(s => s with { PositionMs = startMs });
@@ -255,6 +256,8 @@ public sealed class EmbeddedMpvPlayer : PreviewPlayer
     protected override Task CycleAsync(string property, CancellationToken ct) => Send(c => c.Command("cycle", property), ct);
     protected override Task SetPauseAsync(bool paused, CancellationToken ct) => Send(c => c.Set("pause", paused ? "yes" : "no"), ct);
     protected override Task SeekCoreAsync(long ms, CancellationToken ct) => Send(c => c.Command("seek", Sec(ms), "absolute+exact"), ct);
+    public override Task SetAudioTrackAsync(int audioIndex, CancellationToken ct) =>
+        Send(c => c.Set("aid", AudioId(audioIndex)), ct);
     public override Task ReloadAsync(CancellationToken ct) =>
         Send(c => c.Command("sub-reload", track.ToString(CultureInfo.InvariantCulture)), ct);
 

@@ -7,7 +7,7 @@ namespace Video2Subtitle.Core.Asr;
 public sealed record SttWord([property: JsonRequired] string Word, [property: JsonRequired] decimal Start,
     decimal? End, string? Speaker = null);
 public sealed record SttSegment(decimal Start, [property: JsonRequired] decimal End);
-public sealed record SttUsage(decimal Cost, decimal Seconds);
+public sealed record SttUsage(decimal? Cost, decimal Seconds);
 public sealed record SttResponse
 {
     public SttWord[] Words { get; init; } = [];
@@ -33,7 +33,11 @@ public sealed record SttOptions(string Model, string Language, string Style, str
     [JsonIgnore] public Func<SttAttempt, Task>? OnAttempt { get; init; }
 }
 public sealed record SttAttempt(DateTimeOffset Time, string Model, long ElapsedMs, int? StatusCode,
-    decimal Cost, decimal Seconds, string? GenerationId, string Status);
+    decimal? Cost, decimal Seconds, string? GenerationId, string Status)
+{
+    // 收到 2xx 后才可能缺少账单，包括响应体解析失败的情况。
+    public decimal? Cost { get => StatusCode is >= 200 and < 300 ? field : 0m; init; } = Cost;
+}
 
 public interface ITranscriber
 {

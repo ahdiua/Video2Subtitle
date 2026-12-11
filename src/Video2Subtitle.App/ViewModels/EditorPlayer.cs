@@ -28,6 +28,7 @@ public sealed partial class EditorViewModel
     private int? lastPlayerSelection;
     public bool HasPlayer => starting != null || player != null || releasingPlayer;
     [ObservableProperty] public partial bool FollowPlayback { get; set; } = true;
+    private int playerAudioIndex;
     private long observedPosition;
     public long PlayerPositionMs => IsMpvConnected && player != null ? observedPosition : SelectedCue?.StartMs ?? -1;
     [ObservableProperty] public partial bool IsPlayerPaused { get; set; } = true;
@@ -95,6 +96,21 @@ public sealed partial class EditorViewModel
         finally { playerGate.Release(); }
     }
 
+    private async Task SyncPlayerAudioAsync(IPreviewPlayer active)
+    {
+        await playerGate.WaitAsync();
+        try
+        {
+            if (active != player || session?.Project is not { } project || document?.Project.Id != project.Id ||
+                playerAudioIndex == project.Options.AudioIndex) return;
+            int index = project.Options.AudioIndex;
+            await active.SetAudioTrackAsync(index, CancellationToken.None);
+            playerAudioIndex = index;
+        }
+        catch (Exception ex) { if (active == player) ErrorText = Safe(ex); }
+        finally { playerGate.Release(); }
+    }
+
     private void AutoLoadVideo()
     {
         if (IsEmbeddedPlayer && !HasPlayer && CanOpenPlayer()) _ = WithPlayerAsync(null, false);
@@ -139,6 +155,7 @@ public sealed partial class EditorViewModel
             if (player == null)
             {
                 playerFailure = null;
+                int audioIndex = playerAudioIndex = session.Project?.Options.AudioIndex ?? document.Project.Options.AudioIndex;
                 var opened = player = IsEmbeddedPlayer
                     ? new EmbeddedMpvPlayer(library!.Path!, videoHost)
                     : new MpvController(settings.Current);
@@ -166,7 +183,7 @@ public sealed partial class EditorViewModel
                 SetPlayerStatus(IsEmbeddedPlayer ? AppText.Get("LoadingVideo") : AppText.Get("ConnectingToMpv"));
                 string subtitles = preview.Path;
                 long start = SelectedCue?.StartMs ?? 0;
-                await Task.Run(() => opened.StartAsync(video, subtitles, start, source.Token), source.Token);
+                await Task.Run(() => opened.StartAsync(video, subtitles, start, audioIndex, source.Token), source.Token);
                 if (updatedDuringLoad) await opened.ReloadAsync(source.Token);
                 PlayerChanged(opened, opened.State);
             }

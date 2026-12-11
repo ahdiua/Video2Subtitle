@@ -24,21 +24,21 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
     private bool disconnected;
     private string stderrTail = "";
 
-    internal static string[] Arguments(string video, string pipe, string preview, long start, bool profile, bool mpvNet = false) =>
+    internal static string[] Arguments(string video, string pipe, string preview, long start, bool profile, bool mpvNet = false, int audioIndex = 0) =>
         [.. (mpvNet ? new[] { "--process-instance=multi" } : []), @"--input-ipc-server=\\.\pipe\" + pipe,
         mpvNet ? "--sub-files-append=" + Path.GetFullPath(preview) : "--sub-file=" + preview, "--sub-auto=no",
-        "--start=" + Seconds(start).ToString(CultureInfo.InvariantCulture), "--save-position-on-quit=no",
+        "--aid=" + AudioId(audioIndex), "--start=" + Seconds(start).ToString(CultureInfo.InvariantCulture), "--save-position-on-quit=no",
         "--force-window=yes", "--keep-open=yes", .. (profile ? new[] { "--profile=upscale-off" } : []), "--",
         mpvNet ? Path.GetFullPath(video) : video];
 
-    public override async Task StartAsync(string video, string preview, long startMs, CancellationToken ct)
+    public override async Task StartAsync(string video, string preview, long startMs, int audioIndex, CancellationToken ct)
     {
         Task start;
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(closing != null, this);
             if (opening != null) throw new InvalidOperationException(Messages.ThisPlayerSessionHasAlreadyStarted);
-            start = opening = Task.Run(() => OpenAsync(video, preview, startMs, ct), ct);
+            start = opening = Task.Run(() => OpenAsync(video, preview, startMs, audioIndex, ct), ct);
         }
         try { await start.ConfigureAwait(false); }
         catch (Exception ex)
@@ -53,7 +53,7 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
         }
     }
 
-    private async Task OpenAsync(string video, string preview, long startMs, CancellationToken ct)
+    private async Task OpenAsync(string video, string preview, long startMs, int audioIndex, CancellationToken ct)
     {
         var path = new ToolLocator(settings).Find("mpv");
         if (!File.Exists(path)) throw new FileNotFoundException(Messages.PlayerNotFoundSelectMpvExeOrMpvnet);
@@ -73,7 +73,7 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
         }
         startup.Token.ThrowIfCancellationRequested();
         string pipe = $"v2s-mpv-{Environment.ProcessId}-{Interlocked.Increment(ref sequence)}";
-        process = Runner.RunAsync(new(path, Arguments(video, pipe, preview, startMs, profile, mpvNet))
+        process = Runner.RunAsync(new(path, Arguments(video, pipe, preview, startMs, profile, mpvNet, audioIndex))
         {
             CollectOutput = false, CollectError = false, OnError = line =>
             {
@@ -136,6 +136,8 @@ public sealed class MpvController(AppSettings settings) : PreviewPlayer
         return await (ipc ?? throw new IOException(Messages.MpvIsDisconnected)).CommandAsync(args, command.Token).ConfigureAwait(false);
     }
 
+    public override Task SetAudioTrackAsync(int audioIndex, CancellationToken ct) =>
+        Command(new("set_property", "aid", AudioId(audioIndex)), ct);
     public override Task ReloadAsync(CancellationToken ct) => Command(new("sub-reload", track), ct);
     protected override Task SetPauseAsync(bool paused, CancellationToken ct) => Command(new("set_property", "pause", paused), ct);
     protected override Task SeekCoreAsync(long ms, CancellationToken ct) => Command(new("seek", Seconds(ms), "absolute+exact"), ct);

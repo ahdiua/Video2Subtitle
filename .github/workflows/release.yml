@@ -2,7 +2,7 @@
 #   Windows：7z 便携版和安装器（App 和 v2s 命令行）。
 #   Linux x64、Linux arm64：只有 v2s 命令行，tar.gz，裁剪发布；各在本架构的机器上测试并检查包。
 #   macOS 没有条件验证，暂不发布；scripts/Build-Cli.ps1 仍支持在 Mac 上自己打 osx-arm64。
-# 也可以在 Actions 页面手动运行，只上传构建产物（保留 3 天），不建 Release。
+# 在 Actions 页面选择分支或标签手动运行时，均使用输入版本号，只上传构建产物（保留 3 天）。
 name: Release
 
 on:
@@ -33,7 +33,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : $env:INPUT_VERSION
+          $version = $env:GITHUB_EVENT_NAME -eq 'push' ? $env:GITHUB_REF_NAME.TrimStart('v') : $env:INPUT_VERSION
           if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "版本号格式不对：$version" }
           "value=$version" >> $env:GITHUB_OUTPUT
 
@@ -143,7 +143,7 @@ jobs:
 
   release:
     needs: [version, windows, cli]
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     steps:
       # 只取下载指引的模板

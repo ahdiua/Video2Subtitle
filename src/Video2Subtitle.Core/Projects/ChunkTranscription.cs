@@ -11,7 +11,8 @@ using Video2Subtitle.Core.Serialization;
 namespace Video2Subtitle.Core.Projects;
 
 internal sealed record SttLogEntry(DateTimeOffset Time, string Chunk, string Model, long ElapsedMs,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? StatusCode, decimal Cost, decimal Seconds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? StatusCode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] decimal? Cost, decimal Seconds,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? GenerationId, string Status);
 
 internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, SttOptions stt, VadResult vad,
@@ -19,6 +20,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
 {
     internal int ChunkCount { get; private set; }
     internal int CachedCount { get; private set; }
+    internal int UnknownCostRequests { get; private set; }
     internal decimal Cost { get; private set; }
 
     internal async Task<MergeResult> RunAsync(AudioChunk[] plan, CancellationToken ct)
@@ -31,7 +33,12 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
         var sync = new object();
         ChunkCount = plan.Length;
         progress?.Report(new(StageName.Transcribe, Total: ChunkCount));
-        await Task.WhenAll(plan.Select(ProcessAsync));
+        try { await Task.WhenAll(plan.Select(ProcessAsync)); }
+        catch
+        {
+            progress?.Report(new(StageName.Transcribe, finished.Count, ChunkCount, TotalCost: Cost, UnknownCostRequests: UnknownCostRequests));
+            throw;
+        }
         return ChunkMerger.Merge(finished);
 
         async Task ProcessAsync(AudioChunk chunk)
@@ -66,7 +73,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
                 lock (sync)
                 {
                     finished.Add(new(chunk, []));
-                    progress?.Report(new(StageName.Transcribe, finished.Count, ChunkCount, chunk, false, clock.Elapsed, 0, Cost));
+                    progress?.Report(new(StageName.Transcribe, finished.Count, ChunkCount, chunk, false, clock.Elapsed, 0, Cost, UnknownCostRequests));
                 }
                 return [];
             }
@@ -77,8 +84,15 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
                 try
                 {
                     await extractor.ExtractRangeAsync(paths.Audio, chunk.StartMs, chunk.EndMs - chunk.StartMs, audio, token);
-                    var request = stt with { OnAttempt = attempt => LogAsync(chunk.Index, attempt) };
+                    bool reported = false;
+                    var request = stt with { OnAttempt = async attempt =>
+                    {
+                        reported = true;
+                        RecordCost(attempt.Cost);
+                        await LogAsync(chunk.Index, attempt);
+                    } };
                     var response = await transcriber.TranscribeAsync(audio, request, token);
+                    if (!reported) RecordCost(response.Parsed.Usage?.Cost);
                     // 服务端已计费，先原子保存该响应，再处理取消。
                     await cache.SaveAsync(response.Raw, CancellationToken.None);
                     parsed = response.Parsed;
@@ -100,15 +114,23 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
             }
 
             var tokens = TokenNormalizer.Normalize(parsed!, chunk.StartMs);
-            decimal cost = cached ? 0 : parsed!.Usage?.Cost ?? 0;
+            decimal? cost = cached ? 0 : parsed!.Usage?.Cost;
             lock (sync)
             {
                 finished.Add(new(chunk, tokens));
-                Cost += cost;
                 if (cached) CachedCount++;
-                progress?.Report(new(StageName.Transcribe, finished.Count, ChunkCount, chunk, cached, clock.Elapsed, cost, Cost));
+                progress?.Report(new(StageName.Transcribe, finished.Count, ChunkCount, chunk, cached, clock.Elapsed, cost, Cost, UnknownCostRequests));
             }
             return [];
+        }
+
+        void RecordCost(decimal? cost)
+        {
+            lock (sync)
+            {
+                if (cost.HasValue) Cost += cost.Value;
+                else UnknownCostRequests++;
+            }
         }
 
         async Task LogAsync(string index, SttAttempt attempt)

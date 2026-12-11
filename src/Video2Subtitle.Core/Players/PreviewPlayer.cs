@@ -7,7 +7,8 @@ public interface IPreviewPlayer : IAsyncDisposable
     PlayerState State { get; }
     event Action<PlayerState>? Changed;
     event Action<string>? Failed;
-    Task StartAsync(string video, string preview, long startMs, CancellationToken ct);
+    Task StartAsync(string video, string preview, long startMs, int audioIndex, CancellationToken ct);
+    Task SetAudioTrackAsync(int audioIndex, CancellationToken ct);
     Task SeekAsync(long ms, CancellationToken ct);
     Task PlayAsync(long start, long end, CancellationToken ct);
     Task CancelIntervalAsync(CancellationToken ct);
@@ -30,7 +31,15 @@ public abstract class PreviewPlayer : IPreviewPlayer
     public PlayerState State { get { lock (sync) return state; } }
     public event Action<PlayerState>? Changed;
     public event Action<string>? Failed;
-    public abstract Task StartAsync(string video, string preview, long startMs, CancellationToken ct);
+    public Task StartAsync(string video, string preview, long startMs, CancellationToken ct) =>
+        StartAsync(video, preview, startMs, 0, ct);
+    public abstract Task StartAsync(string video, string preview, long startMs, int audioIndex, CancellationToken ct);
+    public abstract Task SetAudioTrackAsync(int audioIndex, CancellationToken ct);
+    protected static string AudioId(int audioIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(audioIndex);
+        return ((long)audioIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
     public abstract Task ReloadAsync(CancellationToken ct);
     public abstract Task RequestStop();
     public abstract ValueTask DisposeAsync();

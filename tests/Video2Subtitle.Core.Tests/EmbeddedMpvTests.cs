@@ -131,7 +131,10 @@ public sealed class EmbeddedMpvTests : IDisposable
             var fake = new FakeClient();
             string video = FileInProject(project + ".mkv"), preview = FileInProject(project + ".ass");
             await using var player = new EmbeddedMpvPlayer(() => fake, 42);
-            await player.StartAsync(video, preview, 1250, Ct);
+            int audioIndex = previous.Length == 0 ? 0 : 2;
+            await player.StartAsync(video, preview, 1250, audioIndex, Ct);
+            await player.SetAudioTrackAsync(1, Ct);
+            Assert.Contains("set aid=2", fake.Calls);
             Assert.True(player.State.Connected && player.State.Paused);
             await player.ToggleMuteAsync(Ct);
             fake.Events.Add(new(MpvEventId.Property, "time-pos", 1.375), Ct);
@@ -141,7 +144,7 @@ public sealed class EmbeddedMpvTests : IDisposable
             string[] options = ["wid=42", "config=no", "vo=gpu-next,gpu", "gpu-context=d3d11", "hwdec=auto-safe", "keep-open=yes",
                 "idle=yes", "force-window=yes", "pause=yes", "sub-auto=no", "sid=no", "osc=no", "osd-level=0",
                 "input-default-bindings=no", "input-vo-keyboard=no", "load-scripts=no", "ytdl=no",
-                "save-position-on-quit=no", "start=1.25"];
+                "save-position-on-quit=no", "start=1.25", $"aid={audioIndex + 1}"];
             Assert.Equal(options.Order(), fake.Calls.TakeWhile(c => c != "initialize").Select(c => c["option ".Length..]).Order());
             Assert.Contains("observe pause Flag", fake.Calls);
             Assert.Contains("observe time-pos Double", fake.Calls);

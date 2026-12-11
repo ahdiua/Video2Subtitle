@@ -123,6 +123,7 @@ public sealed partial class ProjectTranslationTests
         var run = new PipelineRun(Video, options, TranslationMode.FullContext, new LlmCostBudget(), "first");
         if (forcedPipeline)
         {
+            run.ApplicableStages = await stages.ApplicableStagesAsync(run, Ct);
             Assert.Equal(StageName.Translate, await stages.PrepareAsync(run, Ct));
             await stages.SaveCheckpointAsync(run, StageName.Translate, true, Ct);
         }

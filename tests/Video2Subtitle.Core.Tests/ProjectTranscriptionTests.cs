@@ -45,6 +45,92 @@ public sealed class ProjectTranscriptionTests : IDisposable
             new OpenRouterTranscriber(settings, client), settings);
     }
 
+    [Theory]
+    [InlineData("", 0, 1)]
+    [InlineData(",\"usage\":{\"seconds\":2}", 0, 1)]
+    [InlineData(",\"usage\":{\"cost\":0}", 0, 0)]
+    [InlineData(",\"usage\":{\"cost\":2}", 2, 0)]
+    public async Task SttLedgerAndSummaryDistinguishMissingAndZero(string usage, int known, int unknown)
+    {
+        api.Response = "{\"words\":[],\"segments\":[]" + usage + "}";
+        var progress = new SttProgressCapture();
+        var result = await pipeline.TranscribeAsync(video, new(), progress, Ct);
+        var path = result.Paths.SttLog;
+        Assert.Equal(((decimal)known, unknown), await LlmCostBudget.ReadCostsAsync(path, null, false, Ct));
+        Assert.Equal(((decimal)known, unknown), (result.Cost, result.UnknownCostRequests));
+        Assert.Equal(unknown, progress.Last!.UnknownCostRequests);
+        await File.AppendAllTextAsync(path, "{\"cost\":0}\n{}\n{\"cost\":null}\n", Ct);
+        Assert.Equal(((decimal)known, unknown + 2), await LlmCostBudget.ReadCostsAsync(path, null, false, Ct));
+        File.Delete(result.Paths.Tokens);
+        var cached = await pipeline.TranscribeAsync(video, new(), progress, Ct);
+        Assert.Equal((1, 0, 0m), (cached.CachedCount, cached.UnknownCostRequests, cached.Cost));
+        Assert.Equal(0, progress.Last.UnknownCostRequests);
+    }
+
+    [Fact]
+    public async Task RunCountsOnlySuccessfulChunksWithMissingCostAfterSplit()
+    {
+        api.MaxMs = 61000;
+        api.Response = """{"words":[{"word":"Hello!","start":3,"end":3.5}],"segments":[{"start":0,"end":4}]}""";
+        var output = new StringWriter();
+        using var http = new HttpClient(new BatchHandler());
+        var run = await OfflineRunner(settings, OfflineLlm(), http).RunAsync(video,
+            new(Export: new(SubtitleLayout.SourceOnly)) { Proofread = false }, new PipelineCommands.ConsoleStages(output), Ct);
+        Assert.True(run.Outcome == PipelineOutcome.Completed, run.Error);
+        var log = store.GetPaths(video, 1).SttLog;
+        var rows = await ReadSttAttemptsAsync(log);
+        Assert.Contains((413, (decimal?)0m), rows);
+        int successful = rows.Count(row => row.Status == 200);
+        Assert.True(successful > 0);
+        var costs = await LlmCostBudget.ReadCostsAsync(log, null, false, Ct);
+        Assert.Equal((0m, successful), costs);
+        Assert.Equal(costs.UnknownRows, run.UnknownCostRows);
+        Assert.Contains($"，另有 {costs.UnknownRows} 次请求费用未知", output.ToString());
+    }
+
+    [Theory]
+    [InlineData(429, 2, true)]
+    [InlineData(503, 1, false)]
+    public async Task RetryCostsFollowSuccessfulResponse(int status, int retries, bool hasCost)
+    {
+        api.RetryStatuses = Enumerable.Repeat((HttpStatusCode)status, retries).ToArray();
+        api.Response = hasCost ? Api.Raw : """{"words":[],"segments":[],"usage":{"seconds":30}}""";
+        var progress = new SttProgressCapture();
+        var result = await pipeline.TranscribeAsync(video, new(), progress, Ct);
+        decimal? cost = hasCost ? .01m : null;
+        var expected = Enumerable.Repeat((status, (decimal?)0m), retries).Append((200, cost));
+        Assert.Equal(expected, await ReadSttAttemptsAsync(result.Paths.SttLog));
+        var totals = (cost ?? 0m, hasCost ? 0 : 1);
+        Assert.Equal(totals, (result.Cost, result.UnknownCostRequests));
+        Assert.Equal(totals, (progress.Last!.TotalCost, progress.Last.UnknownCostRequests));
+        Assert.Equal(totals, await LlmCostBudget.ReadCostsAsync(result.Paths.SttLog, null, false, Ct));
+    }
+
+    [Fact]
+    public async Task MalformedSuccessfulSttResponseReportsOneUnknownCost()
+    {
+        api.Response = "{";
+        var progress = new SttProgressCapture();
+        await Assert.ThrowsAsync<InvalidDataException>(() => pipeline.TranscribeAsync(video, new(), progress, Ct));
+        Assert.Equal([(200, (decimal?)null)], await ReadSttAttemptsAsync(store.GetPaths(video, 1).SttLog));
+        Assert.Equal((0m, 1), (progress.Last!.TotalCost, progress.Last.UnknownCostRequests));
+    }
+
+    private static async Task<(int Status, decimal? Cost)[]> ReadSttAttemptsAsync(string path) =>
+        (await File.ReadAllLinesAsync(path, Ct)).Select(line =>
+        {
+            using var doc = JsonDocument.Parse(line);
+            var cost = doc.RootElement.GetProperty("cost");
+            return (doc.RootElement.GetProperty("statusCode").GetInt32(),
+                cost.ValueKind == JsonValueKind.Null ? (decimal?)null : cost.GetDecimal());
+        }).ToArray();
+
+    private sealed class SttProgressCapture : IProgress<TranscriptionProgress>
+    {
+        internal TranscriptionProgress? Last { get; private set; }
+        public void Report(TranscriptionProgress value) => Last = value;
+    }
+
     private sealed class Runner : IProcessRunner
     {
         public int Decodes;
@@ -73,12 +159,14 @@ public sealed class ProjectTranscriptionTests : IDisposable
         internal int Calls;
         internal int MaxMs = int.MaxValue;
         internal bool Fail;
+        internal HttpStatusCode[] RetryStatuses = [];
         internal string Response = Raw;
         internal Action? BeforeSuccess;
         internal const string Raw = """{ "words":[{"word":"Hello!","start":3,"end":3.5}], "segments":[{"start":0,"end":4}],"usage":{"seconds":30,"cost":0.01} }""";
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Interlocked.Increment(ref Calls);
+            int index = Interlocked.Increment(ref Calls) - 1;
+            if (index < RetryStatuses.Length) return new(RetryStatuses[index]);
             using var doc = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
             int ms = BitConverter.ToInt32(doc.RootElement.GetProperty("input_audio").GetProperty("data").GetBytesFromBase64());
             if (ms > MaxMs) return new(HttpStatusCode.RequestEntityTooLarge);
@@ -181,6 +269,7 @@ public sealed class ProjectTranscriptionTests : IDisposable
         Assert.Throws<IOException>(() => stages.LockRun(video));
         var options = new PipelineOptions(Preset.Lecture, "ja", "en", StageName.Segment, Batch: true);
         var run = new PipelineRun(video, options, TranslationMode.Batch, new LlmCostBudget(1), "trial");
+        run.ApplicableStages = await stages.ApplicableStagesAsync(run, Ct);
         Assert.Equal(StageName.Segment, await stages.PrepareAsync(run, Ct));
         var project = await store.OpenOrCreateAsync(video, Ct);
         Assert.Equal((Preset.Lecture, "ja", "en"), (project.Options.Preset, project.Options.SourceLanguage, project.Options.TargetLanguage));

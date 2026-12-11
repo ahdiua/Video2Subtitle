@@ -73,7 +73,8 @@ public sealed class ProjectStoreTests : IDisposable
         Assert.Equal(prefix, longName[..longName.LastIndexOf('-')]);
         Assert.Matches("^日{40}-[a-f0-9]{8}$", ProjectStore.DirectoryName(Path.Combine(directory.FullName, new string('日', 50) + ".mkv"), 42));
         var same = ProjectStore.DirectoryName(Path.Combine(directory.FullName.ToUpperInvariant(), ".", "中文 作品.mkv"), 3);
-        Assert.Equal(ProjectStore.DirectoryName(video, 3), same);
+        Assert.Equal(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
+            ProjectStore.DirectoryName(video, 3) == same);
         Assert.NotEqual(same, ProjectStore.DirectoryName(video, 4));
     }
 
@@ -320,6 +321,57 @@ public sealed class ProjectStoreTests : IDisposable
         var loaded = await new EditorStore(store, settings).LoadAsync(a.Project, Ct);
         await Assert.ThrowsAsync<AudioTrackUnavailableException>(() => cache.LoadAsync(a.Paths, loaded.Project, Ct));
         Assert.Equal(1, runner.WaveformDecodes);
+    }
+
+    [Fact]
+    public void DirectoryNameHonorsInjectedPathCaseAndPinsLegacyHash()
+    {
+        bool win = OperatingSystem.IsWindows();
+        string path = win ? @"C:\Shows\Episode.wav" : "/Shows/Episode.wav";
+        Assert.Equal(win ? "Episode-42d8d4b4" : "Episode-cbcbc037", ProjectStore.DirectoryName(path, 42, true));
+        Assert.Equal(win ? "Episode-34afaa6c" : "Episode-a0c40d4d", ProjectStore.DirectoryName(path, 42, false));
+    }
+
+    [Fact]
+    public async Task CaseSensitivePathsReuseOnlyExactReadableLegacyManifest()
+    {
+        var probe = new MediaProbe(new(settings), runner);
+        var legacy = new ProjectStore(settings, probe) { IgnorePathCase = true };
+        var sensitive = new ProjectStore(settings, probe) { IgnorePathCase = false };
+        string other = Path.Combine(directory.FullName, "Media", "Show", "episode.wav");
+        string lower = Path.Combine(directory.FullName, "Media", "show", "episode.wav");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllBytes(other, [1]);
+        var newPaths = sensitive.GetPaths(other, 1);
+        Assert.NotEqual(newPaths.DirectoryPath, sensitive.GetPaths(lower, 1).DirectoryPath);
+        var original = await legacy.OpenOrCreateAsync(other, Ct);
+        var oldPaths = legacy.GetPaths(original);
+        Assert.NotEqual(newPaths.DirectoryPath, oldPaths.DirectoryPath);
+        Assert.Equal(oldPaths.DirectoryPath, sensitive.GetPaths(other, 1).DirectoryPath);
+        Assert.NotEqual(oldPaths.DirectoryPath, sensitive.GetPaths(lower, 1).DirectoryPath);
+        await Assert.ThrowsAsync<IOException>(() => sensitive.ReadManifestAsync(oldPaths, lower, false, Ct));
+        await File.WriteAllTextAsync(oldPaths.Manifest, "{", Ct);
+        Assert.Equal(newPaths.DirectoryPath, sensitive.GetPaths(other, 1).DirectoryPath);
+    }
+
+    [Fact]
+    public async Task LowercaseSourceCanCoexistWithLegacyMixedCaseOwner()
+    {
+        var sensitive = new ProjectStore(settings, new(new(settings), runner)) { IgnorePathCase = false };
+        string lower = Path.Combine(directory.FullName, "show", "episode.wav").ToLowerInvariant();
+        string mixed = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(lower))!, "Show", "episode.wav");
+        var old = sensitive.GetPaths(lower, 3);
+        Directory.CreateDirectory(old.DirectoryPath);
+        await AtomicJson.WriteAsync(old.Manifest, new Project { Id = "old", VideoPath = mixed, VideoSize = 3 },
+            V2sJsonContext.Default.Project, Ct);
+        Assert.Equal(old.DirectoryPath, sensitive.GetPaths(mixed, 3).DirectoryPath);
+        var distinct = sensitive.GetPaths(lower, 3);
+        Assert.NotEqual(old.DirectoryPath, distinct.DirectoryPath);
+        var newer = new Project { Id = "new", VideoPath = lower, VideoSize = 3 };
+        await sensitive.SaveAsync(newer, Ct);
+        Assert.Equal(distinct.DirectoryPath, sensitive.GetPaths(newer).DirectoryPath);
+        Assert.Equal("new", (await sensitive.ReadManifestAsync(distinct, lower, false, Ct)).Id);
+        Assert.Equal("old", (await sensitive.ReadManifestAsync(old, mixed, false, Ct)).Id);
     }
 
     public void Dispose() => directory.Delete(true);

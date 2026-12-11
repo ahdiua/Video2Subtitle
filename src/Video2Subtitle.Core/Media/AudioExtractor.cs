@@ -19,7 +19,7 @@ public sealed class AudioExtractor(ToolLocator tools, IProcessRunner runner)
         ArgumentOutOfRangeException.ThrowIfNegative(audioIndex);
         return ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats",
             "-i", input, "-map", FormattableString.Invariant($"0:a:{audioIndex}"), "-vn", "-ac", "1",
-            "-ar", "16000", "-c:a", "flac", output];
+            "-af", "aresample=async=1", "-ar", "16000", "-c:a", "flac", output];
     }
 
     public static string[] BuildRangeArguments(string input, long startMs, long durationMs, string output)

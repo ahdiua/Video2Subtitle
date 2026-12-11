@@ -1566,4 +1566,7 @@
   <data name="LlmLogQuotaWindow" xml:space="preserve">
     <value>{0} {1:P0}</value>
   </data>
+  <data name="SttUnknownCostRequests" xml:space="preserve">
+    <value>，另有 {0} 次请求费用未知</value>
+  </data>
 </root>

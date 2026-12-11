@@ -116,6 +116,50 @@ public sealed class ChunkTests
         finally { dir.Delete(true); }
     }
 
+    [Theory]
+    [InlineData(990, 1010)]
+    [InlineData(1010, 990)]
+    public void BoundaryJitterKeepsOneNormalizedWord(int leftStart, int rightStart)
+    {
+        var merged = AtBoundary([new("「Ａ」", leftStart)], [new("a", rightStart, PunctAfter: "!")]);
+        Assert.Equal(1, merged.DuplicateCount);
+        Assert.Equal(new("a", rightStart, PunctAfter: "!", SegmentBreakAfter: true), Assert.Single(merged.Tokens));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BoundaryAlignmentPreservesRepeatedKanaAndChoosesClosest(bool bothRepeated)
+    {
+        var merged = AtBoundary([new("あ", 810), new("あ", 990)],
+            bothRepeated ? [new("あ", 820), new("あ", 1010)] : [new("あ", 1010)]);
+        Assert.Equal(bothRepeated ? 2 : 1, merged.DuplicateCount);
+        Assert.Equal([810L, 1010L], merged.Tokens.Select(t => t.StartMs));
+        Assert.All(merged.Tokens, t => Assert.True(t.EndMs == null && t.SegmentBreakAfter));
+    }
+
+    [Fact]
+    public void UnmatchedBoundaryWordsKeepCoreOwnershipAndStableOrder()
+    {
+        var merged = AtBoundary([new("x", 990), new("discard", 1000)],
+            [new("discard", 990), new("y", 1000), new("z", 1000)]);
+        Assert.Equal(["x", "discard", "y", "z"], merged.Tokens.Select(t => t.Text));
+        Assert.Equal(1, merged.DuplicateCount);
+    }
+
+    [Fact]
+    public void DifferentTextAtSameStartUsesOnlyTheCoreOwner()
+    {
+        var merged = AtBoundary([new("one", 990), new("two", 1010)], [new("三", 990), new("四", 1010)]);
+        Assert.Equal(0, merged.DuplicateCount);
+        Assert.Equal(["one", "四"], merged.Tokens.Select(t => t.Text));
+    }
+
+    private static MergeResult AtBoundary(Models.Token[] left, Models.Token[] right) =>
+        ChunkMerger.Merge([new(new("0", 0, 1000, 0, 1500, CutQuality.Poor), left),
+            new(new("1", 1000, 2000, 500, 2000, CutQuality.End), right)]);
+
+
     private sealed class FileRunner : IProcessRunner
     {
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct)
@@ -145,7 +189,7 @@ public sealed class ChunkTests
         var result = ChunkMerger.Merge([
             new(right, [new("old", 990), new("あ", 1000), new("あ", 1025, PunctAfter: "！")]),
             new(left, [new("old", 990), new("A", 1000), new("A", 1029)])]);
-        Assert.Equal(0, result.DuplicateCount);
+        Assert.Equal(1, result.DuplicateCount);
         Assert.Collection(result.Tokens, t => Assert.Equal(new("old", 990, SegmentBreakAfter: true), t),
             t => Assert.Equal(new("あ", 1000), t),
             t => Assert.Equal(new("あ", 1025, PunctAfter: "！", SegmentBreakAfter: true), t));

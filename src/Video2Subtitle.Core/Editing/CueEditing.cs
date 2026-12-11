@@ -99,13 +99,23 @@ public static class CueEditing
             var words = tokens[c.TokenStart..c.TokenEnd].Select(t => Normalize(t.Text + t.PunctAfter)).ToArray();
             if (string.Concat(words) == Normalize(c.Source))
             {
-                int pos = Normalize(left).Length, offset = 0;
+                int pos = Length(Normalize(left)), offset = 0;
                 for (int i = 0; i < words.Length; i++)
                 {
-                    offset += words[i].Length;
+                    int within = pos - offset;
+                    int wordLength = Length(words[i]);
+                    offset += wordLength;
                     if (offset <= pos) continue;
                     split = c.TokenStart + i;
-                    time = tokens[split].StartMs + audioOffset;
+                    var word = tokens[split];
+                    time = word.StartMs + audioOffset;
+                    if (within > 0)
+                    {
+                        long end = word.EndMs ?? (split + 1 < tokens.Length ? tokens[split + 1].StartMs : c.EndMs - audioOffset);
+                        double fraction = (double)within / wordLength;
+                        time += (long)Math.Round((end - word.StartMs) * fraction);
+                        if (fraction >= .5) split++;
+                    }
                     break;
                 }
             }

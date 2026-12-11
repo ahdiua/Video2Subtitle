@@ -42,9 +42,10 @@ internal static class StageApplicability
         bool proofread = true, bool translationDone = false) =>
         AllStages.Where(s => IsApplicable(s, layout, waitingForBatch, proofread, translationDone)).ToArray();
 
-    internal static StageName[] ForProject(Project? project, AppSettings settings, PipelineOptions options, bool waitingForBatch = false) =>
+    internal static StageName[] ForProject(Project? project, AppSettings settings, PipelineOptions options,
+        bool waitingForBatch = false, StageName? first = null) =>
         ApplicableStages(EffectiveLayout(project?.Options, settings, options.Export), waitingForBatch,
-            EffectiveProofread(settings, options), TranslationDone(project));
+            EffectiveProofread(settings, options), first is not <= StageName.Segment && TranslationDone(project));
 
     // 没有计划和设置布局时，按清单记录的布局判断；null 视为不是仅原文。
     internal static StageName[] ForManifest(Project? project, bool waitingForBatch = false, bool proofread = true) =>
