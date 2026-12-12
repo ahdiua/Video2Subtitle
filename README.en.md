@@ -49,6 +49,9 @@ The interface is available in English and Chinese. Translation currently targets
   - Merge, split and delete are all undoable.
   - Lines that are too long, too fast to read, or likely misrecognized are flagged; press F8 to jump between them.
   - Retranslate just the lines you are unhappy with, optionally with a short note to the model.
+- **Smart notes**
+  - Adds a short note for allusions, obscure concepts, wordplay and cultural background, shown in a corner of the picture without covering the dialogue.
+  - Three levels (Essential, Standard, Detailed), off by default. On the Review page you can add or edit notes, or have the model generate one for a single line.
 - **Watch while you edit**
   - With [mpv.net](https://github.com/mpvnet-player/mpv.net) installed, videos play right inside the Review page.
   - Click a line to jump to it; edits show up in the picture immediately.
