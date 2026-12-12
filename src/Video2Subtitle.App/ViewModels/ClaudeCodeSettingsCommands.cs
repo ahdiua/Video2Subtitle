@@ -18,13 +18,11 @@ public sealed partial class SettingsViewModel
     public string ClaudeCodeTimeoutError => SettingsLimits.AntigravityTimeoutError(ClaudeTimeoutSeconds);
     public string ClaudeCodeConcurrencyError => SettingsLimits.AntigravityConcurrencyError(ClaudeMaxConcurrency);
 
-    private readonly SemaphoreSlim claudeCodeCheckGate = new(1);
-    private CancellationTokenSource? claudeCodeCheck;
+    private readonly CliModelList claudeCodeList = new();
 
     partial void OnClaudePathChanged(string value)
     {
-        claudeCodeCheck?.Cancel();
-        claudeCodeCheck = null;
+        claudeCodeList.Reset();
         ClaudeCodeStatus = "";
         foreach (var row in Routes) row.SetClaudeCodeModels(null);
         RefreshCliAvailability();
@@ -38,32 +36,20 @@ public sealed partial class SettingsViewModel
     };
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task CheckClaudeCodeAsync(CancellationToken ct)
+    private Task CheckClaudeCodeAsync(CancellationToken ct) => LoadCliModelsAsync(LlmProvider.ClaudeCode, true, ct);
+
+    private async Task<string> FetchClaudeCodeAsync(AppSettings current, CancellationToken ct)
     {
-        if (service == null || !ClaudeCodeUse.IsUsed) return;
-        claudeCodeCheck?.Cancel();
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        claudeCodeCheck = source;
         ClaudeCodeStatus = AppText.Get("ClaudeCodeChecking");
-        try
-        {
-            await claudeCodeCheckGate.WaitAsync(source.Token);
-            try
-            {
-                var settings = service.Current with { ClaudeCode = ReadClaudeCode(service.Current.ClaudeCode) };
-                var result = await SettingsChecks.ClaudeCodeStatusAsync(settings, source.Token);
-                if (!ReferenceEquals(claudeCodeCheck, source)) return;
-                ClaudeCodeStatus = result.Message;
-                var catalog = result.LoggedIn == true ? await SettingsChecks.ClaudeCodeModelsAsync(settings, source.Token) : null;
-                if (!ReferenceEquals(claudeCodeCheck, source)) return;
-                foreach (var row in Routes) row.SetClaudeCodeModels(catalog);
-            }
-            finally { claudeCodeCheckGate.Release(); }
-        }
-        catch (OperationCanceledException) when (source.IsCancellationRequested)
-        {
-            if (ReferenceEquals(claudeCodeCheck, source)) ClaudeCodeStatus = "";
-        }
-        finally { if (ReferenceEquals(claudeCodeCheck, source)) claudeCodeCheck = null; }
+        var settings = current with { ClaudeCode = ReadClaudeCode(current.ClaudeCode) };
+        var result = await SettingsChecks.ClaudeCodeStatusAsync(settings, ct);
+        ct.ThrowIfCancellationRequested();
+        ClaudeCodeStatus = result.Message;
+        var catalog = result.LoggedIn == true ? await SettingsChecks.ClaudeCodeModelsAsync(settings, ct) : null;
+        ct.ThrowIfCancellationRequested();
+        foreach (var row in Routes) row.SetClaudeCodeModels(catalog);
+        if (catalog == null) return result.Message;
+        if (!catalog.Success) return catalog.Message;
+        return catalog.Models.Any(id => id != "default") ? "" : AppText.Get("SettingsModelListUnavailable");
     }
 }

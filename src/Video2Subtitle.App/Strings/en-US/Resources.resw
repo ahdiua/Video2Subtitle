@@ -1676,8 +1676,8 @@ Log location: {1}</value>
   <data name="SettingsAgyTranslationAgentHint.Text" xml:space="preserve">
     <value>Keeps only the tool needed to return translations, reducing input tokens per batch. Requires agy 1.5.29 or later.</value>
   </data>
-  <data name="SettingsCheckCodexForModels" xml:space="preserve">
-    <value>Select Check in the Codex card below to load available models.</value>
+  <data name="SettingsModelListUnavailable" xml:space="preserve">
+    <value>No available models were returned. You can enter a model name manually.</value>
   </data>
   <data name="SettingsCodexTimeout.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Codex request timeout in seconds</value>

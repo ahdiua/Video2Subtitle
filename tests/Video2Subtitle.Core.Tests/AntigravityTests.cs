@@ -584,10 +584,24 @@ public sealed class AntigravityTests : IDisposable
         var empty = await SettingsChecks.AntigravityModelsAsync(settings,
             new FakeProcess(_ => new(0, "No entries\n\tMissing ID\nid\t\n", "")), Ct);
         Assert.Empty(empty.Models);
-        string[] fallback = ["gemini-4-hydrogen", "gemini-4-hydrogen-low", "gemini-4-hydrogen-xhigh"];
+        string[] fallback = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"];
         Assert.Equal(fallback, SettingsChecks.AntigravityModelCandidates(null));
         Assert.Equal(fallback, SettingsChecks.AntigravityModelCandidates(empty));
         Assert.Equal(fallback, SettingsChecks.AntigravityModelCandidates(new(false, "", [])));
+    }
+
+    [Fact]
+    public void MenuStripsOnlyTheLastEffortAndPreservesFirstAppearance()
+    {
+        var catalog = new ModelListStatus(true, "", [
+            "gemini-4-neon-high", "gemini-4-neon-xhigh", "gemini-4-neon-medium", "gemini-4-neon-low",
+            "gemini-4-carbon-medium", "gemini-pro-orchestrator-neon", "gemini-pro-orchestrator",
+            "claude-opus-5-5-low", "claude-sonnet-5-5-high", "gemini-4-neon", "gemini-4-carbon-MAX",
+            "custom-None", "custom-XHiGh", "custom-low-high", "custom-high-v2", "custom-highest", "low"
+        ]);
+        Assert.Equal(["gemini-4-neon", "gemini-4-carbon", "gemini-pro-orchestrator-neon", "gemini-pro-orchestrator",
+            "claude-opus-5-5", "claude-sonnet-5-5", "custom", "custom-low", "custom-high-v2", "custom-highest", "low"],
+            SettingsChecks.AntigravityModelCandidates(catalog));
     }
 
     [Fact]
@@ -611,6 +625,7 @@ public sealed class AntigravityTests : IDisposable
         Assert.Equal("5h", usage.Quotas[1].Window);
         var models = await SettingsChecks.AntigravityModelsAsync(settings, fake, Ct);
         Assert.True(models.Success);
+        Assert.Equal(["gemini-4-hydrogen"], SettingsChecks.AntigravityModelCandidates(models));
         Assert.Equal(["gemini-4-hydrogen-low", "gemini-4-hydrogen-xhigh"], models.Models);
         Assert.Equal(["usage", "--json"], fake.Calls.First().ArgumentList);
         Assert.Equal(["models"], fake.Calls.Last().ArgumentList);

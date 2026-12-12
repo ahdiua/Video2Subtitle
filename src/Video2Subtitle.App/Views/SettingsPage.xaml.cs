@@ -56,23 +56,31 @@ public sealed partial class SettingsPage : Page
     {
         if (sender is not DropDownButton { Tag: LlmRouteRow row } button) return;
         var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        flyout.Opening += (source, _) =>
+        var settings = ViewModel;
+        int opening = 0;
+        flyout.Closed += (_, _) => ++opening;
+        flyout.Opening += async (source, _) =>
         {
-            if (source is MenuFlyout menu) FillModelList(menu, row);
+            if (source is not MenuFlyout menu) return;
+            int version = ++opening;
+            var provider = row.Provider;
+            var fetch = settings.EnsureModelListAsync(row, CancellationToken.None);
+            if (!fetch.IsCompleted) FillModelList(menu, row, AppText.Get("FetchingModelList"));
+            string error = await fetch;
+            // 关闭菜单不取消其他路由共用的查询，也不让旧回调改写再次打开的菜单。
+            if (version == opening && provider == row.Provider) FillModelList(menu, row, error);
         };
         button.Flyout = flyout;
     }
 
-    private static void FillModelList(MenuFlyout flyout, LlmRouteRow row)
+    private static void FillModelList(MenuFlyout flyout, LlmRouteRow row, string hint)
     {
         flyout.Items.Clear();
         var models = row.ModelCandidates;
-        if (models.Length == 0)
-        {
-            string hint = row.IsCodex ? AppText.Get("SettingsCheckCodexForModels") : AppText.Get("NoModelsAvailableSelectFetchModelListBelow");
+        if (models.Length == 0 && hint.Length == 0)
+            hint = row.IsOpenAiCompatible ? AppText.Get("NoModelsAvailableSelectFetchModelListBelow") : AppText.Get("SettingsModelListUnavailable");
+        if (hint.Length > 0)
             flyout.Items.Add(new MenuFlyoutItem { Text = hint, IsEnabled = false });
-            return;
-        }
 
         foreach (string model in models)
         {

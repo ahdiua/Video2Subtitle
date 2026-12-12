@@ -89,8 +89,17 @@ public static partial class SettingsChecks
     }
 
     public static string[] AntigravityModelCandidates(ModelListStatus? catalog) =>
-        catalog is { Success: true, Models.Length: > 0 } ? catalog.Models :
-        [AntigravitySettings.DefaultModel, "gemini-4-hydrogen-low", "gemini-4-hydrogen-xhigh"];
+        catalog is { Success: true, Models.Length: > 0 }
+            ? catalog.Models.Select(WithoutEffort).Distinct(StringComparer.Ordinal).ToArray()
+            : [AntigravitySettings.DefaultModel, "gemini-4-neon", "gemini-4-carbon"];
+
+    // 仅菜单把强度交给独立的下拉框。原始目录和手填路由仍允许带强度的 ID。
+    private static string WithoutEffort(string model)
+    {
+        int dash = model.LastIndexOf('-');
+        return dash > 0 && model[(dash + 1)..].ToLowerInvariant() is "none" or "low" or "medium" or "high" or "xhigh" or "max"
+            ? model[..dash] : model;
+    }
 
     public static Task<ModelListStatus> AntigravityModelsAsync(AppSettings settings, CancellationToken ct) =>
         AntigravityModelsAsync(settings, new ProcessRunner(), ct);

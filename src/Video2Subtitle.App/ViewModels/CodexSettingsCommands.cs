@@ -17,13 +17,12 @@ public sealed partial class SettingsViewModel
     public string CodexTimeoutError => SettingsLimits.AntigravityTimeoutError(CodexTimeoutSeconds);
     public string CodexConcurrencyError => SettingsLimits.AntigravityConcurrencyError(CodexMaxConcurrency);
 
-    private readonly SemaphoreSlim codexCheckGate = new(1);
-    private CancellationTokenSource? codexCheck;
+    private readonly CliModelList codexList = new();
+    internal Func<AppSettings, CancellationToken, Task<CodexStatus>> ReadCodexStatusAsync { get; init; } = SettingsChecks.CodexStatusAsync;
 
     partial void OnCodexPathChanged(string value)
     {
-        codexCheck?.Cancel();
-        codexCheck = null;
+        codexList.Reset();
         CodexStatus = "";
         foreach (var row in Routes) row.SetCodexModels([]);
         RefreshCliAvailability();
@@ -37,30 +36,17 @@ public sealed partial class SettingsViewModel
     };
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task CheckCodexAsync(CancellationToken ct)
+    private Task CheckCodexAsync(CancellationToken ct) => LoadCliModelsAsync(LlmProvider.Codex, true, ct);
+
+    private async Task<string> FetchCodexAsync(AppSettings current, CancellationToken ct)
     {
-        if (service == null || !CodexUse.IsUsed) return;
-        codexCheck?.Cancel();
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        codexCheck = source;
         CodexStatus = AppText.Get("CodexChecking");
-        try
-        {
-            await codexCheckGate.WaitAsync(source.Token);
-            try
-            {
-                var settings = service.Current with { Codex = ReadCodex(service.Current.Codex) };
-                var result = await SettingsChecks.CodexStatusAsync(settings, source.Token);
-                if (!ReferenceEquals(codexCheck, source)) return;
-                CodexStatus = result.Message;
-                foreach (var row in Routes) row.SetCodexModels(result.Models);
-            }
-            finally { codexCheckGate.Release(); }
-        }
-        catch (OperationCanceledException) when (source.IsCancellationRequested)
-        {
-            if (ReferenceEquals(codexCheck, source)) CodexStatus = "";
-        }
-        finally { if (ReferenceEquals(codexCheck, source)) codexCheck = null; }
+        var settings = current with { Codex = ReadCodex(current.Codex) };
+        var result = await ReadCodexStatusAsync(settings, ct);
+        ct.ThrowIfCancellationRequested();
+        CodexStatus = result.Message;
+        foreach (var row in Routes) row.SetCodexModels(result.Models);
+        if (result.Models.Length > 0) return "";
+        return result.LoggedIn ? AppText.Get("SettingsModelListUnavailable") : result.Message;
     }
 }

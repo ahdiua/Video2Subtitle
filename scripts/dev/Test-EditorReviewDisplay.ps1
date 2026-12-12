@@ -181,9 +181,9 @@ setAgy.Invoke(row, [new ModelListStatus(true, "", ["gemini-4-hydrogen-low"])]);
 Check(row.ModelCandidates.Single() == "opus" && row.Model == "custom", "ClaudeCatalogPreservesCustomModel");
 row.Model = row.ModelCandidates.Single();
 row.ProviderIndex = 4;
-Check(row.ShowModelList && row.ModelCandidates.Single() == "gemini-4-hydrogen-low" &&
+Check(row.ShowModelList && row.ModelCandidates.Single() == "gemini-4-hydrogen" &&
     row.ThinkingLevels[row.ThinkingIndex] == "HIGH" && row.ThinkingLevels.Length == 6, "AntigravityCatalogAndEffort");
-row.Model = row.ModelCandidates.Single();
+row.Model = "gemini-4-hydrogen-low";
 preferences.AgyPath = "new-agy";
 Check(row.ModelCandidates.SequenceEqual(SettingsChecks.AntigravityModelCandidates(null)) &&
     row.Model == "gemini-4-hydrogen-low", "AntigravityPathResetsCatalogOnly");
@@ -197,6 +197,64 @@ row.EndpointModels = ["qwen3:14b"];
 Check(row.ModelCandidates.Single() == "qwen3:14b", "EndpointCatalog");
 row.ProviderIndex = 6;
 Check(row.Model == "gpt-test" && row.ModelCandidates.Length == 2, "CodexCatalogUnaffected");
+
+// 仅替换 Codex 检查的返回值，走菜单、卡片和路径变更共用的实际 VM 逻辑。
+var lists = new SettingsViewModel();
+var first = new LlmRouteRow { Purpose = "Translate", Description = "", ProviderIndex = 6 };
+var second = new LlmRouteRow { Purpose = "Analyze", Description = "", ProviderIndex = 6 };
+lists.Routes.Add(first);
+lists.Routes.Add(second);
+Set(lists, "service", new WorkspaceSettings(null, new AppSettings()));
+var calls = new List<(string? Path, CancellationToken Token)>();
+var reply = new TaskCompletionSource<CodexStatus>();
+Task<CodexStatus> FakeCheck(AppSettings settings, CancellationToken token)
+{
+    calls.Add((settings.Codex.CodexPath, token));
+    return reply.Task;
+}
+typeof(SettingsViewModel).GetProperty("ReadCodexStatusAsync", flags)!.SetValue(lists,
+    (Func<AppSettings, CancellationToken, Task<CodexStatus>>)FakeCheck);
+var ensure = typeof(SettingsViewModel).GetMethod("EnsureModelListAsync", flags)!;
+Task<string> OpenModels(LlmRouteRow route) =>
+    (Task<string>)ensure.Invoke(lists, [route, CancellationToken.None])!;
+var opened = OpenModels(first);
+Check(calls.Count == 1 && !opened.IsCompleted, "FirstOpenFetchesModels");
+var concurrent = OpenModels(second);
+Check(calls.Count == 1 && !concurrent.IsCompleted, "ConcurrentMenusShareCheck");
+reply.SetResult(new(false, "offline\r\ntry later", [], []));
+Check(await opened == "offline try later" && await concurrent == "offline try later" &&
+    calls.Count == 1 && first.ModelCandidates.Length == 0, "FailureIsOneLineWithoutAutoRetry");
+reply = new();
+var retry = OpenModels(second);
+Check(calls.Count == 2, "NextOpenRetries");
+reply.SetResult(new(true, "ok", [new("shared", ["LOW"])], []));
+Check(await retry == "" && await OpenModels(first) == "" && calls.Count == 2 &&
+    first.ModelCandidates.Single() == "shared" && second.ModelCandidates.Single() == "shared", "SuccessCachedAcrossRows");
+reply = new();
+var manual = lists.CheckCodexCommand.ExecuteAsync(null);
+var joined = OpenModels(first);
+Check(calls.Count == 3 && !joined.IsCompleted, "CheckRefreshesAndMenuJoins");
+reply.SetResult(new(true, "ok", [new("updated", ["HIGH"])], []));
+await manual;
+Check(await joined == "" && second.ModelCandidates.Single() == "updated", "ManualRefreshUpdatesBothRows");
+lists.CodexPath = "other-codex";
+Check(first.ModelCandidates.Length == 0 && second.ModelCandidates.Length == 0, "PathClearsSharedCatalog");
+reply = new();
+var stale = OpenModels(first);
+Check(calls.Count == 4 && calls[3].Path == "other-codex", "ChangedPathFetchesAgain");
+lists.CodexPath = "latest-codex";
+var oldReply = reply;
+reply = new();
+var latest = OpenModels(second);
+Check(calls[3].Token.IsCancellationRequested && calls.Count == 4, "ChangingPathCancelsBeforeNextCheck");
+oldReply.SetResult(new(true, "stale", [new("stale", [])], []));
+await stale;
+Check(first.ModelCandidates.Length == 0, "DiscardOldPathResult");
+reply.SetResult(new(true, "ok", [new("latest", [])], []));
+Check(await latest == "" && calls.Count == 5 && calls[4].Path == "latest-codex" &&
+    first.ModelCandidates.Single() == "latest", "LatestPathWins");
+second.ProviderIndex = 1;
+Check(await OpenModels(second) == "" && calls.Count == 5 && second.ModelCandidates.Length == 0, "EndpointStaysManual");
 '@ | Out-File -LiteralPath (Join-Path $work 'Program.cs') -Encoding utf8NoBOM
     $bin = Join-Path $work 'bin'
     & dotnet build $project "-p:AppDirectory=$folder" -o $bin -nologo -v:q -nodeReuse:false -p:UseSharedCompilation=false

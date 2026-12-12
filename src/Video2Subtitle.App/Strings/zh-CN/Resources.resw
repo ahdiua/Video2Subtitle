@@ -1676,8 +1676,8 @@
   <data name="SettingsAgyTranslationAgentHint.Text" xml:space="preserve">
     <value>翻译时只保留提交结果所需的工具，减少每批输入。需要 agy 1.5.29 或更高版本。</value>
   </data>
-  <data name="SettingsCheckCodexForModels" xml:space="preserve">
-    <value>请先在下方的 Codex 卡片中点「检查」获取模型列表。</value>
+  <data name="SettingsModelListUnavailable" xml:space="preserve">
+    <value>未获取到可用模型，可手动输入模型名。</value>
   </data>
   <data name="SettingsCodexTimeout.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Codex 单次请求超时（秒）</value>
