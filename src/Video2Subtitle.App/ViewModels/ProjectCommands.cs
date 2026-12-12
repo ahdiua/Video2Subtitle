@@ -43,7 +43,7 @@ public sealed partial class ProjectViewModel
     internal ProjectViewModel(WorkspaceSettings settings, ProjectSession session, PipelineHost host)
     {
         (this.settings, this.session, this.host) = (settings, session, host);
-        SyncStages(Enum.GetValues<StageName>().Where(stage => stage != StageName.Proofread).ToArray());
+        SyncStages(Enum.GetValues<StageName>().Where(stage => stage is not (StageName.Proofread or StageName.Annotate)).ToArray());
         settings.Changed += SettingsChanged;
         host.RunningChanged += _ => CommandsChanged();
         settings.ClosingChanged += _ => CommandsChanged();
@@ -80,7 +80,8 @@ public sealed partial class ProjectViewModel
     {
         if (opening || IsRunning || e.PropertyName is not (nameof(PresetIndex) or nameof(AudioTrackIndex) or
             nameof(SourceLanguageIndex) or nameof(TargetLanguageIndex) or nameof(LayoutIndex) or nameof(StyleIndex) or
-            nameof(ExportAss) or nameof(ExportSrt))) return;
+            nameof(AnnotationModeIndex) or nameof(AnnotationsRight) or nameof(AnnotationRoute) or nameof(HideAnnotations) or
+            nameof(SrtAnnotations) or nameof(ExportAss) or nameof(ExportSrt))) return;
         if (e.PropertyName == nameof(StyleIndex) && HasProject && SelectedStyle is { } style &&
             settings is { IsClosing: false } service && service.Current.NewProjectStyle != style)
         {
@@ -117,11 +118,26 @@ public sealed partial class ProjectViewModel
         StyleFontNotesText = string.Join(Environment.NewLine, notes);
     }
 
+    [ObservableProperty] public partial int AnnotationModeIndex { get; set; }
+    [ObservableProperty] public partial bool AnnotationsRight { get; set; }
+    [ObservableProperty] public partial bool HideAnnotations { get; set; }
+    [ObservableProperty] public partial bool SrtAnnotations { get; set; }
+    [ObservableProperty] public partial LlmRoute? AnnotationRoute { get; set; }
+
+    internal PipelineOptions AnnotationOptions => new()
+    {
+        Annotations = (AnnotationMode)Math.Clamp(AnnotationModeIndex, 0, 3),
+        AnnotationsRight = AnnotationsRight, AnnotationRoute = AnnotationRoute
+    };
+
     private PipelineOptions Options()
     {
         return new((Preset)PresetIndex, sourceCodes[SourceLanguageIndex], targetCodes[TargetLanguageIndex],
             Export: CurrentExport())
-        { AudioIndex = session!.Project!.Media.AudioTracks[AudioTrackIndex].AudioIndex };
+        {
+            AudioIndex = session!.Project!.Media.AudioTracks[AudioTrackIndex].AudioIndex,
+            Annotations = AnnotationOptions.Annotations, AnnotationsRight = AnnotationsRight, AnnotationRoute = AnnotationRoute
+        };
     }
 
     private bool ValidOptions => HasExportOptions && (uint)AudioTrackIndex < AudioTracks.Length &&
@@ -129,7 +145,8 @@ public sealed partial class ProjectViewModel
         (uint)PresetIndex < Presets.Length;
     private string? SelectedStyle => (uint)StyleIndex < AssStyle.PresetIds.Length ? AssStyle.PresetIds[StyleIndex] : null;
     internal bool HasExportOptions => (ExportAss || ExportSrt) && (uint)LayoutIndex < Layouts.Length && SelectedStyle != null;
-    internal ExportOptions PreviewOptions() => new((SubtitleLayout)LayoutIndex, SelectedStyle);
+    internal ExportOptions PreviewOptions() => new((SubtitleLayout)LayoutIndex, SelectedStyle)
+        { HideAnnotations = HideAnnotations, SrtAnnotations = SrtAnnotations };
     internal ExportOptions CurrentExport() => HasExportOptions
         ? PreviewOptions() with { Format = ExportAss && ExportSrt ? SubtitleFormat.Both : ExportAss ? SubtitleFormat.Ass : SubtitleFormat.Srt }
         : throw new InvalidOperationException(AppText.Get("SelectASSOrSRTOnTheProjectPage"));
@@ -145,16 +162,29 @@ public sealed partial class ProjectViewModel
 
     private void SyncStages(IReadOnlyList<StageName> applicable)
     {
-        if (Stages.Count == applicable.Count && Stages.Select(item => item.Stage).SequenceEqual(applicable)) return;
-        Stages.Clear();
-        for (int i = 0; i < applicable.Count; i++)
+        // 智能译注一行常驻：没开启或仅原文布局时显示为跳过，失败提示指向的阶段总能找到
+        bool annotating = applicable.Contains(StageName.Annotate);
+        var shown = annotating ? applicable : applicable.Append(StageName.Annotate).Order().ToArray();
+        if (Stages.Count != shown.Count || !Stages.Select(item => item.Stage).SequenceEqual(shown))
         {
-            var stage = applicable[i];
-            Stages.Add(new StageItemViewModel
+            Stages.Clear();
+            for (int i = 0; i < shown.Count; i++)
             {
-                Stage = stage, Index = i + 1, Name = WorkspaceProgress.Name(stage),
-                RerunCommand = new AsyncRelayCommand(() => RerunAsync(stage), () => CanRerun(stage))
-            });
+                var stage = shown[i];
+                Stages.Add(new StageItemViewModel
+                {
+                    Stage = stage, Index = i + 1, Name = WorkspaceProgress.Name(stage),
+                    RerunCommand = new AsyncRelayCommand(() => RerunAsync(stage), () => CanRerun(stage))
+                });
+            }
+        }
+        if (!annotating && StageItem(StageName.Annotate) is { } skipped)
+        {
+            skipped.State = StageVisualState.Skipped;
+            skipped.IsRerunnable = false;
+            skipped.Progress = 0;
+            skipped.Detail = AppText.Get((SubtitleLayout)LayoutIndex == SubtitleLayout.SourceOnly
+                ? "AnnotationStageSourceOnly" : "AnnotationStageOff");
         }
     }
 
@@ -370,6 +400,7 @@ public sealed partial class ProjectViewModel
                 StageName.Segment => (RouteName(recorded.Split), RouteName(current.Split)),
                 StageName.Analyze => (RouteName(recorded.Analyze), RouteName(current.Analyze)),
                 StageName.Proofread => (RouteName(recorded.Proofread ?? recorded.Translate), RouteName(current.Translate)),
+                StageName.Annotate => (RouteName(recorded.Annotate ?? recorded.Analyze), RouteName(AnnotationRoute ?? current.Analyze)),
                 _ => (RouteName(recorded.Translate), RouteName(current.Translate))
             };
             return AppText.Format("CompletedStageModelDiffers", WorkspaceProgress.Name(stage), saved, next);

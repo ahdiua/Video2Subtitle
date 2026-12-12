@@ -55,7 +55,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         var changed = project.EditorChangedIds.ToHashSet();
         // 同时验证待合并的字幕，避免转写付费后才发现损坏。
         var previous = await ProjectSegmentation.ReadMergeSourceAsync(paths, ct);
-        changed.UnionWith(previous.Where(c => c.Flags.HasFlag(CueFlags.Edited)).Select(c => c.Id));
+        changed.UnionWith(previous.Where(c => c.Flags.HasFlag(CueFlags.Edited) || c.Annotation?.Manual == true).Select(c => c.Id));
         return changed.Count == 0 ? plan : plan with { ReplacedEditCount = changed.Count,
             RerunReason = UiCulture.Format(Messages.RunningSegmentationAgainWillReplaceManualEditsIn, plan.RerunReason, changed.Count) };
     }
@@ -119,13 +119,14 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
             return From(StageName.Segment);
 
         var cues = await store.ReadCuesAsync(p, ct);
+        FilmBible? reference = null;
         bool needAnalyze = applicable.Contains(StageName.Analyze);
         bool needTranslate = applicable.Contains(StageName.Translate);
         bool needProofread = applicable.Contains(StageName.Proofread);
         if (needAnalyze)
         {
             if (force == StageName.Analyze || !File.Exists(paths.Bible)) return From(StageName.Analyze);
-            var bible = await store.ReadBibleAsync(p, ct);
+            var bible = reference = await store.ReadBibleAsync(p, ct);
             var (_, _, analysis) = ProjectAnalysis.Inputs(updated.TargetLanguage, cues, updated.Analyze);
             if (needTranslate)
             {
@@ -172,6 +173,10 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                 return From(StageName.Proofread);
         }
 
+        if (applicable.Contains(StageName.Annotate) && (force == StageName.Annotate ||
+            !new ProjectAnnotations(store, settings).Current(p, cues, reference, options)))
+            return From(StageName.Annotate);
+
         var export = ProjectExport.Inputs(p, settings, output, ProjectExport.CuesHash(cues));
         if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), store.IgnorePathCase, ct)).Current)
             return From(StageName.Export) with { CuesHash = export.CuesHash };
@@ -193,7 +198,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
                 if (waiting && stage == StageName.Translate) continue;
                 settings.OpenAiCompatible.CheckRoute(ProjectRoutes.ForStage(planned, stage), budget.IsLimited);
             }
-            var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Proofread &&
+            var reruns = stages.Where(s => s is >= StageName.Transcribe and <= StageName.Annotate &&
                 p?.Stages.GetValueOrDefault(s)?.Status == StageStatus.Done).ToArray();
             bool UsesSubscription(StageName s) => s != StageName.Transcribe &&
                 ProjectRoutes.ForStage(planned, s).Provider.UsesSubscription();

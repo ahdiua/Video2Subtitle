@@ -70,8 +70,15 @@ public static class CueEditing
                 .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct()) : null;
         if (translation.Length > 0 && group.Any(c => string.IsNullOrWhiteSpace(c.Translation))) flags |= CueFlags.IncompleteTranslation;
         if (translation.Length == 0 || flags.HasFlag(CueFlags.IncompleteTranslation)) flags &= ~CueFlags.Edited;
+        var notes = group.Select(c => c.Annotation).OfType<SubtitleAnnotation>().Where(a => a.Visible).ToArray();
         var merged = group[0] with
         {
+            Annotation = notes.Length switch
+            {
+                0 => group.Select(c => c.Annotation).FirstOrDefault(a => a != null),
+                1 => notes[0],
+                _ => new SubtitleAnnotation(string.Join("\n", notes.Select(a => a.Text)), notes[0].Right)
+            },
             Source = source, Translation = translation.Length == 0 ? null : translation,
             SourceFix = null, ReviewNote = note.Length == 0 ? null : note, NoteWithoutKana = otherNotes,
             StartMs = group.Min(c => c.StartMs), EndMs = group.Max(c => c.EndMs),
@@ -139,7 +146,7 @@ public static class CueEditing
             Translation = zh.Trim() is { Length: > 0 } value ? value : null,
             Flags = string.IsNullOrWhiteSpace(zh) ? half.Flags & ~CueFlags.Edited : half.Flags };
         var first = Half(c with { Source = left, EndMs = time, TokenEnd = split }, text[..cut]);
-        var second = Half(c with { Id = checked(cues.Max(r => r.Id) + 1), Source = right, StartMs = time, TokenStart = split }, text[cut..]);
+        var second = Half(c with { Id = checked(cues.Max(r => r.Id) + 1), Annotation = null, Source = right, StartMs = time, TokenStart = split }, text[cut..]);
         return Replace(cues, first).Append(second).OrderBy(r => r.StartMs).ToArray();
     }
 

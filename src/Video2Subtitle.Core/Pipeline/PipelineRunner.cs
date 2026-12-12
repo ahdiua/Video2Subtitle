@@ -21,6 +21,12 @@ public sealed record PipelineOptions(Preset? Preset = null, string? SourceLangua
     public bool FullContext { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Proofread { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public AnnotationMode Annotations { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LlmRoute? AnnotationRoute { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AnnotationsRight { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? AnalyzeWebSearch { get; init; }
 }
@@ -145,6 +151,12 @@ public sealed class PipelineRunner
             catch (Exception ex)
             {
                 states[stage] = StageStatus.Failed;
+                if (stage == StageName.Annotate && ex is not Editing.EditorConflictException)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Notify(PipelineEvent.Ended, Messages.AnnotationFailed, PipelineSignal.Failed);
+                    continue;
+                }
                 Notify(PipelineEvent.Ended, UiCulture.Format(Messages.Failed, ex.Message), PipelineSignal.Failed);
                 otherCost += currentCost;
                 string reason = ex is TranslationIncompleteException { InnerException: { } cause }

@@ -6,7 +6,7 @@ namespace Video2Subtitle.Core.Projects;
 
 internal static class ProjectRoutes
 {
-    internal static bool IsLlmStage(StageName stage) => stage is >= StageName.Segment and <= StageName.Proofread;
+    internal static bool IsLlmStage(StageName stage) => stage is >= StageName.Segment and <= StageName.Annotate;
 
     internal static LlmRoute ForStage(ProjectOptions options, StageName stage) => stage switch
     {
@@ -14,6 +14,7 @@ internal static class ProjectRoutes
         StageName.Analyze => options.Analyze,
         StageName.Translate => options.Translate,
         StageName.Proofread => options.Proofread ?? options.Translate,
+        StageName.Annotate => options.Annotate ?? options.Analyze,
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
@@ -26,6 +27,7 @@ internal static class ProjectRoutes
             StageName.Analyze => settings.Analyze,
             StageName.Translate => settings.Translate,
             StageName.Proofread => settings.Translate,
+            StageName.Annotate => settings.Analyze,
             _ => throw new ArgumentOutOfRangeException(nameof(stage))
         };
 
@@ -35,6 +37,7 @@ internal static class ProjectRoutes
         StageName.Analyze => options with { Analyze = route },
         StageName.Translate => options with { Translate = route },
         StageName.Proofread => options with { Proofread = route },
+        StageName.Annotate => options with { Annotate = route },
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
@@ -49,6 +52,7 @@ internal static class ProjectRoutes
             {
                 StageName.Segment => options.Split,
                 StageName.Translate => collectionRoute,
+                StageName.Annotate => settings.OpenAiCompatible.Bind(options.AnnotationRoute ?? settings.Analyze),
                 _ => null
             };
             planned = Record(planned, stage, Request(settings, stage, routeOverride));

@@ -2,7 +2,7 @@ using Video2Subtitle.Core.Settings;
 
 namespace Video2Subtitle.Core.Models;
 
-public enum StageName { Extract, Vad, Transcribe, Segment, Analyze, Translate, Proofread, Export }
+public enum StageName { Extract, Vad, Transcribe, Segment, Analyze, Translate, Proofread, Annotate, Export }
 public enum StageStatus { Pending, Running, Done, Failed }
 public enum Preset { Anime, Lecture }
 
@@ -64,6 +64,8 @@ public sealed record ProjectOptions
     public LlmRoute Translate { get => RecordedTranslate ?? LlmRoute.AnalysisDefault; init => RecordedTranslate = value; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LlmRoute? Proofread { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LlmRoute? Annotate { get; init; }
     public LlmRoute Analyze { get => RecordedAnalyze ?? LlmRoute.AnalysisDefault; init => RecordedAnalyze = value; }
     public LlmRoute Split { get => RecordedSplit ?? LlmRoute.SplitDefault; init => RecordedSplit = value; }
 }
@@ -95,6 +97,8 @@ public sealed class Project
     public Guid TranslationCacheGeneration { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public Guid ProofreadCacheGeneration { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid AnnotationCacheGeneration { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public EditorCacheFallback? EditorCacheFallback { get; set; }
     public string[]? ExportContentHashes { get; set; }

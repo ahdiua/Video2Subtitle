@@ -51,7 +51,7 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 |---|---|
 | `--preset anime\|lecture` | 场景预设，默认沿用项目设置 |
 | `--src`、`--tgt` | 源语言和目标语言，例如 `ja`、`en`、`zh-Hans` |
-| `--from-stage <阶段>` | 从这一阶段起强制重跑：`extract`、`vad`、`transcribe`、`segment`、`analyze`、`translate`、`proofread`、`export`。当前布局不需要的阶段会报错 |
+| `--from-stage <阶段>` | 从指定阶段起强制重跑，可选 `extract`、`vad`、`transcribe`、`segment`、`analyze`、`translate`、`proofread`、`annotate`、`export`。当前布局或选项未启用的阶段会报错 |
 | `--realtime` / `--batch` / `--full-context` | 翻译方式，三选一，不写时按设置 |
 | `--no-wait` | 批量翻译提交后立即返回，下次运行时再收取结果 |
 | `--max-cost <美元>` | 本次运行的大模型费用上限，见下文「费用上限」 |
@@ -70,6 +70,22 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 - 已完成的阶段按当时用的模型核对，设置里换了模型也不会重跑。
 - 需要执行的阶段、补译缺失行和 `retranslate`，用设置里（或 `--route` 指定）的模型。
 - 要用新模型重做已完成的阶段，加 `--from-stage`。
+
+### 智能译注
+
+```powershell
+v2s run movie.mkv --annotations
+v2s run movie.mkv --annotations standard --annotations-right --format both
+v2s annotate movie.mkv --annotations detailed --force
+v2s export movie.mkv --format both --srt-annotations
+v2s export movie.mkv --hide-annotations
+```
+
+- `run` 默认关闭自动生成。加 `--annotations` 或 `--annotations selected` 开启精选，侧重影响理解的典故、生僻概念和双关。`standard` 增加文化背景和术语，`detailed` 也解释语法、敬语。仅原文布局跳过生成。
+- `annotate` 只处理已有译文并更新项目，默认精选。用 `--force` 重新生成，手动编辑和手动删除的译注会保留。之后运行 `export` 更新字幕文件。
+- 译注使用独立的实时请求，默认沿用分析模型。可用 `--annotation-model` 指定模型，格式同其他模型参数。请求会发送字幕原文、译文、全片分析参考和已解释概念，可能产生额外费用。`--max-cost` 沿用现有预算规则。建议核对模型给出的知识性解释。
+- 生成按 80 条一批，失败可复用匹配的已完成批次。整轮成功才替换自动译注。流水线中模型生成失败会报告并继续导出现有字幕，手动取消或字幕版本冲突会停止。
+- ASS 默认显示已保存的译注。自动生成时默认左上角，`--annotations-right` 改到右上角。译注通常持续 4～8 秒，下一条出现时提前结束。SRT 默认省略，加 `--srt-annotations` 后跟随台词显示方括号文本，不单独定位或计时。`--hide-annotations` 隐藏两种格式中的译注，保留项目数据。
 
 ### 只导出：`export`
 

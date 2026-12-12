@@ -11,6 +11,8 @@ public sealed record Cue
     public long EndMs { get; set; }
     public required string Source { get; set; }
     public string? Translation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SubtitleAnnotation? Annotation { get; set; }
     public string? SourceFix { get; set; }
     public int TokenStart { get; set; }
     public int TokenEnd { get; set; }

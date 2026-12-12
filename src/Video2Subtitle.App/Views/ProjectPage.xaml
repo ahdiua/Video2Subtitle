@@ -316,6 +316,8 @@
                                 <RowDefinition />
                                 <RowDefinition />
                                 <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
                             </Grid.RowDefinitions>
 
                             <TextBlock x:Uid="ProjectPreset" Style="{StaticResource V2sFieldLabelStyle}" />
@@ -355,6 +357,28 @@
                                     Foreground="{ThemeResource V2sInkTertiaryBrush}"
                                     TextWrapping="Wrap"
                                     Visibility="{x:Bind app:Ui.ShowText(ViewModel.StyleFontNotesText), Mode=OneWay}" />
+                            </StackPanel>
+
+                            <!-- 智能译注：档位决定是否生成；位置只管新生成的；隐藏和 SRT 管预览与导出，档位关闭时也作用于已有译注 -->
+                            <TextBlock x:Uid="ProjectAnnotations" Grid.Row="8" Style="{StaticResource V2sFieldLabelStyle}" />
+                            <ComboBox x:Uid="ProjectAnnotationMode" Grid.Row="8" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{x:Bind ViewModel.AnnotationModeIndex, Mode=TwoWay}">
+                                <ComboBoxItem x:Uid="ProjectAnnotationOff" />
+                                <ComboBoxItem x:Uid="ProjectAnnotationSelected" />
+                                <ComboBoxItem x:Uid="ProjectAnnotationStandard" />
+                                <ComboBoxItem x:Uid="ProjectAnnotationDetailed" />
+                            </ComboBox>
+                            <StackPanel Grid.Row="9" Grid.Column="1" Margin="0,-4,0,0" Spacing="0">
+                                <TextBlock x:Uid="ProjectAnnotationsNote"
+                                    Margin="0,0,0,4"
+                                    Style="{StaticResource V2sCaptionTextStyle}"
+                                    Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind app:Ui.ShowPositive(ViewModel.AnnotationModeIndex), Mode=OneWay}" />
+                                <CheckBox x:Uid="ProjectAnnotationsRight"
+                                    IsChecked="{x:Bind ViewModel.AnnotationsRight, Mode=TwoWay}"
+                                    Visibility="{x:Bind app:Ui.ShowPositive(ViewModel.AnnotationModeIndex), Mode=OneWay}" />
+                                <CheckBox x:Uid="ProjectSrtAnnotations" IsChecked="{x:Bind ViewModel.SrtAnnotations, Mode=TwoWay}" />
+                                <CheckBox x:Uid="ProjectHideAnnotations" IsChecked="{x:Bind ViewModel.HideAnnotations, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
                         </ContentControl>

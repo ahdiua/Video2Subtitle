@@ -53,6 +53,14 @@
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource V2sInkTertiaryBrush}"
                         Visibility="{x:Bind app:Ui.Show(IsEdited), Mode=OneWay}" />
+                    <!-- 有译注：悬停看内容 -->
+                    <FontIcon
+                        Glyph="&#xE8BD;"
+                        FontSize="10"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                        Visibility="{x:Bind app:Ui.Show(HasAnnotation), Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind AnnotationText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -555,6 +563,72 @@
                                 </StackPanel>
                             </StackPanel>
                         </Grid>
+
+                        <!-- ===== 译注：直接输入即添加；时间留空跟随台词；有内容后才出现位置和时间，免得只改位置就写下空的手动记录 ===== -->
+                        <Grid Margin="0,24,0,8">
+                            <TextBlock x:Uid="EditorAnnotation" Style="{StaticResource V2sCaptionTextStyle}" VerticalAlignment="Center" />
+                            <CheckBox x:Uid="EditorAnnotationRight"
+                                MinWidth="0"
+                                Margin="0,-6,0,-6"
+                                HorizontalAlignment="Right"
+                                IsEnabled="{x:Bind ViewModel.IsEditable, Mode=OneWay}"
+                                Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasAnnotation), Mode=OneWay, FallbackValue=Collapsed}"
+                                IsChecked="{x:Bind ViewModel.SelectedCue.AnnotationRight, Mode=TwoWay, FallbackValue=False}" />
+                        </Grid>
+                        <TextBox x:Uid="EditorAnnotationText"
+                            MinHeight="60"
+                            FontSize="15"
+                            TextWrapping="Wrap"
+                            AcceptsReturn="False"
+                            IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                            Text="{x:Bind ViewModel.SelectedCue.AnnotationText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}" />
+                        <Grid Margin="0,10,0,0" ColumnSpacing="10" Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasAnnotation), Mode=OneWay, FallbackValue=Collapsed}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="116" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="116" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Uid="EditorAnnotationStart"
+                                x:Name="AnnotationStartBox"
+                                FontFamily="{StaticResource V2sMonoFont}"
+                                FontSize="13"
+                                IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                                KeyDown="AnnotationTimeBox_KeyDown"
+                                LostFocus="AnnotationTimeBox_LostFocus"
+                                Text="{x:Bind app:Ui.OptionalTimecode(ViewModel.SelectedCue.AnnotationStartMs), Mode=OneWay, FallbackValue=''}" />
+                            <TextBlock Grid.Column="1" Text="→" VerticalAlignment="Center" Foreground="{ThemeResource V2sInkTertiaryBrush}" />
+                            <TextBox x:Uid="EditorAnnotationEnd"
+                                x:Name="AnnotationEndBox"
+                                Grid.Column="2"
+                                FontFamily="{StaticResource V2sMonoFont}"
+                                FontSize="13"
+                                IsReadOnly="{x:Bind app:Ui.Not(ViewModel.IsEditable), Mode=OneWay}"
+                                KeyDown="AnnotationTimeBox_KeyDown"
+                                LostFocus="AnnotationTimeBox_LostFocus"
+                                Text="{x:Bind app:Ui.OptionalTimecode(ViewModel.SelectedCue.AnnotationEndMs), Mode=OneWay, FallbackValue=''}" />
+                        </Grid>
+                        <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="EditorGenerateAnnotation"
+                                x:Name="GenerateAnnotationButton"
+                                Click="GenerateAnnotation_Click"
+                                Visibility="{x:Bind app:Ui.Hide(ViewModel.GenerateAnnotationCommand.IsRunning), Mode=OneWay, FallbackValue=Collapsed}" />
+                            <Button x:Uid="EditorCancelAnnotation"
+                                Command="{x:Bind ViewModel.GenerateAnnotationCancelCommand}"
+                                Visibility="{x:Bind app:Ui.Show(ViewModel.GenerateAnnotationCommand.IsRunning), Mode=OneWay, FallbackValue=Collapsed}" />
+                            <ProgressRing Width="16" Height="16" VerticalAlignment="Center"
+                                IsActive="{x:Bind ViewModel.GenerateAnnotationCommand.IsRunning, Mode=OneWay, FallbackValue=False}"
+                                Visibility="{x:Bind app:Ui.Show(ViewModel.GenerateAnnotationCommand.IsRunning), Mode=OneWay, FallbackValue=Collapsed}" />
+                            <Button x:Uid="EditorDeleteAnnotation"
+                                Style="{StaticResource V2sQuietButtonStyle}"
+                                Command="{x:Bind ViewModel.DeleteAnnotationCommand}"
+                                Visibility="{x:Bind app:Ui.Show(ViewModel.SelectedCue.HasAnnotation), Mode=OneWay, FallbackValue=Collapsed}" />
+                        </StackPanel>
+                        <TextBlock x:Uid="EditorAnnotationHint"
+                            Margin="0,8,0,0"
+                            Style="{StaticResource V2sCaptionTextStyle}"
+                            Foreground="{ThemeResource V2sInkTertiaryBrush}"
+                            TextWrapping="Wrap" />
                     </StackPanel>
 
                     <!-- ===== 多选说明 ===== -->
@@ -572,9 +646,10 @@
                         IsEnabled="{x:Bind ViewModel.IsEditable, Mode=OneWay}"
                         Text="{x:Bind ViewModel.RetranslateHint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
-                        <Button Content="{x:Bind ViewModel.RetranslateText, Mode=OneWay}" Command="{x:Bind ViewModel.RetranslateCommand}" Visibility="{x:Bind app:Ui.Hide(ViewModel.IsRetranslating), Mode=OneWay}" />
-                        <Button x:Uid="EditorCancelRetranslation" Command="{x:Bind ViewModel.CancelRetranslateCommand}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
-                        <ProgressRing Width="16" Height="16" VerticalAlignment="Center" IsActive="{x:Bind ViewModel.IsRetranslating, Mode=OneWay}" Visibility="{x:Bind app:Ui.Show(ViewModel.IsRetranslating), Mode=OneWay}" />
+                        <!-- 生成译注也会置 IsRetranslating（整页只读），这时重译区只显示不可用的按钮，取消和进度在译注区 -->
+                        <Button Content="{x:Bind ViewModel.RetranslateText, Mode=OneWay}" Command="{x:Bind ViewModel.RetranslateCommand}" Visibility="{x:Bind app:Ui.HideUnless(ViewModel.IsRetranslating, ViewModel.GenerateAnnotationCommand.IsRunning), Mode=OneWay, FallbackValue=Collapsed}" />
+                        <Button x:Uid="EditorCancelRetranslation" Command="{x:Bind ViewModel.CancelRetranslateCommand}" Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsRetranslating, ViewModel.GenerateAnnotationCommand.IsRunning), Mode=OneWay, FallbackValue=Collapsed}" />
+                        <ProgressRing Width="16" Height="16" VerticalAlignment="Center" IsActive="{x:Bind ViewModel.IsRetranslating, Mode=OneWay}" Visibility="{x:Bind app:Ui.ShowUnless(ViewModel.IsRetranslating, ViewModel.GenerateAnnotationCommand.IsRunning), Mode=OneWay, FallbackValue=Collapsed}" />
                     </StackPanel>
                     <TextBlock x:Uid="EditorRetranslateSelectedCuesUsingNearbyDialogueForContext"
                         Margin="0,8,0,0"

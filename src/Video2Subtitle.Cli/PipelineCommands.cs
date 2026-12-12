@@ -8,6 +8,67 @@ using Video2Subtitle.Core.Settings;
 
 internal static class PipelineCommands
 {
+    private sealed class NoteOptions
+    {
+        internal readonly Option<string> Mode = new("--annotations")
+            { Description = "智能译注档位，省略档位时为精选", Arity = ArgumentArity.ZeroOrOne };
+        internal readonly Option<string?> Model = new("--annotation-model") { Description = "译注模型，默认沿用分析模型" };
+        internal readonly Option<bool> Right = new("--annotations-right") { Description = "新生成的译注显示在右上角" };
+
+        internal void Add(Command command)
+        {
+            Mode.AcceptOnlyFromAmong("off", "selected", "standard", "detailed");
+            command.Add(Mode);
+            command.Add(Model);
+            command.Add(Right);
+        }
+
+        internal PipelineOptions Apply(ParseResult result, PipelineOptions options, bool standalone = false)
+        {
+            string? value = result.GetValue(Mode);
+            var mode = string.IsNullOrEmpty(value)
+                ? standalone || result.GetResult(Mode) != null ? AnnotationMode.Selected : AnnotationMode.Off
+                : Enum.Parse<AnnotationMode>(value, true);
+            return options with
+            {
+                Annotations = mode, AnnotationsRight = result.GetValue(Right),
+                AnnotationRoute = result.GetValue(Model) is { } model ? LlmRoute.Parse(model) : null
+            };
+        }
+    }
+
+    internal static Command Annotate()
+    {
+        var video = new Argument<string>("video");
+        var force = new Option<bool>("--force") { Description = "重新生成，保留手动译注" };
+        var limit = SplitCommand.MaxCostOption();
+        var root = new Option<string?>("--projects-root");
+        var command = new Command("annotate", "为已有译文生成译注，默认精选，不重译或导出") { video, force, limit, root };
+        var notes = new NoteOptions();
+        notes.Add(command);
+        command.SetAction(async (r, ct) =>
+        {
+            try
+            {
+                var options = notes.Apply(r, new(MaxCost: r.GetValue(limit)), true);
+                if (options.Annotations == AnnotationMode.Off) return 0;
+                var settings = await new SettingsStore().LoadAsync(ct);
+                if (r.GetValue(root) is { } path) settings = settings with { ProjectsRoot = Path.GetFullPath(path) };
+                var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
+                var result = await new ProjectAnnotations(store, settings).RunAsync(r.GetValue(video)!, options, r.GetValue(force), ct,
+                    new ConsoleStages(Console.Out));
+                Console.WriteLine(result.Skipped ? "译注未变化。" : $"已保存 {result.Cues.Count(c => c.Annotation?.Visible == true)} 条译注。");
+                return 0;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Console.Error.WriteLine(ex.Message);
+                return 1;
+            }
+        });
+        return command;
+    }
+
     internal static Command Create(bool run, SettingsStore? settingsStore = null,
         Func<ProjectStore, AppSettings, PipelineRunner>? createRunner = null)
     {
@@ -26,6 +87,11 @@ internal static class PipelineCommands
         var root = new Option<string?>("--projects-root") { Description = "指定项目根目录，可用于导出项目副本" };
         var command = new Command(run ? "run" : "export", run ? "运行从抽音到字幕导出的完整流水线" : "从项目字幕离线导出")
             { video, layout, style, format, output, overwrite, root };
+        var hide = new Option<bool>("--hide-annotations") { Description = "导出时隐藏译注" };
+        var srt = new Option<bool>("--srt-annotations") { Description = "将译注作为附加文本行写入 SRT" };
+        command.Add(hide);
+        command.Add(srt);
+        var notes = new NoteOptions();
         var preset = new Option<string?>("--preset") { Description = "场景预设" };
         preset.AcceptOnlyFromAmong("anime", "lecture");
         var src = new Option<string?>("--src") { Description = "源语言，默认沿用项目设置" };
@@ -42,6 +108,7 @@ internal static class PipelineCommands
         var maxCost = SplitCommand.MaxCostOption();
         if (run)
         {
+            notes.Add(command);
             modes.AddTo(command);
             foreach (Option option in new Option[] { preset, src, tgt, from, noWait, proofread, noProofread, webSearch, noWebSearch, maxCost, models }) command.Add(option);
             command.Validators.Add(result =>
@@ -62,7 +129,8 @@ internal static class PipelineCommands
                 var store = new ProjectStore(settings, new MediaProbe(new(settings), new ProcessRunner()));
                 string path = r.GetValue(video)!;
                 var options = new ExportOptions(ParseLayout(r.GetValue(layout)), r.GetValue(style),
-                    Enum.Parse<SubtitleFormat>(r.GetValue(format)!, true), r.GetValue(output), r.GetValue(overwrite));
+                    Enum.Parse<SubtitleFormat>(r.GetValue(format)!, true), r.GetValue(output), r.GetValue(overwrite))
+                    { HideAnnotations = r.GetValue(hide), SrtAnnotations = r.GetValue(srt) };
                 if (!run)
                 {
                     var result = await new ProjectExport(store, settings).RunAsync(path, options, ct: ct);
@@ -81,6 +149,7 @@ internal static class PipelineCommands
                         Proofread = r.GetValue(proofread) ? true : r.GetValue(noProofread) ? false : null,
                         AnalyzeWebSearch = r.GetValue(webSearch) ? true : r.GetValue(noWebSearch) ? false : null
                     };
+                pipeline = notes.Apply(r, pipeline);
                 var runner = createRunner?.Invoke(store, settings) ?? new PipelineRunner(store, settings);
                 var summary = await runner.RunAsync(path, pipeline, new ConsoleStages(Console.Out), ct);
                 if (summary.Stages.GetValueOrDefault(StageName.Translate, StageStatus.Pending) != StageStatus.Pending && summary.CorrelationId is { } correlation)

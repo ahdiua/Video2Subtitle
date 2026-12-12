@@ -94,6 +94,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                     force, budget: run.Budget, correlationPrefix: run.Correlation, progress: Log, ct: ct, logProgress: run.LogProgress);
                 Translated(proofread.Cues, proofread.Skipped);
                 return new(proofread.Skipped);
+            case StageName.Annotate:
+                var notes = await new ProjectAnnotations(store, settings, Llm).GenerateAsync(video, options, force,
+                    run.Budget, run.Correlation, run.TranslatedCuesHash, Count, run.LogProgress, ct);
+                Translated(notes.Cues, notes.Skipped);
+                return new(notes.Skipped);
             case StageName.Export:
                 var export = await new ProjectExport(store, settings) { ExpectedCuesHash = run.TranslatedCuesHash }
                     .RunAsync(video, options.Export ?? new(), force, ct);
@@ -232,7 +237,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
                         StageName.Transcribe => project.TranscriptionCacheGeneration != Guid.Empty,
                         StageName.Segment => project.SegmentationCacheGeneration != Guid.Empty,
                         StageName.Translate => run.Mode != TranslationMode.Batch,
-                        StageName.Proofread => true,
+                        StageName.Proofread or StageName.Annotate => true,
                         _ => false
                     };
                 if (checkpoint.Started && state != checkpoint.Before &&
@@ -253,7 +258,7 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         if (nextStage == null && project.ForcedRun == null) return;
         project.ForcedRun = nextStage.HasValue ? new(run.OptionsHash!, nextStage.Value, starting,
             starting ? project.Stages.GetValueOrDefault(nextStage.Value) : null,
-            nextStage == StageName.Export ? run.TranslatedCuesHash : null) : null;
+            nextStage is StageName.Export or StageName.Annotate ? run.TranslatedCuesHash : null) : null;
         await store.SaveLockedAsync(project, ct);
     }
 
@@ -279,6 +284,7 @@ internal sealed class ForcedRunStageConverter : JsonConverter<StageName>
             5 => StageName.Translate,
             6 => StageName.Export,
             7 => StageName.Proofread,
+            8 => StageName.Annotate,
             var value => (StageName)value
         };
 
@@ -293,6 +299,7 @@ internal sealed class ForcedRunStageConverter : JsonConverter<StageName>
             StageName.Translate => 5,
             StageName.Export => 6,
             StageName.Proofread => 7,
+            StageName.Annotate => 8,
             _ => (int)value
         });
 }

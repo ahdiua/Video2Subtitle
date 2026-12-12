@@ -7,7 +7,7 @@ namespace Video2Subtitle.Core.Export;
 
 public static partial class SrtWriter
 {
-    public static string Write(IEnumerable<Cue> cues, SubtitleLayout layout, CancellationToken ct = default)
+    public static string Write(IEnumerable<Cue> cues, SubtitleLayout layout, CancellationToken ct = default, bool annotations = false)
     {
         var text = new StringBuilder();
         int index = 0;
@@ -20,6 +20,8 @@ public static partial class SrtWriter
                 .Append(Time(start)).Append(" --> ").Append(Time(end));
             text.AppendLine().AppendLine(lines.Main.Text);
             if (lines.Secondary is { } secondary) text.AppendLine(secondary.Text);
+            if (annotations && cue.Annotation is { Visible: true } note && Clean(note.Text) is { Length: > 0 } clean)
+                text.Append('[').Append(clean).AppendLine("]");
             text.AppendLine();
         }
         return text.ToString();

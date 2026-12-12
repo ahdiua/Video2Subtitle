@@ -18,14 +18,17 @@ public sealed partial class EditorPage : Page
         {
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.SplitAtCommand.CanExecuteChanged += SplitCanExecuteChanged;
+            ViewModel.GenerateAnnotationCommand.CanExecuteChanged += GenerateAnnotationCanExecuteChanged;
             SyncSelection();
             UpdateSplitButton();
+            UpdateGenerateAnnotationButton();
             ApplyVideoSize();
         };
         Unloaded += (_, _) =>
         {
             ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
             ViewModel.SplitAtCommand.CanExecuteChanged -= SplitCanExecuteChanged;
+            ViewModel.GenerateAnnotationCommand.CanExecuteChanged -= GenerateAnnotationCanExecuteChanged;
         };
     }
 
@@ -165,6 +168,90 @@ public sealed partial class EditorPage : Page
     private void UpdateSplitButton() => SplitButton.IsEnabled = ViewModel.SplitAtCommand.CanExecute(SourceBox.SelectionStart);
 
     private void SplitButton_Click(object sender, RoutedEventArgs e) => ViewModel.SplitAtCommand.Execute(SourceBox.SelectionStart);
+
+    // ---- 译注：生成时把原文框里选中的词交给模型，没选就让模型自己挑 ----
+    private void GenerateAnnotationCanExecuteChanged(object? sender, EventArgs e) => UpdateGenerateAnnotationButton();
+
+    private void UpdateGenerateAnnotationButton() =>
+        GenerateAnnotationButton.IsEnabled = ViewModel.GenerateAnnotationCommand.CanExecute(null);
+
+    private void GenerateAnnotation_Click(object sender, RoutedEventArgs e)
+    {
+        string? focus = string.IsNullOrWhiteSpace(SourceBox.SelectedText) ? null : SourceBox.SelectedText.Trim();
+        if (ViewModel.GenerateAnnotationCommand.CanExecute(focus))
+        {
+            ViewModel.GenerateAnnotationCommand.Execute(focus);
+        }
+    }
+
+    // 译注时间：空值跟随台词（起点）或自动计算（终点）；与显示文字相同时保留原毫秒，免得百分秒取整改动数据
+    private void CommitAnnotationTime(TextBox box)
+    {
+        if (ViewModel.SelectedCue is not { } cue || box.IsReadOnly)
+        {
+            return;
+        }
+
+        bool start = box == AnnotationStartBox;
+        long? current = start ? cue.AnnotationStartMs : cue.AnnotationEndMs;
+        string text = box.Text.Trim();
+        if (text == Ui.OptionalTimecode(current))
+        {
+            return;
+        }
+
+        long? value = null;
+        if (text.Length > 0)
+        {
+            if (!Core.Editing.EditorTime.TryParse(text, out long ms))
+            {
+                ViewModel.TimingError = AppText.Get("EnterMmSsFfHhMmSsFf");
+                return;
+            }
+
+            value = ms;
+        }
+
+        if (start)
+        {
+            cue.AnnotationStartMs = value;
+        }
+        else
+        {
+            cue.AnnotationEndMs = value;
+        }
+
+        // VM 拒绝时会回滚行数据，输入框跟着显示回原值
+        box.Text = Ui.OptionalTimecode(start ? cue.AnnotationStartMs : cue.AnnotationEndMs);
+    }
+
+    private void AnnotationTimeBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+        {
+            CommitAnnotationTime(box);
+        }
+    }
+
+    private void AnnotationTimeBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (sender is not TextBox box)
+        {
+            return;
+        }
+
+        ViewModel.NotifyEditing();
+        if (e.Key == VirtualKey.Enter)
+        {
+            CommitAnnotationTime(box);
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Escape)
+        {
+            box.Text = Ui.OptionalTimecode(box == AnnotationStartBox ? ViewModel.SelectedCue?.AnnotationStartMs : ViewModel.SelectedCue?.AnnotationEndMs);
+            e.Handled = true;
+        }
+    }
 
     // ---- 时间框：回车立即生效，Esc 放弃输入 ----
     private void TimeBox_KeyDown(object sender, KeyRoutedEventArgs e)

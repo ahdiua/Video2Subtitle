@@ -34,6 +34,13 @@ public sealed partial class CueRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasTranslation))]
     public partial string Translation { get; set; } = "";
 
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAnnotation))]
+    public partial string AnnotationText { get; set; } = "";
+    public bool HasAnnotation => !string.IsNullOrWhiteSpace(AnnotationText);
+    [ObservableProperty] public partial bool AnnotationRight { get; set; }
+    [ObservableProperty] public partial long? AnnotationStartMs { get; set; }
+    [ObservableProperty] public partial long? AnnotationEndMs { get; set; }
+
     /// <summary>需要处理的问题（读速过快、超长、未译、识别存疑等），没有则为 null。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasIssue))]

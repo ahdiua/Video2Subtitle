@@ -25,8 +25,9 @@ internal static class StageApplicability
         project?.Stages.GetValueOrDefault(StageName.Translate)?.Status == StageStatus.Done;
 
     internal static bool IsApplicable(StageName stage, SubtitleLayout layout, bool waitingForBatch = false,
-        bool proofread = true, bool translationDone = false)
+        bool proofread = true, bool translationDone = false, AnnotationMode annotations = AnnotationMode.Off)
     {
+        if (stage == StageName.Annotate) return layout != SubtitleLayout.SourceOnly && annotations != AnnotationMode.Off;
         if (layout != SubtitleLayout.SourceOnly) return stage != StageName.Proofread;
         bool needProofread = proofread && !translationDone && !waitingForBatch;
         return stage switch
@@ -39,13 +40,13 @@ internal static class StageApplicability
     }
 
     internal static StageName[] ApplicableStages(SubtitleLayout layout, bool waitingForBatch = false,
-        bool proofread = true, bool translationDone = false) =>
-        AllStages.Where(s => IsApplicable(s, layout, waitingForBatch, proofread, translationDone)).ToArray();
+        bool proofread = true, bool translationDone = false, AnnotationMode annotations = AnnotationMode.Off) =>
+        AllStages.Where(s => IsApplicable(s, layout, waitingForBatch, proofread, translationDone, annotations)).ToArray();
 
     internal static StageName[] ForProject(Project? project, AppSettings settings, PipelineOptions options,
         bool waitingForBatch = false, StageName? first = null) =>
         ApplicableStages(EffectiveLayout(project?.Options, settings, options.Export), waitingForBatch,
-            EffectiveProofread(settings, options), first is not <= StageName.Segment && TranslationDone(project));
+            EffectiveProofread(settings, options), first is not <= StageName.Segment && TranslationDone(project), options.Annotations);
 
     // 没有计划和设置布局时，按清单记录的布局判断；null 视为不是仅原文。
     internal static StageName[] ForManifest(Project? project, bool waitingForBatch = false, bool proofread = true) =>
@@ -58,7 +59,7 @@ internal static class StageApplicability
         if (!Enum.IsDefined(stage)) throw new ArgumentException(Messages.UnknownPipelineStage);
         if (!applicable.Contains(stage))
         {
-            string format = stage == StageName.Proofread ? Messages.StageNotNeeded : Messages.StageNotNeededForSourceOnly;
+            string format = stage is StageName.Proofread or StageName.Annotate ? Messages.StageNotNeeded : Messages.StageNotNeededForSourceOnly;
             throw new ArgumentException(UiCulture.Format(format, WorkspaceProgress.Name(stage)));
         }
     }

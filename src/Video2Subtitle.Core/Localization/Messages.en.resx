@@ -1635,4 +1635,13 @@
   <data name="AntigravityAgentNoResult" xml:space="preserve">
     <value>The agy translation agent returned no structured result. Check the CLI version or turn off antigravity.useTranslationAgent and resume.</value>
   </data>
+  <data name="StageAnnotate" xml:space="preserve">
+    <value>Translator notes</value>
+  </data>
+  <data name="AnnotationFailed" xml:space="preserve">
+    <value>Could not generate notes. Existing subtitles will be exported. Check the annotation stage for details.</value>
+  </data>
+  <data name="AnnotationRequiresTranslation" xml:space="preserve">
+    <value>Translate at least one cue before generating notes.</value>
+  </data>
 </root>

@@ -32,7 +32,17 @@ public static class Ui
     public static Visibility ShowUnless(bool value, bool exclude) =>
         value && !exclude ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>条件成立、且例外条件不成立时隐藏。</summary>
+    public static Visibility HideUnless(bool value, bool exception) =>
+        value && !exception ? Visibility.Collapsed : Visibility.Visible;
+
     public static bool Not(bool value) => !value;
+
+    /// <summary>下拉框选了「关闭」以外的项（索引大于 0）时显示。</summary>
+    public static Visibility ShowPositive(int index) => index > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>可空的绝对毫秒显示为时间码，空值显示空串（输入框出占位提示）。</summary>
+    public static string OptionalTimecode(long? ms) => ms is { } value ? Timecode.Format(value) : "";
 
     /// <summary>失效的条目（如视频已移走的最近项目）压暗显示。</summary>
     public static double Dim(bool value) => value ? 0.45 : 1;
@@ -46,7 +56,7 @@ public static class Ui
     /// <summary>未开始的阶段整体压暗，让视线落在正在做和做完的部分；需要重跑的稍暗。</summary>
     public static double StageOpacity(StageVisualState state) => state switch
     {
-        StageVisualState.Pending => 0.4,
+        StageVisualState.Pending or StageVisualState.Skipped => 0.4,
         StageVisualState.Stale => 0.7,
         _ => 1,
     };

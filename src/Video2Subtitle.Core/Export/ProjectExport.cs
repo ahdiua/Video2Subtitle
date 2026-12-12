@@ -12,13 +12,25 @@ namespace Video2Subtitle.Core.Export;
 
 public enum SubtitleFormat { Ass, Srt, Both }
 public sealed record ExportOptions(SubtitleLayout? Layout = null, string? Style = null, SubtitleFormat Format = SubtitleFormat.Ass,
-    string? Out = null, bool Overwrite = false);
+    string? Out = null, bool Overwrite = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideAnnotations { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SrtAnnotations { get; init; }
+}
 public sealed record ExportResult(string[] Files, bool Skipped)
 {
     public IReadOnlyList<AssFontUsage> Fonts { get; init; } = [];
 }
 internal sealed record ExportInputs(string CuesHash, SubtitleLayout Layout, string Preset, AssStyle Style, string[] Paths,
-    int Width, int Height, int TranslationLimit, string SourceLanguage, string TargetLanguage, int Version);
+    int Width, int Height, int TranslationLimit, string SourceLanguage, string TargetLanguage, int Version)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideAnnotations { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SrtAnnotations { get; init; }
+}
 
 internal sealed class ExportConfirmationRequired(IReadOnlyDictionary<string, string> conflicts)
     : InvalidOperationException(UiCulture.Format(Messages.ConfirmReplacingSubtitles, string.Join(Environment.NewLine, conflicts.Keys)))
@@ -134,8 +146,8 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         };
 
         string Render(string file, CancellationToken token) => IsAss(file)
-            ? AssWriter.Write(cues, project.Media, inputs.Layout, inputs.Style, inputs.TranslationLimit, inputs.SourceLanguage, inputs.TargetLanguage, token)
-            : SrtWriter.Write(cues, inputs.Layout, token);
+            ? AssWriter.Write(cues, project.Media, inputs.Layout, inputs.Style, inputs.TranslationLimit, inputs.SourceLanguage, inputs.TargetLanguage, token, !options.HideAnnotations)
+            : SrtWriter.Write(cues, inputs.Layout, token, options.SrtAnnotations && !options.HideAnnotations);
     }
 
     internal static async Task<(Dictionary<string, string?> Observed, bool Current)> InspectOutputsAsync(Project project,
@@ -181,7 +193,11 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         int limit = (project.Options.Preset == Preset.Anime ? settings.Anime : settings.Lecture).TranslationLimit;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         return new ExportInputs(cuesHash, layout, preset, style, files, project.Media.Width, project.Media.Height,
-            limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 2);
+            limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 2)
+        {
+            HideAnnotations = options.HideAnnotations && options.Format != SubtitleFormat.Srt,
+            SrtAnnotations = options.SrtAnnotations && !options.HideAnnotations && options.Format != SubtitleFormat.Ass
+        };
     }
 
     private async Task WriteOutputAsync(Project project, string file, byte[] bytes, string? observed, bool keepBackup, CancellationToken ct)

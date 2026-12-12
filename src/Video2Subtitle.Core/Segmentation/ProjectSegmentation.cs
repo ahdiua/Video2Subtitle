@@ -184,6 +184,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                     {
                         if (!previous.TryGetValue((cue.TokenStart, cue.TokenEnd, cue.Source), out var old)) continue;
                         cue.Translation = old.Translation;
+                        cue.Annotation = old.Annotation;
                         cue.SourceFix = old.SourceFix;
                         cue.ReviewNote = old.ReviewNote;
                         cue.NoteWithoutKana = old.NoteWithoutKana;

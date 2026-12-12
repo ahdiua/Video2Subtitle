@@ -108,6 +108,33 @@ public sealed class ProofreadTests : IDisposable
     }
 
     [Fact]
+    public async Task ExistingTranslationAddsNotesWithoutRetranslation()
+    {
+        var llm = new LlmSplitterTests.Fake(r => r.Purpose switch
+        {
+            LlmPurpose.Analyze => DefaultBibleJson,
+            LlmPurpose.Translate => """{"items":[{"id":1,"zh":"昨日开会"}]}""",
+            LlmPurpose.Annotate => """{"items":[{"id":1,"concept":"meeting","text":"note"}]}""",
+            _ => """{"groups":[]}"""
+        });
+        var pipeline = OfflineRunner(settings, llm);
+        var first = await pipeline.RunAsync(video, new(), ct: Ct);
+        Assert.True(first.Outcome == PipelineOutcome.Completed, first.Error);
+        Assert.DoesNotContain(StageName.Annotate, first.Stages.Keys);
+        llm.Requests.Clear();
+        var options = new PipelineOptions { Annotations = AnnotationMode.Selected };
+        var planner = new RunPlanner(store, settings);
+        Assert.Equal([StageName.Annotate, StageName.Export], (await planner.PlanAsync(video, options, Ct)).Stages);
+        var result = await pipeline.RunAsync(video, options, ct: Ct);
+        Assert.True(result.Outcome == PipelineOutcome.Completed, result.Error);
+        Assert.Equal(StageStatus.Done, result.Stages[StageName.Annotate]);
+        Assert.Equal(LlmPurpose.Annotate, Assert.Single(llm.Requests).Purpose);
+        Assert.Contains("Annotation", await File.ReadAllTextAsync(Assert.Single(result.OutputFiles), Ct));
+        Assert.Empty((await planner.PlanAsync(video, options, Ct)).Stages);
+        Assert.Empty((await planner.PlanAsync(video, new(), Ct)).Stages);
+    }
+
+    [Fact]
     public async Task PrepareRejectsChangedTraversalBeforeExtract()
     {
         var llm = new LlmSplitterTests.Fake(r => r.Purpose switch

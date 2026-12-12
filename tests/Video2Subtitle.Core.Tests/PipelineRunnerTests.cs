@@ -11,6 +11,23 @@ public sealed class PipelineRunnerTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly StageName[] Stages = StageApplicability.ApplicableStages(SubtitleLayout.TranslationAbove);
 
+    [Fact]
+    public async Task FailedOptionalAnnotationsStillExport()
+    {
+        var fake = new FakeStages { During = stage =>
+        {
+            if (stage == StageName.Annotate) throw new LlmFormatException("");
+        }};
+        var result = await fake.Runner.RunAsync("sample.mkv", new() { Annotations = AnnotationMode.Selected }, fake, Ct);
+        Assert.Equal(PipelineOutcome.Completed, result.Outcome);
+        Assert.Equal(StageStatus.Failed, result.Stages[StageName.Annotate]);
+        Assert.Equal(StageStatus.Done, result.Stages[StageName.Export]);
+        Assert.Equal([StageName.Translate, StageName.Annotate, StageName.Export], fake.Work.TakeLast(3));
+        Assert.DoesNotContain(StageName.Annotate, Stages);
+        Assert.DoesNotContain(StageName.Annotate, StageApplicability.ApplicableStages(SubtitleLayout.SourceOnly,
+            annotations: AnnotationMode.Detailed));
+    }
+
     private sealed class FakeStages : IProgress<PipelineProgress>, IPipelineStages
     {
         internal readonly List<StageName> Work = [];
@@ -33,7 +50,7 @@ public sealed class PipelineRunnerTests
                 StageApplicability.EffectiveLayout(null, Settings, run.Options.Export),
                 CloudSubmitted,
                 StageApplicability.EffectiveProofread(Settings, run.Options),
-                Saved.ContainsKey(StageName.Translate)));
+                Saved.ContainsKey(StageName.Translate), run.Options.Annotations));
 
         public Task<StageName?> PrepareAsync(PipelineRun run, CancellationToken ct) =>
             Task.FromResult(savedOptions == run.Options ? checkpoint : run.Options.FromStage);

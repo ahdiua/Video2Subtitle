@@ -59,7 +59,8 @@ internal static class SampleData
         vm.Stages.Add(new() { Index = 4, Stage = StageName.Segment, RerunCommand = rerun, IsRerunnable = true, Name = AppText.Get("Segment"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("Cues") });
         vm.Stages.Add(new() { Index = 5, Stage = StageName.Analyze, RerunCommand = rerun, IsRerunnable = true, Name = AppText.Get("Analyze"), State = StageVisualState.Done, Progress = 1, Detail = AppText.Get("SampleAnalysisCounts") });
         vm.Stages.Add(new() { Index = 6, Stage = StageName.Translate, RerunCommand = rerun, Name = AppText.Get("Translate"), State = StageVisualState.Running, Progress = 0.62, Detail = AppText.Get("Batches") });
-        vm.Stages.Add(new() { Index = 7, Stage = StageName.Export, RerunCommand = rerun, Name = AppText.Get("Export"), State = StageVisualState.Pending, Progress = 0, Detail = "" });
+        vm.Stages.Add(new() { Index = 7, Stage = StageName.Annotate, RerunCommand = rerun, Name = Video2Subtitle.Core.Workspace.WorkspaceProgress.Name(StageName.Annotate), State = StageVisualState.Skipped, Progress = 0, Detail = AppText.Get("AnnotationStageOff") });
+        vm.Stages.Add(new() { Index = 8, Stage = StageName.Export, RerunCommand = rerun, Name = AppText.Get("Export"), State = StageVisualState.Pending, Progress = 0, Detail = "" });
 
         vm.AudioTracks = [AppText.Get("JapaneseAACStereo")];
         vm.SttModelText = "MAI-Transcribe 2.5";

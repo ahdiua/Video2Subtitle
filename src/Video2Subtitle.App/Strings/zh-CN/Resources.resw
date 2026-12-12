@@ -1676,4 +1676,106 @@
   <data name="SettingsCodexConcurrency.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Codex 最大并发请求数</value>
   </data>
+  <data name="AnnotationTimeInvalid" xml:space="preserve">
+    <value>译注时间需在视频范围内，且结束时间晚于开始时间。</value>
+  </data>
+  <data name="NoAnnotationSuggested" xml:space="preserve">
+    <value>模型没有建议添加译注，已保留原内容。</value>
+  </data>
+  <data name="ProjectAnnotations.Text" xml:space="preserve">
+    <value>译注</value>
+  </data>
+  <data name="ProjectAnnotationMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>智能译注档位</value>
+  </data>
+  <data name="ProjectAnnotationOff.Content" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="ProjectAnnotationSelected.Content" xml:space="preserve">
+    <value>精选</value>
+  </data>
+  <data name="ProjectAnnotationSelected.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>只解释影响理解的典故、生僻概念和双关</value>
+  </data>
+  <data name="ProjectAnnotationStandard.Content" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="ProjectAnnotationStandard.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>在精选之外，再加文化背景和术语</value>
+  </data>
+  <data name="ProjectAnnotationDetailed.Content" xml:space="preserve">
+    <value>详细</value>
+  </data>
+  <data name="ProjectAnnotationDetailed.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>在标准之外，也解释语法和敬语</value>
+  </data>
+  <data name="ProjectAnnotationsNote.Text" xml:space="preserve">
+    <value>翻译后另发请求生成，默认用分析模型，会产生额外费用。仅原文布局不生成。</value>
+  </data>
+  <data name="ProjectAnnotationsRight.Content" xml:space="preserve">
+    <value>放在右上角</value>
+  </data>
+  <data name="ProjectAnnotationsRight.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>新生成的译注放在画面右上角，不勾时在左上角</value>
+  </data>
+  <data name="ProjectSrtAnnotations.Content" xml:space="preserve">
+    <value>SRT 附带译注</value>
+  </data>
+  <data name="ProjectSrtAnnotations.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>SRT 不能单独定位，译注用方括号跟在台词后</value>
+  </data>
+  <data name="ProjectHideAnnotations.Content" xml:space="preserve">
+    <value>隐藏译注</value>
+  </data>
+  <data name="ProjectHideAnnotations.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>预览和导出都不显示译注，项目里的译注仍然保留</value>
+  </data>
+  <data name="EditorAnnotation.Text" xml:space="preserve">
+    <value>译注</value>
+  </data>
+  <data name="EditorAnnotationRight.Content" xml:space="preserve">
+    <value>右上角</value>
+  </data>
+  <data name="EditorAnnotationRight.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>这条译注显示在画面右上角，不勾时在左上角</value>
+  </data>
+  <data name="EditorAnnotationText.PlaceholderText" xml:space="preserve">
+    <value>输入译注，或点「生成译注」</value>
+  </data>
+  <data name="EditorAnnotationText.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>译注</value>
+  </data>
+  <data name="EditorAnnotationStart.PlaceholderText" xml:space="preserve">
+    <value>跟随台词</value>
+  </data>
+  <data name="EditorAnnotationStart.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>译注开始时间</value>
+  </data>
+  <data name="EditorAnnotationEnd.PlaceholderText" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="EditorAnnotationEnd.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>译注结束时间</value>
+  </data>
+  <data name="EditorGenerateAnnotation.Content" xml:space="preserve">
+    <value>生成译注</value>
+  </data>
+  <data name="EditorGenerateAnnotation.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>在原文框选中词语时只解释它；结果可以撤销</value>
+  </data>
+  <data name="EditorCancelAnnotation.Content" xml:space="preserve">
+    <value>取消生成</value>
+  </data>
+  <data name="EditorDeleteAnnotation.Content" xml:space="preserve">
+    <value>删除译注</value>
+  </data>
+  <data name="EditorAnnotationHint.Text" xml:space="preserve">
+    <value>默认按精选档位生成，会产生少量费用。时间留空时从台词开始，持续 4～8 秒。</value>
+  </data>
+  <data name="AnnotationStageOff" xml:space="preserve">
+    <value>未开启</value>
+  </data>
+  <data name="AnnotationStageSourceOnly" xml:space="preserve">
+    <value>仅原文布局不生成</value>
+  </data>
 </root>

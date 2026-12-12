@@ -1635,4 +1635,13 @@
   <data name="AntigravityAgentNoResult" xml:space="preserve">
     <value>agy 翻译 agent 没有交回结构化结果。请检查 CLI 版本，或关闭 antigravity.useTranslationAgent 后续跑。</value>
   </data>
+  <data name="StageAnnotate" xml:space="preserve">
+    <value>智能译注</value>
+  </data>
+  <data name="AnnotationFailed" xml:space="preserve">
+    <value>译注生成失败，将继续导出现有字幕。详情见智能译注阶段。</value>
+  </data>
+  <data name="AnnotationRequiresTranslation" xml:space="preserve">
+    <value>请先翻译至少一条字幕，再生成译注。</value>
+  </data>
 </root>

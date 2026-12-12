@@ -13,6 +13,7 @@ public static class WorkspaceProgress
         StageName.Extract => Messages.StageExtract, StageName.Vad => Messages.StageVad, StageName.Transcribe => Messages.StageTranscribe,
         StageName.Segment => Messages.Segment, StageName.Analyze => Messages.Analyze, StageName.Translate => Messages.Translate,
         StageName.Proofread => Messages.StageProofread, StageName.Export => Messages.Export,
+        StageName.Annotate => Messages.StageAnnotate,
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 
@@ -44,7 +45,7 @@ public static class WorkspaceProgress
             text = value.Stage switch
             {
                 StageName.Transcribe => UiCulture.Format(Messages.Chunks, value.Completed, value.Total),
-                StageName.Translate or StageName.Segment or StageName.Proofread => UiCulture.Format(Messages.BatchProgress, value.Completed, value.Total),
+                StageName.Translate or StageName.Segment or StageName.Proofread or StageName.Annotate => UiCulture.Format(Messages.BatchProgress, value.Completed, value.Total),
                 StageName.Analyze => UiCulture.Format(Messages.Segments, value.Completed, value.Total),
                 StageName.Extract => fraction.ToString("P0", System.Globalization.CultureInfo.CurrentUICulture),
                 _ => text

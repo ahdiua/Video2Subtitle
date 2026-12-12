@@ -56,7 +56,7 @@ public sealed partial class EditorViewModel
         UpdatePlayerMode();
         projectPage.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.StyleIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt))
+            if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.StyleIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt) or nameof(projectPage.HideAnnotations))
             {
                 if (e.PropertyName == nameof(projectPage.LayoutIndex)) RefreshReviewLayout();
                 ExportCommand.NotifyCanExecuteChanged();
@@ -249,11 +249,23 @@ public sealed partial class EditorViewModel
     private void RowChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (rendering || sender is not CueRowViewModel row || document == null ||
-            args.PropertyName is not (nameof(row.Source) or nameof(row.Translation) or nameof(row.StartMs) or nameof(row.EndMs))) return;
+            args.PropertyName is not (nameof(row.Source) or nameof(row.Translation) or nameof(row.StartMs) or nameof(row.EndMs)
+                or nameof(row.AnnotationText) or nameof(row.AnnotationRight) or nameof(row.AnnotationStartMs) or nameof(row.AnnotationEndMs))) return;
         if (!IsEditable) { Render(); return; }
         var c = buffer.Cues.First(c => c.Id == row.Id);
         try
         {
+            if (args.PropertyName is nameof(row.AnnotationText) or nameof(row.AnnotationRight) or nameof(row.AnnotationStartMs) or nameof(row.AnnotationEndMs))
+            {
+                if (row.AnnotationStartMs is < 0 || row.AnnotationEndMs <= (row.AnnotationStartMs ?? c.StartMs) ||
+                    row.AnnotationStartMs >= DurationMs || row.AnnotationEndMs > DurationMs)
+                    throw new ArgumentException(AppText.Get("AnnotationTimeInvalid"));
+                TimingError = "";
+                var note = new SubtitleAnnotation(row.AnnotationText, row.AnnotationRight, row.AnnotationStartMs,
+                    row.AnnotationEndMs, c.Annotation?.Concept);
+                Change(CueEditing.Replace(buffer.Cues, c with { Annotation = note }), buffer.Selection, (c.Id, args.PropertyName));
+                return;
+            }
             var changed = args.PropertyName switch
             {
                 nameof(row.Translation) => CueEditing.Translation(c, row.Translation),
@@ -334,6 +346,10 @@ public sealed partial class EditorViewModel
                 row.Index = ids.Count;
                 row.Source = c.Source;
                 row.Translation = c.Translation ?? "";
+                row.AnnotationText = c.Annotation?.Text ?? "";
+                row.AnnotationRight = c.Annotation?.Right ?? projectPage?.AnnotationsRight ?? false;
+                row.AnnotationStartMs = c.Annotation?.StartMs;
+                row.AnnotationEndMs = c.Annotation?.EndMs;
                 row.SourceFix = c.SourceFix;
                 row.StartMs = c.StartMs;
                 row.EndMs = c.EndMs;
@@ -403,6 +419,8 @@ public sealed partial class EditorViewModel
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
         RetranslateCommand.NotifyCanExecuteChanged();
+        GenerateAnnotationCommand.NotifyCanExecuteChanged();
+        DeleteAnnotationCommand.NotifyCanExecuteChanged();
         CancelRetranslateCommand.NotifyCanExecuteChanged();
         ExportCommand.NotifyCanExecuteChanged();
         ReloadCommand.NotifyCanExecuteChanged();
@@ -550,6 +568,46 @@ public sealed partial class EditorViewModel
         if (!CanReload()) return;
         if (HasPendingSave && ConflictText.Length == 0) { try { await FlushAsync(CancellationToken.None); } catch { return; } }
         await LoadAsync(reopenVideo: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSingle))]
+    private void DeleteAnnotation()
+    {
+        if (!CanSingle() || SelectedCue == null) return;
+        var cue = buffer.Cues.Single(c => c.Id == SelectedCue.Id);
+        if (cue.Annotation is not { Visible: true } note) return;
+        Change(CueEditing.Replace(buffer.Cues, cue with { Annotation = new("", Concept: note.Concept) }), buffer.Selection);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSingle), IncludeCancelCommand = true)]
+    private async Task GenerateAnnotationAsync(string? focus, CancellationToken ct)
+    {
+        if (!CanSingle() || settings == null || loadedStore == null || SelectedCue == null) return;
+        var reviewed = document!;
+        var cue = buffer.Cues.Single(c => c.Id == SelectedCue.Id);
+        var options = projectPage!.AnnotationOptions;
+        if (options.Annotations == AnnotationMode.Off) options = options with { Annotations = AnnotationMode.Selected };
+        ErrorText = StatusText = "";
+        IsRetranslating = true;
+        CommandsChanged();
+        try
+        {
+            await session!.FlushEditor!(ct);
+            if (!ReferenceEquals(document, reviewed) || session.Store != loadedStore) throw new EditorConflictException();
+            var suggestion = await host!.SuggestAnnotationAsync(loadedStore, settings.Current, reviewed.Project, buffer.Cues,
+                cue.Id, focus, options, ct);
+            ct.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(document, reviewed) || session.Store != loadedStore || SelectedCue?.Id != cue.Id ||
+                !buffer.Cues.Contains(cue)) return;
+            if (suggestion == null) { StatusText = AppText.Get("NoAnnotationSuggested"); return; }
+            if (cue.Annotation is { } existing)
+                suggestion = suggestion with { StartMs = existing.StartMs, EndMs = existing.EndMs, Right = existing.Right };
+            IsRetranslating = false;
+            Change(CueEditing.Replace(buffer.Cues, cue with { Annotation = suggestion }), buffer.Selection);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { ErrorText = Safe(ex); }
+        finally { IsRetranslating = false; CommandsChanged(); }
     }
 
     [RelayCommand(CanExecute = nameof(CanRetranslate))]

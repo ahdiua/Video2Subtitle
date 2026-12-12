@@ -321,6 +321,21 @@ public sealed class AnalyzeWebSearchTests : IDisposable
         Assert.Equal([null, true, false], capturedRunOptions.Select(o => o.AnalyzeWebSearch));
     }
 
+    [Fact]
+    public async Task CliAnnotationGenerationIsOptIn()
+    {
+        var options = new List<PipelineOptions>();
+        var settings = new SettingsStore(Path.Combine(dir.FullName, "notes.json"));
+        var command = PipelineCommands.Create(true, settings, (_, cfg) => new PipelineRunner(cfg, new CaptureStages(options)));
+        var root = new RootCommand { command };
+        foreach (string[] args in new string[][] { [], ["--annotations"], ["--annotations", "standard", "--annotations-right", "--srt-annotations"] })
+            Assert.Equal(0, await root.Parse(["run", "movie.mkv", .. args]).InvokeAsync(new()
+                { Output = new StringWriter(), Error = new StringWriter() }, Ct));
+        Assert.Equal([AnnotationMode.Off, AnnotationMode.Selected, AnnotationMode.Standard], options.Select(o => o.Annotations));
+        Assert.True(options.Last().AnnotationsRight);
+        Assert.True(options.Last().Export!.SrtAnnotations);
+    }
+
     private sealed class CaptureStages(List<PipelineOptions> seen) : IPipelineStages
     {
         public IDisposable? LockRun(string video) => null;

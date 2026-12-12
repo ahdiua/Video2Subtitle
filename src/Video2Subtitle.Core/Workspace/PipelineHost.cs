@@ -177,5 +177,20 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
         }
     }
 
+    public async Task<SubtitleAnnotation?> SuggestAnnotationAsync(ProjectStore store, AppSettings settings,
+        Project project, Cue[] cues, int id, string? focus, PipelineOptions options, CancellationToken ct)
+    {
+        SubtitleAnnotation? suggestion = null;
+        await RunAsync(async token =>
+        {
+            var timer = Stopwatch.StartNew();
+            var budget = LlmCostBudget.FromLimits(options.MaxCost, settings.MaxCostPerRun);
+            suggestion = await new ProjectAnnotations(store, settings).SuggestAsync(project, cues, id, focus, options, token, budget);
+            return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus> { [StageName.Annotate] = StageStatus.Done },
+                budget.KnownCost, budget.UnknownRows, timer.Elapsed, []);
+        }, ct);
+        return suggestion;
+    }
+
     public void Cancel() { lock (gate) cancellation?.Cancel(); }
 }

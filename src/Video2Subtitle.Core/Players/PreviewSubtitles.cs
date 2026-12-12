@@ -39,7 +39,15 @@ public sealed class PreviewSubtitles
     internal const long LeadMs = 10;
 
     internal static Cue[] Lead(Cue[] cues) =>
-        [.. cues.Select(c => c with { StartMs = Math.Max(0, c.StartMs - LeadMs), EndMs = Math.Max(0, c.EndMs - LeadMs) })];
+        [.. cues.Select(c => c with
+        {
+            StartMs = Math.Max(0, c.StartMs - LeadMs), EndMs = Math.Max(0, c.EndMs - LeadMs),
+            Annotation = c.Annotation is { } note ? note with
+            {
+                StartMs = note.StartMs is long start ? Math.Max(0, start - LeadMs) : null,
+                EndMs = note.EndMs is long end ? Math.Max(0, end - LeadMs) : null
+            } : null
+        })];
 
     private async Task WriteAsync(CancellationToken ct)
     {
@@ -48,7 +56,7 @@ public sealed class PreviewSubtitles
         {
             var input = ProjectExport.Inputs(d.Project, d.Settings, d.Options, ProjectExport.CuesHash(d.Cues));
             string ass = AssWriter.Write(Lead(d.Cues), d.Project.Media, input.Layout, input.Style, input.TranslationLimit,
-                input.SourceLanguage, input.TargetLanguage, ct);
+                input.SourceLanguage, input.TargetLanguage, ct, !d.Options.HideAnnotations);
             await AtomicJson.WriteRawAsync(Path, Encoding.UTF8.GetBytes(ass), ct);
         }, ct);
         if (current != null) await reload(ct);
