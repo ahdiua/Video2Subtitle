@@ -36,6 +36,9 @@
   <data name="AnalysisComplete" xml:space="preserve">
     <value>Analysis complete</value>
   </data>
+  <data name="AnalysisAndNotes" xml:space="preserve">
+    <value>Analysis and notes</value>
+  </data>
   <data name="Analyze" xml:space="preserve">
     <value>Analyze</value>
   </data>
@@ -733,6 +736,12 @@ Log location: {1}</value>
   </data>
   <data name="ProcessingFailedCheckTheStageLog" xml:space="preserve">
     <value>Processing failed. Check the stage log.</value>
+  </data>
+  <data name="GeneratingNoteReadOnly" xml:space="preserve">
+    <value>Generating a note. You can keep editing when it finishes.</value>
+  </data>
+  <data name="RetranslatingCuesReadOnly" xml:space="preserve">
+    <value>Retranslating the selected cues. You can keep editing when it finishes.</value>
   </data>
   <data name="ProcessingTheProjectSubtitlesAreTemporarilyReadOnly" xml:space="preserve">
     <value>Processing the project. Subtitles are temporarily read-only.</value>
@@ -1777,5 +1786,14 @@ Log location: {1}</value>
   </data>
   <data name="AnnotationStageSourceOnly" xml:space="preserve">
     <value>Skipped for source-only</value>
+  </data>
+  <data name="ProjectAnalysisAndNotesModel.Text" xml:space="preserve">
+    <value>Analysis &amp; notes</value>
+  </data>
+  <data name="ProjectAnalysisModel.Text" xml:space="preserve">
+    <value>Analysis</value>
+  </data>
+  <data name="ProjectNotesModel.Text" xml:space="preserve">
+    <value>Notes</value>
   </data>
 </root>

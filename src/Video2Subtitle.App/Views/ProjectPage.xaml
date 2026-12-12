@@ -394,11 +394,23 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition />
                                 <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
                             </Grid.RowDefinitions>
                             <TextBlock x:Uid="ProjectSpeechRecognition" Style="{StaticResource V2sFieldLabelStyle}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.SttModelText, Mode=OneWay}" FontSize="13" />
                             <TextBlock x:Uid="ProjectTranslate" Grid.Row="1" Style="{StaticResource V2sFieldLabelStyle}" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.LlmModelText, Mode=OneWay}" FontSize="13" />
+                            <!-- 译注默认沿用分析模型：相同时合成一行，不同时分两行 -->
+                            <TextBlock x:Uid="ProjectAnalysisAndNotesModel" Grid.Row="2" Style="{StaticResource V2sFieldLabelStyle}"
+                                       Visibility="{x:Bind app:Ui.HideText(ViewModel.AnnotationModelText), Mode=OneWay}" />
+                            <TextBlock x:Uid="ProjectAnalysisModel" Grid.Row="2" Style="{StaticResource V2sFieldLabelStyle}"
+                                       Visibility="{x:Bind app:Ui.ShowText(ViewModel.AnnotationModelText), Mode=OneWay}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.AnalyzeModelText, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="ProjectNotesModel" Grid.Row="3" Style="{StaticResource V2sFieldLabelStyle}"
+                                       Visibility="{x:Bind app:Ui.ShowText(ViewModel.AnnotationModelText), Mode=OneWay}" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind ViewModel.AnnotationModelText, Mode=OneWay}" FontSize="13" TextWrapping="Wrap"
+                                       Visibility="{x:Bind app:Ui.ShowText(ViewModel.AnnotationModelText), Mode=OneWay}" />
                         </Grid>
 
                         <!-- 新请求总用设置里的模型；已完成阶段当时用的模型不同时在这里说明 -->

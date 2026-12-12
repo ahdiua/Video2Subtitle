@@ -31,7 +31,7 @@ using Video2Subtitle.Core.Settings;
 using Video2Subtitle.Core.Workspace;
 
 const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-static void Set(object target, string name, object value) =>
+static void Set(object target, string name, object? value) =>
     target.GetType().GetField(name, flags)!.SetValue(target, value);
 static void Check(bool ok, string name)
 {
@@ -63,7 +63,19 @@ foreach (string evidence in new[] { "stamp", "log", "unknown" })
         $"AnalysisDisplayShowsModelOnly({evidence})");
 }
 
-// 直接触发布局变更后的刷新，不启动项目页依赖的 UI 消息循环。
+// 只调用模型文字的刷新逻辑，跳过构造时依赖 UI 消息循环的计时器。
+var page = (ProjectViewModel)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ProjectViewModel));
+var refreshModels = typeof(ProjectViewModel).GetMethod("RefreshModelTexts", flags)!;
+var config = new AppSettings { Analyze = LlmRoute.Parse("claudecode:sonnet:LOW"), Translate = LlmRoute.Parse("claudecode:opus") };
+refreshModels.Invoke(page, [config]);
+Check(page.AnalyzeModelText == config.Analyze.ToString() && page.AnnotationModelText == "", "NotesFollowAnalysis");
+page.AnnotationRoute = config.Translate;
+refreshModels.Invoke(page, [config]);
+Check(page.AnnotationModelText == page.LlmModelText, "SeparateNoteModelUsesRouteFormat");
+refreshModels.Invoke(page, [config with { Analyze = config.Translate }]);
+Check(page.AnalyzeModelText == page.LlmModelText && page.AnnotationModelText == "", "HideIdenticalNoteRoute");
+
+// 直接触发布局变更后的刷新。
 var editor = new EditorViewModel();
 void ChangeLayout(SubtitleLayout layout)
 {
@@ -76,7 +88,9 @@ Cue[] cues = [
 ];
 var overview = new ProjectOverview(project, [], [], [], 32, [], [], 2, 0);
 Set(editor, "document", new EditorDocument(project, cues, [], "hash", overview, false));
-Set(editor, "buffer", new EditorBuffer(cues));
+var buffer = new EditorBuffer(cues);
+Set(editor, "buffer", buffer);
+editor.DurationMs = 4200;
 editor.ShowIssuesOnly = true;
 Check(editor.Cues.Count == 2, "BilingualMissingTranslations");
 ChangeLayout(SubtitleLayout.SourceOnly);
@@ -85,6 +99,53 @@ editor.NextIssueCommand.Execute(null);
 Check(editor.SelectedCue?.Id == 2, "SourceOnlyNextIssue");
 ChangeLayout(SubtitleLayout.TranslationAbove);
 Check(editor.Cues.Count == 2, "RestoreBilingualIssues");
+
+var cue = editor.Cues[0];
+cue.AnnotationRight = true;
+cue.AnnotationStartMs = -1;
+cue.AnnotationEndMs = 1200;
+Check(!cue.AnnotationRight && cue.AnnotationStartMs == null && cue.AnnotationEndMs == null &&
+    editor.TimingError == "" && buffer.Cues[0].Annotation == null && !buffer.CanUndo, "IgnoreEmptyNotePositionAndTimes");
+cue.AnnotationText = "  ";
+Check(cue.AnnotationText == "" && buffer.Cues[0].Annotation == null && !buffer.CanUndo, "IgnoreBlankNewNote");
+cue.AnnotationText = "译注";
+cue.AnnotationRight = true;
+cue.AnnotationText = "";
+var deleted = buffer.Cues[0].Annotation;
+Check(deleted is { Manual: true, Visible: false, Right: true }, "ClearVisibleNoteIsManualDeletion");
+cue.AnnotationRight = false;
+cue.AnnotationEndMs = 800;
+Check(ReferenceEquals(buffer.Cues[0].Annotation, deleted) && cue.AnnotationRight && cue.AnnotationEndMs == null,
+    "KeepManualDeletionUnchanged");
+cue.AnnotationText = "新译注";
+Check(buffer.Cues[0].Annotation is { Manual: true, Text: "新译注" } && cue.HasAnnotation, "ReplaceDeletedNote");
+
+// 用未完成的任务模拟命令状态，不启动模型请求。
+var notifications = new HashSet<string?>();
+editor.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+bool ReadOnlyChanged() => notifications.Contains(nameof(editor.ReadOnlyText)) && notifications.Contains(nameof(editor.IsEditable));
+var host = new PipelineHost();
+Set(editor, "host", host);
+Set(host, "active", new TaskCompletionSource<Video2Subtitle.Core.Pipeline.PipelineResult>().Task);
+Check(!editor.IsEditable && editor.ReadOnlyText is "项目正在处理，字幕暂时只读。" or
+    "Processing the project. Subtitles are temporarily read-only.", "ProjectReadOnly");
+editor.IsRetranslating = true;
+Check(ReadOnlyChanged() && !editor.IsEditable && editor.ReadOnlyText is
+    "正在重新翻译选中的条目，完成后可以继续编辑。" or "Retranslating the selected cues. You can keep editing when it finishes.",
+    "RetranslatingReadOnly");
+var command = editor.GenerateAnnotationCommand;
+var execution = command.GetType().GetProperty("ExecutionTask")!;
+var pending = new TaskCompletionSource();
+notifications.Clear();
+execution.SetValue(command, pending.Task);
+Check(ReadOnlyChanged() && !editor.IsEditable && editor.ReadOnlyText is
+    "正在生成译注，完成后可以继续编辑。" or "Generating a note. You can keep editing when it finishes.", "GeneratingNoteReadOnly");
+Set(host, "active", null);
+editor.IsRetranslating = false;
+Check(!editor.IsEditable && editor.ReadOnlyText != "", "NoteStillReadOnlyUntilCompletion");
+notifications.Clear();
+pending.SetResult();
+Check(ReadOnlyChanged() && editor.IsEditable && editor.ReadOnlyText == "", "NoteFinishedEditable");
 
 var row = new LlmRouteRow { Purpose = "Translate", Description = "test", ProviderIndex = 6 };
 Check(row.IsCodex && row.CodexName == "Codex" && row.Model == CodexSettings.DefaultModel, "CodexRoute");
@@ -110,9 +171,35 @@ row.ProviderIndex = 0;
 Check(!preferences.CodexUse.IsUsed && !row.ShowModelList, "HideInactiveCodexCard");
 row.ProviderIndex = 6;
 Check(row.Model == "gpt-test" && row.ThinkingLevels[row.ThinkingIndex] == "HIGH", "RestoreCodexDraftAndEffort");
+row.ProviderIndex = 5;
+Check(row.ShowModelList && row.ModelCandidates.SequenceEqual(SettingsChecks.ClaudeCodeModelCandidates(null)), "ClaudeFallback");
+var setClaude = typeof(LlmRouteRow).GetMethod("SetClaudeCodeModels", flags)!;
+var setAgy = typeof(LlmRouteRow).GetMethod("SetAntigravityModels", flags)!;
+row.Model = "custom";
+setClaude.Invoke(row, [new ModelListStatus(true, "", ["opus"])]);
+setAgy.Invoke(row, [new ModelListStatus(true, "", ["gemini-4-hydrogen-low"])]);
+Check(row.ModelCandidates.Single() == "opus" && row.Model == "custom", "ClaudeCatalogPreservesCustomModel");
+row.Model = row.ModelCandidates.Single();
+row.ProviderIndex = 4;
+Check(row.ShowModelList && row.ModelCandidates.Single() == "gemini-4-hydrogen-low" &&
+    row.ThinkingLevels[row.ThinkingIndex] == "HIGH" && row.ThinkingLevels.Length == 6, "AntigravityCatalogAndEffort");
+row.Model = row.ModelCandidates.Single();
+preferences.AgyPath = "new-agy";
+Check(row.ModelCandidates.SequenceEqual(SettingsChecks.AntigravityModelCandidates(null)) &&
+    row.Model == "gemini-4-hydrogen-low", "AntigravityPathResetsCatalogOnly");
+row.ProviderIndex = 5;
+Check(row.Model == "opus" && row.ThinkingLevels[row.ThinkingIndex] == "HIGH", "RestoreClaudeDraftAndEffort");
+preferences.ClaudePath = "new-claude";
+Check(row.ModelCandidates.Length == 8, "ClaudePathResetsCatalog");
+row.ProviderIndex = 1;
+Check(row.ShowModelList && row.ModelCandidates.Length == 0, "EmptyEndpointCatalog");
+row.EndpointModels = ["qwen3:14b"];
+Check(row.ModelCandidates.Single() == "qwen3:14b", "EndpointCatalog");
+row.ProviderIndex = 6;
+Check(row.Model == "gpt-test" && row.ModelCandidates.Length == 2, "CodexCatalogUnaffected");
 '@ | Out-File -LiteralPath (Join-Path $work 'Program.cs') -Encoding utf8NoBOM
     $bin = Join-Path $work 'bin'
-    & dotnet build $project "-p:AppDirectory=$folder" -o $bin -nologo -v:q
+    & dotnet build $project "-p:AppDirectory=$folder" -o $bin -nologo -v:q -nodeReuse:false -p:UseSharedCompilation=false
     if ($LASTEXITCODE -ne 0) { throw '编译编辑器自查程序失败' }
     $stage = Join-Path $work 'app'
     Copy-Item -LiteralPath $folder -Destination $stage -Recurse

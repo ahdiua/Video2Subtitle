@@ -65,6 +65,7 @@ internal static class SampleData
         vm.AudioTracks = [AppText.Get("JapaneseAACStereo")];
         vm.SttModelText = "MAI-Transcribe 2.5";
         vm.LlmModelText = "Gemini 4 Argon";
+        vm.AnalyzeModelText = "Gemini 4 Hydrogen";
         vm.ModelsDifferText = AppText.Format("CompletedStageModelDiffers", AppText.Get("Analyze"), "Gemini 4 Argon", "Gemini 4 Hydrogen")
             + Environment.NewLine + AppText.Get("RerunToReplaceCompletedResults");
         vm.IsRunning = true;
@@ -247,7 +248,7 @@ internal static class SampleData
             ProjectsRoot = Path.Combine(local, "Video2Subtitle", "projects"),
         };
         vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("Translate"), Description = AppText.Get("TranslateDialogueInBatches"), Model = "google/gemini-4-argon", ThinkingIndex = 2 });
-        vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("Analyze"), Description = AppText.Get("GenerateTheSynopsisCharactersAndGlossary"),
+        vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("AnalysisAndNotes"), Description = AppText.Get("GenerateTheSynopsisCharactersAndGlossary"),
             ProviderIndex = SettingsViewModel.ProviderIndexFor(Video2Subtitle.Core.Settings.LlmProvider.OpenAiCompatible),
             Model = "qwen3:14b", EndpointModels = ["qwen3:14b"], ThinkingIndex = 4, InputPrice = "0", OutputPrice = "0" });
         vm.Routes.Add(new LlmRouteRow { Purpose = AppText.Get("Segment"), Description = AppText.Get("ChooseWhereToSplitCues"), Model = "google/gemini-3.5-flash-lite", ThinkingIndex = 0 });

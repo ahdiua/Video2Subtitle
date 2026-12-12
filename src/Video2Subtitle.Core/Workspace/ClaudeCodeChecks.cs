@@ -61,6 +61,12 @@ public static partial class SettingsChecks
     public static string DescribeQuota(SubscriptionQuota quota) => UiCulture.Format(Messages.ClaudeCodeQuotaUsed,
         ClaudeCodeClient.WindowName(quota.Window, shortName: false), quota.Utilization, quota.ResetsAt.ToLocalTime());
 
+    // 「default」随账号订阅变化，记进路由后看不出实际模型，不放进候选
+    public static string[] ClaudeCodeModelCandidates(ModelListStatus? catalog) =>
+        catalog is { Success: true } && catalog.Models.Where(id => id != "default").ToArray() is { Length: > 0 } listed ? listed :
+        ["opus", ClaudeCodeSettings.DefaultModel, "haiku", "fable",
+            "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"];
+
     public static Task<ModelListStatus> ClaudeCodeModelsAsync(AppSettings settings, CancellationToken ct) =>
         ClaudeCodeModelsAsync(settings, new ProcessRunner(), ct);
 
@@ -69,9 +75,10 @@ public static partial class SettingsChecks
         ct.ThrowIfCancellationRequested();
         string? path = new ToolLocator(settings).Find("claude");
         if (!ClaudeCodeCli.Usable(path, out string problem)) return new(false, problem, []);
-        var directory = Directory.CreateTempSubdirectory("v2s-claude-check-");
+        DirectoryInfo? directory = null;
         try
         {
+            directory = Directory.CreateTempSubdirectory("v2s-claude-check-");
             var request = ClaudeCodeCli.Request(path, directory.FullName, [.. ClaudeCodeCli.BaseArguments, "--tools", ""],
                 TimeSpan.FromSeconds(30), settings.Proxy) with { StandardInput = ClaudeCodeInitializeRequest + "\n" };
             var result = await runner.RunAsync(request, ct);
@@ -90,7 +97,7 @@ public static partial class SettingsChecks
             ct.ThrowIfCancellationRequested();
             return new(false, UiCulture.Format(Messages.ClaudeCodeModelsFailed, HttpRedactor.Empty.Summary(ex.Message)), []);
         }
-        finally { AntigravityCli.RemoveTemporaryDirectory(directory); }
+        finally { if (directory != null) AntigravityCli.RemoveTemporaryDirectory(directory); }
     }
 
     private static string[]? ReadClaudeCodeModels(string line)
@@ -101,7 +108,7 @@ public static partial class SettingsChecks
             var response = document.RootElement.Field("response");
             if (document.RootElement.Text("type") != "control_response" || response.Text("subtype") != "success" ||
                 response.Field("response").Field("models") is not { ValueKind: JsonValueKind.Array } models) return null;
-            return models.EnumerateArray().Select(model => model.Text("value")).OfType<string>()
+            return models.EnumerateArray().Select(model => model.Text("value")?.Trim()).OfType<string>()
                 .Where(id => id.Length > 0 && !id.Contains(':')).Distinct(StringComparer.Ordinal).ToArray();
         }
         catch (JsonException) { return null; }

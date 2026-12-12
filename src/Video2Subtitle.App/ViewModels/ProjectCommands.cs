@@ -304,8 +304,7 @@ public sealed partial class ProjectViewModel
         plan = null;
         CommandsChanged();
         var s = settings!.Current;
-        SttModelText = s.Stt.Model;
-        LlmModelText = RouteName(s.Translate);
+        RefreshModelTexts(s);
         AudioText = AudioTracks.ElementAtOrDefault(AudioTrackIndex) ?? AppText.Get("NoAvailableAudioTracks");
         var paths = session.Paths!;
         var planner = new RunPlanner(session.Store!, s);
@@ -380,6 +379,16 @@ public sealed partial class ProjectViewModel
             foreach (var r in items) Recent.Add(new(r.Title, r.Summary, r.When, r.VideoPath, r.Missing));
         }
         catch (Exception ex) { if (version == recentVersion) Fail(ex); }
+    }
+
+    private void RefreshModelTexts(AppSettings current)
+    {
+        SttModelText = current.Stt.Model;
+        LlmModelText = RouteName(current.Translate);
+        var analyze = current.Analyze;
+        AnalyzeModelText = RouteName(analyze);
+        var annotation = AnnotationRoute is { } route ? current.OpenAiCompatible.Bind(route) : analyze;
+        AnnotationModelText = annotation == analyze ? "" : RouteName(annotation);
     }
 
     private static string RouteName(LlmRoute route) =>

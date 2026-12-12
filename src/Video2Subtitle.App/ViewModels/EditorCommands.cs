@@ -33,9 +33,16 @@ public sealed partial class EditorViewModel
     private int? keepVisible;
     private HashSet<int> translating = [];
     private CancellationTokenSource? localRetranslation;
-    public EditorViewModel() { } // 样例由 SampleData 填充。
+    public EditorViewModel()
+    {
+        // 异步命令拿到 Task 后才更新 IsRunning，此时 IsRetranslating 可能已经置为 true。
+        GenerateAnnotationCommand.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GenerateAnnotationCommand.IsRunning)) CommandsChanged();
+        };
+    }
 
-    internal EditorViewModel(WorkspaceSettings settings, ProjectSession session, PipelineHost host, ProjectViewModel projectPage)
+    internal EditorViewModel(WorkspaceSettings settings, ProjectSession session, PipelineHost host, ProjectViewModel projectPage) : this()
     {
         (this.settings, this.session, this.host, this.projectPage) = (settings, session, host, projectPage);
         session.Changed += SessionChanged;
@@ -79,10 +86,13 @@ public sealed partial class EditorViewModel
     public string EmptyText => HasCues ? "" : buffer.CanUndo ? AppText.Get("AllCuesWereDeletedUseUndoToRestore") :
         session?.Project == null ? AppText.Get("OpenAVideoOnTheProjectPageFirst") : AppText.Get("RunSegmentationOnTheProjectPageFirst");
     public bool HasPendingSave => autosave?.Pending == true;
-    public bool IsEditable => !loading && !exporting && !IsRetranslating && host?.Active == null && settings?.IsClosing != true &&
+    public bool IsEditable => !GenerateAnnotationCommand.IsRunning && CanChange;
+    private bool CanChange => !loading && !exporting && !IsRetranslating && host?.Active == null && settings?.IsClosing != true &&
         session?.IsOpening != true && ConflictText.Length == 0 && (document != null || settings == null);
     public string ReadOnlyText => IsEditable ? "" : ConflictText.Length > 0 ? ConflictText : loading ? AppText.Get("LoadingSubtitles") :
-        host?.Active != null || IsRetranslating ? AppText.Get("ProcessingTheProjectSubtitlesAreTemporarilyReadOnly") :
+        GenerateAnnotationCommand.IsRunning ? AppText.Get("GeneratingNoteReadOnly") :
+        IsRetranslating ? AppText.Get("RetranslatingCuesReadOnly") :
+        host?.Active != null ? AppText.Get("ProcessingTheProjectSubtitlesAreTemporarilyReadOnly") :
         session?.Project == null ? AppText.Get("OpenAProjectFirst") : AppText.Get("SubtitlesAreTemporarilyReadOnly");
     public bool HasMultipleSelection => buffer.Selection.Length > 1;
     public string MergeText => HasMultipleSelection ? AppText.Format("MergeSelected", buffer.Selection.Length) : AppText.Get("MergeWithNext");
@@ -96,7 +106,8 @@ public sealed partial class EditorViewModel
     [ObservableProperty] public partial string ErrorText { get; set; } = "";
     [ObservableProperty] public partial string StatusText { get; set; } = "";
     [ObservableProperty] public partial string RetranslateHint { get; set; } = "";
-    [ObservableProperty] public partial bool IsRetranslating { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReadOnlyText), nameof(IsEditable))]
+    public partial bool IsRetranslating { get; set; }
     [ObservableProperty] public partial int DensityFrameMs { get; set; } = 32;
 
     private SegmentationOptions Timing => document?.Project.Options.Preset == Preset.Lecture ? settings!.Current.Lecture : settings?.Current.Anime ?? new();
@@ -257,6 +268,12 @@ public sealed partial class EditorViewModel
         {
             if (args.PropertyName is nameof(row.AnnotationText) or nameof(row.AnnotationRight) or nameof(row.AnnotationStartMs) or nameof(row.AnnotationEndMs))
             {
+                // 仅清空可见译注才表示手动删除，空白行的位置和时间不落入撤销历史。
+                if (!row.HasAnnotation && (args.PropertyName != nameof(row.AnnotationText) || c.Annotation?.Visible != true))
+                {
+                    Render();
+                    return;
+                }
                 if (row.AnnotationStartMs is < 0 || row.AnnotationEndMs <= (row.AnnotationStartMs ?? c.StartMs) ||
                     row.AnnotationStartMs >= DurationMs || row.AnnotationEndMs > DurationMs)
                     throw new ArgumentException(AppText.Get("AnnotationTimeInvalid"));
@@ -279,7 +296,8 @@ public sealed partial class EditorViewModel
 
     private void Change(Cue[] next, int[] selection, (int, string)? field = null)
     {
-        if (!IsEditable || !buffer.Edit(next, selection, field)) return;
+        // 生成命令返回前需要写入建议，此时界面仍然只读。
+        if (!CanChange || !buffer.Edit(next, selection, field)) return;
         if (SelectedCue?.HasIssue == true && selection.Contains(SelectedCue.Id)) keepVisible = SelectedCue.Id;
         Edited();
     }

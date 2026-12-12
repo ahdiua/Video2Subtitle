@@ -36,6 +36,9 @@
   <data name="AnalysisComplete" xml:space="preserve">
     <value>全片分析完成</value>
   </data>
+  <data name="AnalysisAndNotes" xml:space="preserve">
+    <value>全片分析和智能译注</value>
+  </data>
   <data name="Analyze" xml:space="preserve">
     <value>全片分析</value>
   </data>
@@ -733,6 +736,12 @@
   </data>
   <data name="ProcessingFailedCheckTheStageLog" xml:space="preserve">
     <value>处理失败，请查看阶段日志。</value>
+  </data>
+  <data name="GeneratingNoteReadOnly" xml:space="preserve">
+    <value>正在生成译注，完成后可以继续编辑。</value>
+  </data>
+  <data name="RetranslatingCuesReadOnly" xml:space="preserve">
+    <value>正在重新翻译选中的条目，完成后可以继续编辑。</value>
   </data>
   <data name="ProcessingTheProjectSubtitlesAreTemporarilyReadOnly" xml:space="preserve">
     <value>项目正在处理，字幕暂时只读。</value>
@@ -1777,5 +1786,14 @@
   </data>
   <data name="AnnotationStageSourceOnly" xml:space="preserve">
     <value>仅原文布局不生成</value>
+  </data>
+  <data name="ProjectAnalysisAndNotesModel.Text" xml:space="preserve">
+    <value>分析和译注</value>
+  </data>
+  <data name="ProjectAnalysisModel.Text" xml:space="preserve">
+    <value>全片分析</value>
+  </data>
+  <data name="ProjectNotesModel.Text" xml:space="preserve">
+    <value>智能译注</value>
   </data>
 </root>

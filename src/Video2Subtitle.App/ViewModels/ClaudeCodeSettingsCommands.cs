@@ -26,6 +26,7 @@ public sealed partial class SettingsViewModel
         claudeCodeCheck?.Cancel();
         claudeCodeCheck = null;
         ClaudeCodeStatus = "";
+        foreach (var row in Routes) row.SetClaudeCodeModels(null);
         RefreshCliAvailability();
     }
 
@@ -51,7 +52,11 @@ public sealed partial class SettingsViewModel
             {
                 var settings = service.Current with { ClaudeCode = ReadClaudeCode(service.Current.ClaudeCode) };
                 var result = await SettingsChecks.ClaudeCodeStatusAsync(settings, source.Token);
-                if (ReferenceEquals(claudeCodeCheck, source)) ClaudeCodeStatus = result.Message;
+                if (!ReferenceEquals(claudeCodeCheck, source)) return;
+                ClaudeCodeStatus = result.Message;
+                var catalog = result.LoggedIn == true ? await SettingsChecks.ClaudeCodeModelsAsync(settings, source.Token) : null;
+                if (!ReferenceEquals(claudeCodeCheck, source)) return;
+                foreach (var row in Routes) row.SetClaudeCodeModels(catalog);
             }
             finally { claudeCodeCheckGate.Release(); }
         }

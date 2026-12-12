@@ -88,6 +88,10 @@ public static partial class SettingsChecks
         return quotas.ToArray();
     }
 
+    public static string[] AntigravityModelCandidates(ModelListStatus? catalog) =>
+        catalog is { Success: true, Models.Length: > 0 } ? catalog.Models :
+        [AntigravitySettings.DefaultModel, "gemini-4-hydrogen-low", "gemini-4-hydrogen-xhigh"];
+
     public static Task<ModelListStatus> AntigravityModelsAsync(AppSettings settings, CancellationToken ct) =>
         AntigravityModelsAsync(settings, new ProcessRunner(), ct);
 
@@ -107,7 +111,7 @@ public static partial class SettingsChecks
             }
             string[] models = output.StandardOutput.Split('\n')
                 .Select(line => line.Split('\t', 2, StringSplitOptions.TrimEntries))
-                .Where(fields => fields.Length == 2 && fields[0].Length > 0 && fields[1].Length > 0)
+                .Where(fields => fields.Length == 2 && fields[0].Length > 0 && !fields[0].Contains(':') && fields[1].Length > 0)
                 .Select(fields => fields[0]).Distinct(StringComparer.Ordinal).ToArray();
             return new(true, UiCulture.Format(Messages.ConnectedModelsAvailable, models.Length), models);
         }

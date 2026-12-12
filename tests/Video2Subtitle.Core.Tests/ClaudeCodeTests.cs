@@ -526,16 +526,24 @@ public sealed class ClaudeCodeTests : IDisposable
             Assert.Equal([.. ClaudeCodeCli.BaseArguments, "--tools", ""], request.ArgumentList);
             Assert.DoesNotContain("--model", request.ArgumentList);
             return new(0, """
-                {"type":"control_response","response":{"subtype":"success","request_id":"v2s-init","response":{"models":[{"value":"default"},{"value":"opus"},{"value":"sonnet"},{"value":"claude-opus-5-5"},{"value":"opus"}]}}}
+                {"type":"system","subtype":"init"}
+                {"type":"control_response","response":{"subtype":"success","request_id":"v2s-init","response":{"models":[{"value":"default"},{"value":"opus"},{"value":"sonnet"},{"value":"claude-opus-5-5"},{"value":" opus "},{"value":" "},{"value":"bad:id"},{}]}}}
                 """, "");
         });
         var result = await SettingsChecks.ClaudeCodeModelsAsync(settings, fake, Ct);
         Assert.True(result.Success);
         Assert.Equal(["default", "opus", "sonnet", "claude-opus-5-5"], result.Models);
+        Assert.Equal(["opus", "sonnet", "claude-opus-5-5"], SettingsChecks.ClaudeCodeModelCandidates(result));
 
         var failed = await SettingsChecks.ClaudeCodeModelsAsync(settings, new FakeProcess(_ => new ProcessResult(1, "", "Not logged in · Please run /login")), Ct);
         Assert.False(failed.Success);
         Assert.Equal(Messages.ClaudeCodeLoginRequired, failed.Message);
+        string[] fallback = ["opus", "sonnet", "haiku", "fable",
+            "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"];
+        Assert.Equal(fallback, SettingsChecks.ClaudeCodeModelCandidates(null));
+        Assert.Equal(fallback, SettingsChecks.ClaudeCodeModelCandidates(failed));
+        Assert.Equal(fallback, SettingsChecks.ClaudeCodeModelCandidates(new(true, "", [])));
+        Assert.Equal(fallback, SettingsChecks.ClaudeCodeModelCandidates(new(true, "", ["default"])));
     }
 
     [Fact]

@@ -109,7 +109,7 @@ public sealed partial class SettingsViewModel
         CpsWarning = a.CpsWarningThreshold;
         UseFansubPunctuation = a.NormalizeChinesePunctuation;
         AddRoute(AppText.Get("Translate"), AppText.Get("TranslateDialogueInBatches"), s.Translate);
-        AddRoute(AppText.Get("Analyze"), AppText.Get("GenerateTheSynopsisCharactersAndGlossary"), s.Analyze);
+        AddRoute(AppText.Get("AnalysisAndNotes"), AppText.Get("GenerateTheSynopsisCharactersAndGlossary"), s.Analyze);
         AddRoute(AppText.Get("Segment"), AppText.Get("ChooseWhereToSplitCues"), s.Split);
         RefreshCliAvailability();
         PropertyChanged += FieldChanged;

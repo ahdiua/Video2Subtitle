@@ -12,6 +12,8 @@ public static class Ui
 
     public static Visibility ShowText(string? value) => string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
 
+    public static Visibility HideText(string? value) => string.IsNullOrEmpty(value) ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>文字非空且条件成立时显示。</summary>
     public static Visibility ShowTextIf(string? value, bool condition) =>
         condition && !string.IsNullOrEmpty(value) ? Visibility.Visible : Visibility.Collapsed;

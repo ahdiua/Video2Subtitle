@@ -147,6 +147,12 @@ public sealed partial class ProjectViewModel : ObservableObject
     [ObservableProperty]
     public partial string LlmModelText { get; set; } = "";
 
+    [ObservableProperty]
+    public partial string AnalyzeModelText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AnnotationModelText { get; private set; } = "";
+
     // ---- 运行状态 ----
     [ObservableProperty]
     public partial bool IsRunning { get; set; }

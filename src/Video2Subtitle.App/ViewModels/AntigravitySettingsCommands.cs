@@ -27,6 +27,7 @@ public sealed partial class SettingsViewModel
         antigravityCheck?.Cancel();
         antigravityCheck = null;
         AntigravityStatus = "";
+        foreach (var row in Routes) row.SetAntigravityModels(null);
         RefreshCliAvailability();
     }
 
@@ -54,7 +55,11 @@ public sealed partial class SettingsViewModel
             {
                 var settings = service.Current with { Antigravity = ReadAntigravity(service.Current.Antigravity) };
                 var result = await SettingsChecks.AntigravityUsageAsync(settings, source.Token);
-                if (ReferenceEquals(antigravityCheck, source)) AntigravityStatus = result.Message;
+                if (!ReferenceEquals(antigravityCheck, source)) return;
+                AntigravityStatus = result.Message;
+                var catalog = result.LoggedIn == true ? await SettingsChecks.AntigravityModelsAsync(settings, source.Token) : null;
+                if (!ReferenceEquals(antigravityCheck, source)) return;
+                foreach (var row in Routes) row.SetAntigravityModels(catalog);
             }
             finally { antigravityCheckGate.Release(); }
         }

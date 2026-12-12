@@ -574,6 +574,23 @@ public sealed class AntigravityTests : IDisposable
     }
 
     [Fact]
+    public async Task ModelCandidatesPreferValidCliIdsAndFallBackWithoutACatalog()
+    {
+        var fake = new FakeProcess(_ => new(0,
+            "Fetching available models...\ninvalid:id\tInvalid\nmodel-a\tFirst\nmodel-a\tDuplicate\nmodel-b\tSecond\n", ""));
+        var result = await SettingsChecks.AntigravityModelsAsync(settings, fake, Ct);
+        Assert.Equal(["model-a", "model-b"], SettingsChecks.AntigravityModelCandidates(result));
+
+        var empty = await SettingsChecks.AntigravityModelsAsync(settings,
+            new FakeProcess(_ => new(0, "No entries\n\tMissing ID\nid\t\n", "")), Ct);
+        Assert.Empty(empty.Models);
+        string[] fallback = ["gemini-4-hydrogen", "gemini-4-hydrogen-low", "gemini-4-hydrogen-xhigh"];
+        Assert.Equal(fallback, SettingsChecks.AntigravityModelCandidates(null));
+        Assert.Equal(fallback, SettingsChecks.AntigravityModelCandidates(empty));
+        Assert.Equal(fallback, SettingsChecks.AntigravityModelCandidates(new(false, "", [])));
+    }
+
+    [Fact]
     public async Task ReportsQuotaWindowsResetTimesLoginAndModelIds()
     {
         const string payload = """

@@ -117,7 +117,7 @@ public sealed partial class LlmRouteRow : ObservableObject
     public bool IsAiStudio => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.AiStudio);
     public bool IsAntigravity => Provider == LlmProvider.Antigravity;
     public bool IsCodex => Provider == LlmProvider.Codex;
-    public bool ShowModelList => IsCodex || IsOpenAiCompatible;
+    public bool ShowModelList => UsesCliEffort || IsOpenAiCompatible;
     public bool UsesCliEffort => Provider?.UsesSubscription() == true;
     internal LlmProvider? Provider => (uint)ProviderIndex < (uint)SettingsViewModel.ProviderOrder.Length
         ? SettingsViewModel.ProviderOrder[ProviderIndex] : null;
@@ -125,10 +125,31 @@ public sealed partial class LlmRouteRow : ObservableObject
     public bool IsOpenAiCompatible => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.OpenAiCompatible);
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelCandidates))]
     public partial string[] EndpointModels { get; set; } = [];
-    public string[] ModelCandidates => IsCodex ? codexModels.Select(m => m.Id).ToArray() : IsOpenAiCompatible ? EndpointModels : [];
+    public string[] ModelCandidates => Provider switch
+    {
+        LlmProvider.Codex => codexModels.Select(m => m.Id).ToArray(),
+        LlmProvider.OpenAiCompatible => EndpointModels,
+        LlmProvider.Antigravity => antigravityModels,
+        LlmProvider.ClaudeCode => claudeCodeModels,
+        _ => []
+    };
+    private string[] antigravityModels = SettingsChecks.AntigravityModelCandidates(null);
+    private string[] claudeCodeModels = SettingsChecks.ClaudeCodeModelCandidates(null);
     private CodexModel[] codexModels = [];
     private string[] codexEfforts = [.. CodexSettings.Efforts];
     private string[] codexLevelNames = [.. CodexSettings.Efforts, AppText.Get("Omit")];
+
+    internal void SetAntigravityModels(ModelListStatus? catalog)
+    {
+        antigravityModels = SettingsChecks.AntigravityModelCandidates(catalog);
+        if (IsAntigravity) OnPropertyChanged(nameof(ModelCandidates));
+    }
+
+    internal void SetClaudeCodeModels(ModelListStatus? catalog)
+    {
+        claudeCodeModels = SettingsChecks.ClaudeCodeModelCandidates(catalog);
+        if (Provider == LlmProvider.ClaudeCode) OnPropertyChanged(nameof(ModelCandidates));
+    }
 
     internal void SetCodexModels(CodexModel[] models)
     {
