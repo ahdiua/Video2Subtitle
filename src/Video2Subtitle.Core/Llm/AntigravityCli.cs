@@ -28,6 +28,30 @@ internal static partial class AntigravityCli
         return environment;
     }
 
+    // 1.5.29 是验证过 finish 白名单的最低版本。更早版本仍可用旧请求，但不能省略工具权限设置。
+    internal static async Task<bool> SupportsTranslationAgentAsync(string executable, ProxySettings proxy, IProcessRunner runner,
+        CancellationToken ct)
+    {
+        var directory = Directory.CreateTempSubdirectory("v2s-agy-version-");
+        try
+        {
+            Task<ProcessResult> Probe(string arg) => runner.RunAsync(
+                Request(executable, directory.FullName, [arg], TimeSpan.FromSeconds(15), proxy), ct);
+            var result = await Probe("--version");
+            if (result.ExitCode == 0 && Version.TryParse(result.StandardOutput.Trim().TrimStart('v'), out var version) &&
+                version >= new Version(1, 5, 29)) return true;
+            var help = await Probe("--help");
+            if (help.ExitCode != 0 || !(help.StandardOutput + help.StandardError).Contains("--settings", StringComparison.Ordinal))
+                throw new InvalidOperationException(Messages.AntigravityUpdateRequired);
+            return false;
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new InvalidOperationException(UiCulture.Format(Messages.AntigravityStartFailed, HttpRedactor.Empty.Summary(ex.Message)));
+        }
+        finally { RemoveTemporaryDirectory(directory); }
+    }
+
     internal static void RemoveTemporaryDirectory(DirectoryInfo directory)
     {
         try { directory.Delete(recursive: true); }

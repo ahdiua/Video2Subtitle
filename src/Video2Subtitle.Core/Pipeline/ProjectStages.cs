@@ -153,6 +153,19 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
         if (WorkspaceSettings.KeyErrorFor(settings, new(), current) is { Message.Length: > 0 } error)
             throw new InvalidOperationException(error.Message).WithFailure(error.Failure);
 
+        // 先做本地能力与登录预检，避免先付费转写再发现 CLI 不可用。只检查本次要跑的路由。
+        if (Llm == null && current.PlannedOptions is { } planned)
+        {
+            var routes = current.Stages.Where(ProjectRoutes.IsLlmStage).Select(s => ProjectRoutes.ForStage(planned, s)).ToArray();
+            if (routes.Any(r => r.Provider == LlmProvider.Codex))
+            {
+                foreach (var route in routes.Where(r => r.Provider == LlmProvider.Codex)) route.ValidateCliRoute();
+                SettingsLimits.ValidateCodex(settings.Codex);
+                await CodexCli.CheckLoginAsync(settings, Process, ct);
+            }
+            if (routes.Any(r => r.Provider == LlmProvider.Antigravity))
+                await AntigravityCli.SupportsTranslationAgentAsync(new ToolLocator(settings).Require("agy"), settings.Proxy, Process, ct);
+        }
         if (current.WaitingForBatch) run.Mode = TranslationMode.Batch;
         var project = await store.OpenAsync(source, paths, ct);
         var updated = EffectiveOptions(project, options);

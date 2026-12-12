@@ -37,7 +37,9 @@ public sealed partial class ProjectTranslationTests
         bool recovered = false;
         var fake = new AntigravityTests.FakeProcess(request =>
         {
+            if (request.ArgumentList[0] == "--version") return new ProcessResult(0, "1.5.29", "");
             if (request.ArgumentList[0] == "conversations") return new ProcessResult(0, "Deleted 1 conversation(s).", "");
+            Assert.Contains("--agent", request.ArgumentList);
             using var input = JsonDocument.Parse(request.StandardInput!);
             string prompt = input.RootElement.GetProperty("message").GetProperty("content").GetString()!;
             int marker = prompt.LastIndexOf(FullContextPrompt.RequestMarker, StringComparison.Ordinal);

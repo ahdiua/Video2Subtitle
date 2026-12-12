@@ -14,6 +14,8 @@ public sealed record ProcessRequest(string FileName, IReadOnlyList<string> Argum
     public bool CollectOutput { get; init; } = true;
     public bool CollectError { get; init; } = true;
     public TimeSpan? Timeout { get; init; }
+    // 仅用于请求和响应交替的 stdio 协议，回调完成时由 runner 关闭输入并排空余下的输出。
+    internal Func<StreamReader, StreamWriter, CancellationToken, Task>? Dialog { get; init; }
     internal TimeSpan? CancelDrain { get; init; }
 }
 
@@ -36,14 +38,16 @@ public sealed class ProcessRunner : IProcessRunner
         if (request.Timeout is { } limit)
             timeout.CancelAfter(limit);
 
+        if (request.Dialog != null && (request.StandardInput != null || request.StdoutHandler != null || request.OnOutput != null))
+            throw new ArgumentException(nameof(ProcessRequest.Dialog));
         var info = new ProcessStartInfo(request.FileName)
         {
             UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = request.StandardInput != null,
+            RedirectStandardInput = request.StandardInput != null || request.Dialog != null,
             RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
-        if (request.StandardInput != null) info.StandardInputEncoding = new UTF8Encoding(false);
+        if (info.RedirectStandardInput) info.StandardInputEncoding = new UTF8Encoding(false);
         if (request.WorkingDirectory != null) info.WorkingDirectory = request.WorkingDirectory;
         foreach (var argument in request.ArgumentList)
             info.ArgumentList.Add(argument);
@@ -92,12 +96,22 @@ public sealed class ProcessRunner : IProcessRunner
 
         async Task<string> ReadOutputAsync()
         {
-            if (request.StdoutHandler is null)
+            if (request.Dialog == null && request.StdoutHandler == null)
                 return await DrainAsync(output, request.CollectOutput, request.OnOutput, drain?.Token ?? timeout.Token);
             try
             {
+                if (request.Dialog is { } dialog)
+                {
+                    using (var writer = process.StandardInput)
+                    {
+                        writer.NewLine = "\n";
+                        writer.AutoFlush = true;
+                        await dialog(output, writer, timeout.Token);
+                    }
+                    return await DrainAsync(output, false, null, timeout.Token);
+                }
                 var stream = output.BaseStream;
-                await request.StdoutHandler(stream, timeout.Token);
+                await request.StdoutHandler!(stream, timeout.Token);
                 await stream.CopyToAsync(Stream.Null, timeout.Token);
                 return "";
             }

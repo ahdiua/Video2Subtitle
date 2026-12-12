@@ -33,7 +33,7 @@ try {
     Set-Location $work
     # 全新 HOME：设置和项目都落在临时目录。去掉本机可能有的真实密钥，OR_API 用假值（费用上限为 0，不会发出去）。
     $env:HOME = Join-Path $work 'home'
-    foreach ($name in 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'GOOGLE_APPLICATION_CREDENTIALS', 'GEMINI_API_KEY', 'V2S_LANG', 'DOTNET_ROOT') {
+    foreach ($name in 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'GOOGLE_APPLICATION_CREDENTIALS', 'GEMINI_API_KEY', 'V2S_LANG', 'DOTNET_ROOT') {
         Remove-Item "env:$name" -ErrorAction SilentlyContinue
     }
     $env:OR_API = 'v2s-package-test'
@@ -62,6 +62,43 @@ try {
         private_key = $rsa.ExportPkcs8PrivateKeyPem(); client_email = $clientEmail; client_id = '0'; token_uri = $tokenUri
     } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM $account
 
+    # 仅用临时程序测试订阅 CLI，与真实账号隔离。覆盖双向 stdio、JSONL 和严格 Schema。
+    $mockCodex = Join-Path $work 'codex'
+    $mockAgy = Join-Path $work 'agy'
+    $mock = @'
+#!/usr/bin/env pwsh
+$ErrorActionPreference = 'Stop'
+if ($args[0] -eq '--version') { '1.5.29'; exit 0 }
+if ($args[0] -eq 'login') { [Console]::Error.WriteLine('Logged in using ChatGPT'); exit 0 }
+if ($args[0] -eq 'app-server') {
+    while ($null -ne ($line = [Console]::ReadLine())) {
+        $request = ConvertFrom-Json -InputObject $line
+        if ($request.method -eq 'initialized') { continue }
+        $data = switch ($request.method) {
+            'initialize' { '{}' }
+            'model/list' { '{"data":[{"model":"gpt-demo"}]}' }
+            'account/rateLimits/read' { '{"rateLimits":{"primary":{"usedPercent":15,"windowDurationMins":10080,"resetsAt":1800000000}}}' }
+            default { exit 2 }
+        }
+        [Console]::WriteLine('{"id":' + $request.id + ',"result":' + $data + '}')
+    }
+    exit 0
+}
+$body = [Console]::In.ReadToEnd()
+if (!$body.Contains('おはよう')) { exit 3 }
+$json = '{"items":[{"id":1,"zh":"早","src_fix":null},{"id":2,"zh":"等等","src_fix":null},{"id":3,"zh":"明天见","src_fix":null}]}'
+if ($args -contains 'exec' -and $args -contains '--output-schema') {
+    @{type='item.completed';item=@{type='agent_message';text=$json}} | ConvertTo-Json -Compress
+    '{"type":"turn.completed","usage":{"input_tokens":30,"output_tokens":15,"reasoning_output_tokens":5}}'
+} elseif ($args -contains '--agent' -and (Test-Path -LiteralPath '.agents/agents/v2s-translator/agent.md')) {
+    '{"event":"result","result":{"status":"SUCCESS","structured_output":' + $json + '}}'
+} else { exit 4 }
+'@
+    foreach ($mockPath in $mockCodex, $mockAgy) {
+        [IO.File]::WriteAllText($mockPath, $mock.ReplaceLineEndings("`n"))
+        [IO.File]::SetUnixFileMode($mockPath, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserExecute)
+    }
+
     # 手写设置文件：各节都写，后面的命令靠它们才能按预期运行
     $settingsDir = Join-Path $env:HOME '.local/share/Video2Subtitle'
     if ($IsMacOS) { $settingsDir = Join-Path $env:HOME 'Library/Application Support/Video2Subtitle' }
@@ -70,6 +107,8 @@ try {
     [ordered]@{
         proxy = @{ mode = 'None'; address = '' }
         projectsRoot = $projects
+        codex = @{ codexPath = $mockCodex; timeoutSeconds = 20 }
+        antigravity = @{ agyPath = $mockAgy; timeoutSeconds = 20 }
         translate = @{ provider = 'OpenRouter'; model = 'google/gemini-4-argon'; thinkingLevel = 'MEDIUM' }
         analyze = @{ provider = 'OpenRouter'; model = 'google/gemini-4-argon'; thinkingLevel = 'MEDIUM' }
         split = @{ provider = 'OpenRouter'; model = 'google/gemini-3.5-flash-lite'; thinkingLevel = 'MINIMAL' }
@@ -79,6 +118,13 @@ try {
 
     $r = Invoke-V2s 'doctor'
     Assert-Check 'doctor 读到手写设置' ($r.Code -eq 0 -and $r.Text.Contains('OR_API：已设置') -and -not $r.Text.Contains('尚未填写')) $r.Text
+
+    $r = Invoke-V2s 'llm', 'models', '--provider', 'codex'
+    Assert-Check 'Codex 模型列表（离线）' ($r.Code -eq 0 -and $r.Text.Contains('gpt-demo')) $r.Text
+    foreach ($route in 'codex:gpt-demo:LOW', 'antigravity:gemini-demo:LOW') {
+        $r = Invoke-V2s 'llm', 'ping', '--route', $route
+        Assert-Check "订阅 CLI 结构化输出（离线） $route" ($r.Code -eq 0 -and $r.Text.Contains('明天见')) $r.Text
+    }
 
     # 6 秒的测试视频：黑屏加正弦音
     $sample = Join-Path $work 'sample.mkv'

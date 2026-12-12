@@ -100,9 +100,10 @@ internal sealed class LlmCallLog(bool saveBodies, ProjectPaths? project)
         LlmBlockedException => Messages.GenerationBlocked,
         _ => PipelineErrors.Classify(ex) switch
         {
-            PipelineFailure.AntigravityModelSelection or PipelineFailure.ClaudeCodeModelSelection => Messages.LlmLogModelSelection,
+            PipelineFailure.AntigravityModelSelection or PipelineFailure.ClaudeCodeModelSelection or PipelineFailure.CodexModelSelection => Messages.LlmLogModelSelection,
             PipelineFailure.AntigravityLogin => Messages.AntigravityLoginRequired,
             PipelineFailure.ClaudeCodeLogin => Messages.ClaudeCodeLoginRequired,
+            PipelineFailure.CodexLogin => Messages.CodexLoginRequired,
             _ => Messages.LlmLogRequestError
         }
     };

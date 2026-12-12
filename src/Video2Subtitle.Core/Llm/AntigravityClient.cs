@@ -16,6 +16,26 @@ namespace Video2Subtitle.Core.Llm;
 
 internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IProcessRunner process) : ILlmClient
 {
+    private const string TranslationAgent = "v2s-translator";
+    private readonly SemaphoreSlim versionGate = new(1);
+    private (string Path, DateTime LastWrite, bool Supported)? version;
+
+    private async Task<bool> UseAgentAsync(string executable, LlmRequest request, CancellationToken ct)
+    {
+        if (!settings.Antigravity.UseTranslationAgent || request.WebSearch ||
+            request.Purpose is not (LlmPurpose.Translate or LlmPurpose.Ping)) return false;
+        await versionGate.WaitAsync(ct);
+        try
+        {
+            var modified = File.GetLastWriteTimeUtc(executable);
+            if (version is { } last && last.Path == executable && last.LastWrite == modified) return last.Supported;
+            bool supported = await AntigravityCli.SupportsTranslationAgentAsync(executable, settings.Proxy, process, ct);
+            version = (executable, modified, supported);
+            return supported;
+        }
+        finally { versionGate.Release(); }
+    }
+
     private const string ToolSettings = """
         {"toolPermission":"strict","permissions":{"deny":["command(*)","write_file(*)","read_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}
         """;
@@ -38,13 +58,14 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
 
         var timer = Stopwatch.StartNew();
         var retry = new LlmRetryPlan(route.Provider, settings.Vertex, cli: (options.MaxAttempts, options.RetryWaitBudgetSeconds));
+        bool useAgent = await UseAgentAsync(executable, request, ct);
         string payload = new JsonObject
         {
-            ["event"] = "user", ["message"] = new JsonObject { ["content"] = Prompt(request.System, request.User, request.WebSearch) }
+            ["event"] = "user", ["message"] = new JsonObject { ["content"] = useAgent ? request.User : Prompt(request.System, request.User, request.WebSearch) }
         }.ToJsonString(LogJson.Options);
         for (int attempt = 1; ; attempt++)
         {
-            var (result, delay) = await RunAttemptAsync(executable, route, request, schema, type, payload, attempt, retry, ct);
+            var (result, delay) = await RunAttemptAsync(executable, route, request, schema, type, payload, useAgent, attempt, retry, ct);
             ct.ThrowIfCancellationRequested();
             if (result != null) return result with { Latency = timer.Elapsed, RetryWait = retry.TotalWait };
             await Task.Delay(delay, ct);
@@ -65,7 +86,7 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
         "[INSTRUCTIONS]\n" + system + "\n\n[INPUT]\n" + user;
 
     private async Task<(LlmResult<T>? Result, TimeSpan Delay)> RunAttemptAsync<T>(string executable, LlmRoute route,
-        LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, string payload, int attempt, LlmRetryPlan retry, CancellationToken ct)
+        LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, string payload, bool useAgent, int attempt, LlmRetryPlan retry, CancellationToken ct)
     {
         using var lease = await LlmRouteLimiter.EnterAsync(route, "", settings.Antigravity.MaxConcurrency, ct);
         var started = DateTimeOffset.UtcNow;
@@ -89,6 +110,17 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             if (route.ThinkingLevel is { } effort) arguments.AddRange(["--effort", effort.ToLowerInvariant()]);
             int seconds = settings.Antigravity.TimeoutSeconds;
             arguments.AddRange(["--disable-slash-commands", "--print-timeout", seconds.ToString(CultureInfo.InvariantCulture) + "s"]);
+            if (useAgent)
+            {
+                // agent 只放本次系统提示，字幕数据仍经 stdin 发送。空工具列表会让 finish 失效。
+                string agentDir = Path.Combine(workspace, ".agents", "agents", TranslationAgent);
+                Directory.CreateDirectory(agentDir);
+                string definition = $"---\nname: {TranslationAgent}\ndescription: Translate subtitle batches\n" +
+                    "mainAgent: true\nsubagent: false\ntools: [finish]\n---\n\n" +
+                    request.System.TrimEnd('\n') + "\n\n" + Preamble.TrimEnd() + "\n";
+                await File.WriteAllTextAsync(Path.Combine(agentDir, "agent.md"), definition, ct);
+                arguments.AddRange(["--agent", TranslationAgent]);
+            }
             var command = AntigravityCli.Request(executable, workspace, arguments, TimeSpan.FromSeconds(seconds + 60), settings.Proxy) with
                 { StandardInput = payload + "\n", OnOutput = output.ReadLine, CollectOutput = false, CancelDrain = TimeSpan.FromSeconds(1) };
             ProcessResult result;
@@ -122,6 +154,8 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
             string response = output.Result.Text("response") ?? "";
             var structured = output.Result.Field("structured_output");
             bool hasStructuredOutput = structured.ValueKind != JsonValueKind.Undefined;
+            if (useAgent && !hasStructuredOutput)
+                throw new InvalidOperationException(Messages.AntigravityAgentNoResult);
             string json = hasStructuredOutput ? structured.GetRawText() : LlmJsonText.Extract(response, schema, last: true);
             T value;
             try { value = LlmHttpClient.Decode(json, type, schema, strict: true, HttpRedactor.Empty); }
@@ -151,7 +185,8 @@ internal sealed class AntigravityClient(AppSettings settings, LlmCallLog log, IP
                 (long)(delay?.TotalMilliseconds ?? 0), null, Billing: LlmCallLog.Subscription, ConversationId: output.ConversationId,
                 ConversationCleanup: cleanup.ToString().ToLowerInvariant(),
                 WebSearch: request.WebSearch ? LlmCallLog.WebSearchOn : null,
-                SearchQueries: request.WebSearch ? output.SearchQueries : null), payload,
+                SearchQueries: request.WebSearch ? output.SearchQueries : null),
+                useAgent && settings.LogLlmBodies ? Prompt(request.System, request.User, false) : payload,
                 output.Result.ValueKind == JsonValueKind.Undefined ? null : output.Result.GetRawText(),
                 HttpRedactor.Empty, request.CallObserver, shortReason, bestEffort: true);
         }

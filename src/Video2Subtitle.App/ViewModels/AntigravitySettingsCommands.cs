@@ -13,6 +13,7 @@ public sealed partial class SettingsViewModel
     public partial double AgyTimeoutSeconds { get; set; } = 900;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AntigravityConcurrencyError))]
     public partial double AgyMaxConcurrency { get; set; } = 2;
+    [ObservableProperty] public partial bool AgyUseTranslationAgent { get; set; } = true;
     [ObservableProperty] public partial bool AgyDeleteConversations { get; set; } = true;
     [ObservableProperty] public partial string AntigravityStatus { get; private set; } = "";
     public string AntigravityTimeoutError => SettingsLimits.AntigravityTimeoutError(AgyTimeoutSeconds);
@@ -34,6 +35,7 @@ public sealed partial class SettingsViewModel
         AgyPath = Optional(AgyPath),
         TimeoutSeconds = AntigravityTimeoutError == "" ? (int)AgyTimeoutSeconds : current.TimeoutSeconds,
         MaxConcurrency = AntigravityConcurrencyError == "" ? (int)AgyMaxConcurrency : current.MaxConcurrency,
+        UseTranslationAgent = AgyUseTranslationAgent,
         DeleteConversations = AgyDeleteConversations
     };
 

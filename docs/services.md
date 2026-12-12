@@ -3,7 +3,7 @@
 Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 
 - **语音识别**：通过 OpenRouter 调用 `microsoft/mai-transcribe-2.5`。
-- **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、任意 OpenAI 兼容端点（DeepSeek、硅基流动、本地 Ollama 等）、Gemini AI Studio 或 Vertex AI，也可以借用本机的 Antigravity CLI 或 Claude Code 用订阅额度，三个用途各选各的。
+- **大模型**：负责断句、全片分析和翻译三件事。可以用 OpenRouter、任意 OpenAI 兼容端点（DeepSeek、硅基流动、本地 Ollama 等）、Gemini AI Studio 或 Vertex AI，也可以借用本机的 Antigravity CLI、Claude Code 或 Codex CLI 用账号额度，三个用途各选各的。
 
 所有设置都在 App 的设置页，保存在 `%LOCALAPPDATA%\Video2Subtitle\settings.json`。Linux 和 macOS 上只有命令行，设置文件的位置和手动修改方法见[命令行](cli.md)「在 Linux 和 macOS 上」。
 
@@ -57,6 +57,7 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 | OpenRouter | `openrouter:web_search`，每次请求最多 8 次 | 服务端返回的费用已含搜索费 |
 | Antigravity | agy 自带的搜索 | 订阅额度；处理的 token 是不搜时的 3–5 倍 |
 | Claude Code | claude 自带的 WebSearch 工具 | 订阅额度 |
+| Codex | 仅全片分析允许 Codex 自带的实时网页搜索 | ChatGPT 账号额度或 credits |
 | OpenAI 兼容端点 | 不支持，照常分析 | — |
 
 查证只在生成全片参考时做一次，翻译和校对不联网。开关和片名都不影响已完成的分析：之前分析过的项目不会因此重跑，想用新方式重做就在项目页对「全片分析」选「从这里重跑」，或在术语页「重新分析全片」。
@@ -140,12 +141,13 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - 先安装 agy，在终端运行一次 `agy` 完成登录。agy 默认装在 `%LOCALAPPDATA%\agy\bin`；不在默认位置时，在卡片里填 `agy.exe` 的路径。
 - 服务商选 Antigravity，模型填 `agy models` 列出的名字，例如 `gemini-4-hydrogen`。思考强度可选 LOW、MEDIUM、HIGH、XHIGH、MAX，或者不发送。
 - 卡片里的「检查」会读取登录状态和剩余额度（每周、每 5 小时两档），不消耗额度。
-- **额度**：agy 自带的 agent 提示和工具定义，每次请求要额外带上约 1.5 万 token，同样计入额度。实测额度消耗见下文。
-- **工具**：请求时禁用 agy 的全部工具（读写文件、命令、网页、MCP），工作目录是一个空的临时目录，只让它按 JSON schema 回答。
+- agy 1.5.29 及以上版本翻译时默认启用精简 [agent](https://antigravity.google/docs/cli/commands/agents/)，只保留交付结构化结果的 `finish` 工具。模型仍收到同一份翻译指令、全片参考和字幕。每批在临时目录生成配置，用完清理。断句、分析和独立校对沿用原有模式。
+- 在 12 句自编日语字幕的小样里，`gemini-4-hydrogen-low` 的平均输入从约 16,736 降到 8,360 token。实际降幅取决于每批字幕和全片参考的长度。
+- 旧版支持 `--settings` 时用原模式，不支持时请更新 CLI。新版如遇精简 agent 无法返回结构化结果，可在「设置 → 大模型 → Antigravity」关闭「精简翻译 agent」后续跑，也可将 `settings.json` 中的 `antigravity.useTranslationAgent` 改为 `false`。程序不会因缺少结构化结果自动切换到原模式重发同一批。
 - **会话**：agy 会为每次请求保存一条约 0.5 MB 的会话记录（含发出去的整集台词），默认用完即删，连同 `~/.gemini/antigravity-cli/brain/` 下对应的目录一起删；可以在卡片里关掉。
 - **网络**：agy 跟随设置页「网络」里当前生效的代理。选「跟随系统」时，agy 沿用环境变量里的代理；选 HTTP 或 SOCKS5 时，代理地址会传给 agy；选「不使用代理」时直连。
 - **超时与并发**：单次请求默认等 900 秒。额度按账号计算，所以不管用了几个模型或强度，整个程序同时最多发 2 个 agy 请求。被限流、额度用尽或网络出错时会退避重试，最多 3 次；仍失败就停在当前批，重新运行会接着翻。
-- **实测**：一集动画（约 500 条，`gemini-4-hydrogen`，MEDIUM，实时翻译）共 20 次请求、约 4 分钟，用掉每周额度约 1.8%、5 小时额度约 8%。实际消耗随套餐和模型变化，可以在卡片里点「检查」查看。
+- 使用原模式实测，一集动画（约 500 条，`gemini-4-hydrogen`，MEDIUM，实时翻译）共 20 次请求、约 4 分钟，用掉每周额度约 1.8%、5 小时额度约 8%。实际消耗随套餐和模型变化，可以在卡片里点「检查」查看。
 - **没装 agy 时**：Video2Subtitle 不负责安装 agy。设置页没检测到 agy 时，服务商列表里的 Antigravity 显示「（未检测到）」且不能选；装好后重新进入设置页即可。命令行或之前已经选了 Antigravity 的，会在发出任何付费请求（包括语音识别）之前报错。
 - **费用**：账目里记为 $0。「每次运行费用上限」不拦截 Antigravity 请求，`--max-cost 0` 也照常发送。
 - **条款**：Antigravity 附加服务条款（2026 年 12 月修订）允许以无头模式运行未修改的 agy，或者从别的程序把它当作工具调用。Video2Subtitle 只启动官方 agy，不读取它的登录凭据。
@@ -170,6 +172,34 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - **费用**：账目里记为 $0。「每次运行费用上限」不拦截 Claude Code 请求，`--max-cost 0` 也照常发送。
 - **条款**：Claude Code 的[法律与合规说明](https://code.claude.com/docs/en/legal-and-compliance)不允许第三方程序提供 Claude 账号登录、经手登录凭据，或者替用户转发订阅额度；同时写明不妨碍用户用自己的订阅登录未修改的 Claude Code。Video2Subtitle 不附带 claude，只启动你自己安装并登录的官方程序，不读取登录凭据。订阅额度按个人的日常使用设计，Anthropic 保留不经通知限制用量的权利，大量处理前请自行斟酌。
 - **限制**：不支持批量翻译；档位只有 Standard。
+
+### Codex（ChatGPT 账号额度）
+
+在本机安装官方 Codex CLI，运行 `codex login` 选择 ChatGPT 登录。用 `codex login status` 确认登录方式。程序只启动本机 CLI，不接收登录凭据。每次请求前检查登录状态，API key 登录和无法识别的登录方式都会停止请求。
+
+```powershell
+v2s llm models --provider codex
+v2s llm ping --route codex:gpt-6.2-astra:LOW
+v2s translate movie.mkv --route codex:gpt-6.2-astra:LOW --realtime
+```
+
+列模型只读取 [Codex App Server](https://developers.openai.com/codex/app-server/) 的模型目录和额度。后两条命令会消耗额度。把示例模型换成账号支持的模型，思考强度可省略。翻译前若需要生成全片参考，仍会使用分析路由。要避免调用其他大模型服务，请分别设置翻译、分析、断句三个路由。语音识别仍使用 OpenRouter。
+
+在「设置 → 大模型」的翻译、全片分析或断句行选择 Codex。下方的 Codex 卡片会列出正在使用它的用途。点「检查」刷新登录状态、模型和额度，再从对应行的「列表」选择模型，或直接填写模型名。思考强度随模型更新。可在卡片里调整程序路径、超时和并发。未检测到 CLI 时，安装后再进入设置页即可。
+
+也可以直接在已有 `settings.json` 中合并以下字段，保留其余设置。
+
+```json
+{
+  "translate": { "provider": "Codex", "model": "gpt-6.2-astra", "thinkingLevel": "LOW" },
+  "codex": { "codexPath": null, "timeoutSeconds": 900, "maxConcurrency": 1, "maxAttempts": 2, "retryWaitBudgetSeconds": 60 }
+}
+```
+
+- `codexPath` 可直接指向可执行文件。留空自动查找 PATH、Windows 用户安装目录及 `~/.local/bin`。Windows 请使用 `codex.exe`，不支持脚本转发。
+- 使用 [codex exec](https://developers.openai.com/codex/noninteractive/) 临时会话，按当前任务替换内置编程指令，传递严格 JSON Schema，在只读沙箱中关闭命令行、插件和常用工具。字幕经 stdin 发送。每个请求独立运行，默认并发 1。短期限流可以退避，明确的额度耗尽、认证失败和中断不会自动重发。
+- 支持实时翻译、全片上下文、重译和校对。云端批量任务仍只支持 Vertex。切换服务不会自动重做已经完成的阶段。
+- **费用上限不拦截 Codex**。账目以订阅请求记 $0，仍可能消耗购买的 credits。额度窗口由账号返回，`llm ping` 会在可用时显示占用和重置时间。详见 [OpenAI 用量说明](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)。
 
 ## 翻译方式
 
@@ -207,11 +237,11 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 **怎么看花了多少**
 - 项目页的「累计费用」是这个视频到目前为止的已知费用，包括语音识别和大模型。
 - 每次大模型调用都记在项目目录的 `llm.jsonl` 里，包括模型、用量、费用和实际档位。
-- 处理过程中，项目页的「运行日志」和命令行都会逐次显示每个请求的用量、费用和耗时，以及限流退避和换区。每个阶段结束前还有一行汇总。Antigravity 和 Claude Code 的请求显示「订阅额度」，账目里仍记 $0；Claude Code 还会显示 5 小时和 7 天额度已用的比例。
+- 处理过程中，项目页的「运行日志」和命令行都会逐次显示每个请求的用量、费用和耗时，以及限流退避和换区。每个阶段结束前还有一行汇总。Antigravity、Claude Code 和 Codex 的请求显示「订阅额度」，账目里仍记 $0；Claude Code 还会显示 5 小时和 7 天额度已用的比例。
 - 写不进 `llm.jsonl`（例如项目目录变成只读）时，日志里会提示一条，但已经完成的请求结果照常使用和缓存，不会因此重新付费。
 
 **怎么控制**
-- **每次运行费用上限**：只算大模型。每次请求前先按预计用量预留额度；超出上限时停在当前阶段，下次可以接着跑。设置里填 0 表示不限。Antigravity 和 Claude Code 请求不受这个上限限制（命令行 `--max-cost 0` 也拦不住），因为它们消耗的是订阅额度而不是钱。
+- **每次运行费用上限**：只算大模型。每次请求前先按预计用量预留额度；超出上限时停在当前阶段，下次可以接着跑。设置里填 0 表示不限。Antigravity、Claude Code 和 Codex 走账号额度，不受此上限限制，包括 `--max-cost 0`。Codex 还可能消耗购买的 credits。
 - **缓存**：已经付过费的识别结果和翻译批次都会缓存。中断后续跑、或者改了与之无关的设置，都不会重复请求。
 - **重跑前提示**：改了模型或参数后重新处理时，会先列出哪些阶段要重新付费，确认后才开始。
 - **只重译选中的**：校对时只重译选中的几条，按项目的翻译模型计费。
@@ -220,7 +250,7 @@ Video2Subtitle 本身不做识别和翻译，这两件事交给云端服务：
 - Gemini（Vertex、AI Studio）：内置单价，写在 `src/Video2Subtitle.Core/Settings/LlmPricing.cs`。
 - OpenRouter：优先用服务端返回的实际费用，没有时按内置单价估算。用自己的上游密钥（BYOK）时，服务端把 OpenRouter 的手续费和上游模型费用分开返回，程序会把两者相加。
 - OpenAI 兼容端点：没有内置单价，见下一节。
-- Antigravity、Claude Code：用订阅额度，记为 $0。
+- Antigravity、Claude Code 和 Codex 记为 $0，账号额度和 credits 以服务商显示为准。
 
 ### 兼容端点的单价
 

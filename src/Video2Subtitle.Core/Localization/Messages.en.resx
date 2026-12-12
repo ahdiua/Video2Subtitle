@@ -1318,7 +1318,7 @@
     <value>Could not determine the system proxy. Check your proxy configuration.</value>
   </data>
   <data name="LlmRouteSyntaxWithAntigravity" xml:space="preserve">
-    <value>openai:&lt;model&gt;[#effort], openrouter:&lt;model&gt;[#effort], antigravity:&lt;model&gt;[:effort], claudecode:&lt;model&gt;[:effort], or provider:model[:level[:tier]]</value>
+    <value>openai:&lt;model&gt;[#effort], openrouter:&lt;model&gt;[#effort], antigravity:&lt;model&gt;[:effort], codex:&lt;model&gt;[:effort], claudecode:&lt;model&gt;[:effort], or provider:model[:level[:tier]]</value>
   </data>
   <data name="AntigravityRouteFormat" xml:space="preserve">
     <value>Use antigravity:&lt;model&gt;[:effort] for an Antigravity route.</value>
@@ -1574,5 +1574,65 @@
   </data>
   <data name="SttUnknownCostRequests" xml:space="preserve">
     <value>, unknown cost for {0} additional requests</value>
+  </data>
+  <data name="CodexRouteFormat" xml:space="preserve">
+    <value>Use codex:&lt;model&gt;[:effort]. Model names cannot contain whitespace or colons.</value>
+  </data>
+  <data name="CodexInvalidEffort" xml:space="preserve">
+    <value>Unsupported Codex reasoning effort. Choose a level supported by the model or omit it.</value>
+  </data>
+  <data name="CodexServiceTierUnsupported" xml:space="preserve">
+    <value>Codex does not support service tiers.</value>
+  </data>
+  <data name="CodexSettingsMustBeObject" xml:space="preserve">
+    <value>Codex settings must be a JSON object.</value>
+  </data>
+  <data name="CodexSettingInvalid" xml:space="preserve">
+    <value>Invalid Codex setting {0}. {1}</value>
+  </data>
+  <data name="CodexNotFound" xml:space="preserve">
+    <value>Install the Codex CLI or specify the path to the codex executable.</value>
+  </data>
+  <data name="CodexScriptUnsupported" xml:space="preserve">
+    <value>Specify the Codex executable directly. Scripts with .cmd, .bat or .ps1 extensions are unsupported.</value>
+  </data>
+  <data name="CodexStartFailed" xml:space="preserve">
+    <value>Could not start Codex CLI. Check the executable path and permissions.</value>
+  </data>
+  <data name="CodexLoginRequired" xml:space="preserve">
+    <value>Run codex login in a terminal and sign in with ChatGPT. API keys are unsupported here.</value>
+  </data>
+  <data name="CodexLoggedIn" xml:space="preserve">
+    <value>Signed in with ChatGPT. Requests use your account allowance and may consume purchased credits.</value>
+  </data>
+  <data name="CodexStatusFailed" xml:space="preserve">
+    <value>Could not verify the Codex sign-in method. Run codex login status.</value>
+  </data>
+  <data name="CodexModelsUnavailable" xml:space="preserve">
+    <value>The model list is unavailable. Enter a model name manually.</value>
+  </data>
+  <data name="CodexQuotaExhausted" xml:space="preserve">
+    <value>Codex usage limit reached. Resume after the limit resets.</value>
+  </data>
+  <data name="CodexRateLimit" xml:space="preserve">
+    <value>Codex is rate limited. Try again later.</value>
+  </data>
+  <data name="CodexModelSelection" xml:space="preserve">
+    <value>The Codex model or reasoning effort is unavailable. Check v2s llm models --provider codex and adjust the effort.</value>
+  </data>
+  <data name="CodexRequestFailed" xml:space="preserve">
+    <value>Codex did not complete the request. Check network access, model availability and the CLI version.</value>
+  </data>
+  <data name="CodexUpdateRequired" xml:space="preserve">
+    <value>This Codex CLI lacks required options. Update it and try again.</value>
+  </data>
+  <data name="CodexToolUnexpected" xml:space="preserve">
+    <value>Codex attempted to use a disabled tool. The request was stopped.</value>
+  </data>
+  <data name="AntigravityUpdateRequired" xml:space="preserve">
+    <value>This agy version lacks --settings and cannot apply tool restrictions. Update the Antigravity CLI.</value>
+  </data>
+  <data name="AntigravityAgentNoResult" xml:space="preserve">
+    <value>The agy translation agent returned no structured result. Check the CLI version or turn off antigravity.useTranslationAgent and resume.</value>
   </data>
 </root>

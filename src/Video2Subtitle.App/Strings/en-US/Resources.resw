@@ -1002,7 +1002,7 @@ Log location: {1}</value>
     <value>chars/sec</value>
   </data>
   <data name="SettingsChecksTheAPIKeyAndServiceAccountWithout.Text" xml:space="preserve">
-    <value>Checks the API key and service account without generating content or incurring charges</value>
+    <value>Checks credentials and local CLIs without generating content</value>
   </data>
   <data name="SettingsConcurrentRequests.Text" xml:space="preserve">
     <value>concurrent requests</value>
@@ -1122,7 +1122,7 @@ Log location: {1}</value>
     <value>List</value>
   </data>
   <data name="SettingsList.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Choose from the endpoint’s model list</value>
+    <value>Choose a model from this provider</value>
   </data>
   <data name="SettingsMakesSeekingMoreResponsiveEmbeddedPlaybackUsesIts.Text" xml:space="preserve">
     <value>Makes seeking more responsive. Embedded playback uses its own mpv configuration.</value>
@@ -1515,7 +1515,7 @@ Log location: {1}</value>
     <value>Check</value>
   </data>
   <data name="SettingsAgyQuotaNote.Text" xml:space="preserve">
-    <value>Uses your Google AI subscription quota, with no per-request charge. Each request also carries about 15,000 tokens of fixed overhead, which counts against the quota</value>
+    <value>Uses your Google AI subscription quota. The cost cap does not apply.</value>
   </data>
   <data name="SettingsAgyTimeoutHint.Text" xml:space="preserve">
     <value>Time limit per request. Too many at once on one account may be rate limited</value>
@@ -1636,5 +1636,44 @@ Log location: {1}</value>
   </data>
   <data name="ClaudeCodeChecking" xml:space="preserve">
     <value>Checking claude sign-in…</value>
+  </data>
+  <data name="Codex" xml:space="preserve">
+    <value>Codex</value>
+  </data>
+  <data name="CodexChecking" xml:space="preserve">
+    <value>Checking Codex sign-in, models and usage limits…</value>
+  </data>
+  <data name="SettingsCodexProgram.Text" xml:space="preserve">
+    <value>Codex executable</value>
+  </data>
+  <data name="SettingsCodexProgramHint.Text" xml:space="preserve">
+    <value>Run codex login in a terminal and sign in with ChatGPT.</value>
+  </data>
+  <data name="SettingsCodexPath.PlaceholderText" xml:space="preserve">
+    <value>Leave blank to find codex automatically</value>
+  </data>
+  <data name="SettingsCodexCheck.Content" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="SettingsCodexQuotaNote.Text" xml:space="preserve">
+    <value>Select Check to refresh models and usage limits. The cost cap does not apply to Codex.</value>
+  </data>
+  <data name="SettingsCodexTimeoutHint.Text" xml:space="preserve">
+    <value>Start with one request at a time to reduce rate limiting.</value>
+  </data>
+  <data name="SettingsAgyTranslationAgent.Text" xml:space="preserve">
+    <value>Compact translation agent</value>
+  </data>
+  <data name="SettingsAgyTranslationAgentHint.Text" xml:space="preserve">
+    <value>Keeps only the tool needed to return translations, reducing input tokens per batch. Requires agy 1.5.29 or later.</value>
+  </data>
+  <data name="SettingsCheckCodexForModels" xml:space="preserve">
+    <value>Select Check in the Codex card below to load available models.</value>
+  </data>
+  <data name="SettingsCodexTimeout.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Codex request timeout in seconds</value>
+  </data>
+  <data name="SettingsCodexConcurrency.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Maximum concurrent Codex requests</value>
   </data>
 </root>

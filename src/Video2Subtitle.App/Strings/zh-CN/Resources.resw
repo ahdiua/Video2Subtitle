@@ -1002,7 +1002,7 @@
     <value>字/秒</value>
   </data>
   <data name="SettingsChecksTheAPIKeyAndServiceAccountWithout.Text" xml:space="preserve">
-    <value>只检查密钥和服务账号能否使用，不发生成请求，不产生费用</value>
+    <value>检查密钥、服务账号和本机 CLI，不发生成请求</value>
   </data>
   <data name="SettingsConcurrentRequests.Text" xml:space="preserve">
     <value>个并发</value>
@@ -1122,7 +1122,7 @@
     <value>列表</value>
   </data>
   <data name="SettingsList.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>从端点的模型列表里选</value>
+    <value>从当前服务商的模型列表中选择</value>
   </data>
   <data name="SettingsMakesSeekingMoreResponsiveEmbeddedPlaybackUsesIts.Text" xml:space="preserve">
     <value>跳转更跟手。内嵌播放不读你的 mpv 配置，不受影响</value>
@@ -1515,7 +1515,7 @@
     <value>检查</value>
   </data>
   <data name="SettingsAgyQuotaNote.Text" xml:space="preserve">
-    <value>用的是 Google AI 订阅额度，不按次计费。每次请求另带约 1.5 万 token 的固定开销，同样计入额度</value>
+    <value>使用 Google AI 订阅额度，不受每次运行费用上限限制。</value>
   </data>
   <data name="SettingsAgyTimeoutHint.Text" xml:space="preserve">
     <value>单次请求的时限；同一账号同时开太多容易被限流</value>
@@ -1636,5 +1636,44 @@
   </data>
   <data name="ClaudeCodeChecking" xml:space="preserve">
     <value>正在检查 claude 的登录状态…</value>
+  </data>
+  <data name="Codex" xml:space="preserve">
+    <value>Codex</value>
+  </data>
+  <data name="CodexChecking" xml:space="preserve">
+    <value>正在检查 Codex 登录、模型和额度…</value>
+  </data>
+  <data name="SettingsCodexProgram.Text" xml:space="preserve">
+    <value>Codex 程序</value>
+  </data>
+  <data name="SettingsCodexProgramHint.Text" xml:space="preserve">
+    <value>在终端运行 codex login，用 ChatGPT 账号登录。</value>
+  </data>
+  <data name="SettingsCodexPath.PlaceholderText" xml:space="preserve">
+    <value>留空自动查找 codex</value>
+  </data>
+  <data name="SettingsCodexCheck.Content" xml:space="preserve">
+    <value>检查</value>
+  </data>
+  <data name="SettingsCodexQuotaNote.Text" xml:space="preserve">
+    <value>点「检查」可刷新模型列表和额度。每次运行费用上限不限制 Codex。</value>
+  </data>
+  <data name="SettingsCodexTimeoutHint.Text" xml:space="preserve">
+    <value>建议从 1 个并发请求开始，减少账号限流。</value>
+  </data>
+  <data name="SettingsAgyTranslationAgent.Text" xml:space="preserve">
+    <value>精简翻译 agent</value>
+  </data>
+  <data name="SettingsAgyTranslationAgentHint.Text" xml:space="preserve">
+    <value>翻译时只保留提交结果所需的工具，减少每批输入。需要 agy 1.5.29 或更高版本。</value>
+  </data>
+  <data name="SettingsCheckCodexForModels" xml:space="preserve">
+    <value>请先在下方的 Codex 卡片中点「检查」获取模型列表。</value>
+  </data>
+  <data name="SettingsCodexTimeout.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Codex 单次请求超时（秒）</value>
+  </data>
+  <data name="SettingsCodexConcurrency.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Codex 最大并发请求数</value>
   </data>
 </root>

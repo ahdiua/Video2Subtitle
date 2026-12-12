@@ -85,6 +85,31 @@ editor.NextIssueCommand.Execute(null);
 Check(editor.SelectedCue?.Id == 2, "SourceOnlyNextIssue");
 ChangeLayout(SubtitleLayout.TranslationAbove);
 Check(editor.Cues.Count == 2, "RestoreBilingualIssues");
+
+var row = new LlmRouteRow { Purpose = "Translate", Description = "test", ProviderIndex = 6 };
+Check(row.IsCodex && row.CodexName == "Codex" && row.Model == CodexSettings.DefaultModel, "CodexRoute");
+row.ThinkingIndex = Array.IndexOf(row.ThinkingLevels, "LOW");
+var initialLevels = row.ThinkingLevels;
+row.ThinkingIndex = -1;
+Check(ReferenceEquals(initialLevels, row.ThinkingLevels) && row.ThinkingLevels[row.ThinkingIndex] == "LOW", "CodexIgnoreTransientDeselection");
+var setModels = typeof(LlmRouteRow).GetMethod("SetCodexModels", flags)!;
+setModels.Invoke(row, [new CodexModel[] { new(CodexSettings.DefaultModel, ["LOW", "HIGH"]) }]);
+Check(row.ModelCandidates.Single() == CodexSettings.DefaultModel && row.ThinkingIndex == 0 && row.ThinkingLevels.Length == 3, "CodexCatalog");
+row.ProviderIndex = 5;
+Check(!row.IsCodex && row.Model == ClaudeCodeSettings.DefaultModel && row.ThinkingLevels[row.ThinkingIndex] == "LOW", "CodexToClaude");
+row.ProviderIndex = 6;
+Check(row.IsCodex && row.Model == CodexSettings.DefaultModel && row.ThinkingLevels[row.ThinkingIndex] == "LOW", "RestoreCodex");
+var preferences = new SettingsViewModel();
+preferences.Routes.Add(row);
+Check(preferences.CodexUse.IsUsed && row.ShowModelList && !row.IsOpenAiCompatible, "CodexShowsCardAndListWithoutPrices");
+setModels.Invoke(row, [new CodexModel[] { new(CodexSettings.DefaultModel, ["LOW", "HIGH"]), new("gpt-test", ["MEDIUM", "HIGH"]) }]);
+row.Model = "gpt-test";
+Check(row.ThinkingIndex == 2 && row.ThinkingLevels[0] == "MEDIUM", "CodexOmitsUnsupportedEffort");
+row.ThinkingIndex = 1;
+row.ProviderIndex = 0;
+Check(!preferences.CodexUse.IsUsed && !row.ShowModelList, "HideInactiveCodexCard");
+row.ProviderIndex = 6;
+Check(row.Model == "gpt-test" && row.ThinkingLevels[row.ThinkingIndex] == "HIGH", "RestoreCodexDraftAndEffort");
 '@ | Out-File -LiteralPath (Join-Path $work 'Program.cs') -Encoding utf8NoBOM
     $bin = Join-Path $work 'bin'
     & dotnet build $project "-p:AppDirectory=$folder" -o $bin -nologo -v:q

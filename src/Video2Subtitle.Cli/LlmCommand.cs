@@ -16,7 +16,7 @@ internal static class LlmCommand
         var route = new Option<string>("--route") { DefaultValueFactory = _ => "translate",
             Description = "translate、analyze、split 或 " + LlmRoute.Syntax };
         var provider = new Option<string?>("--provider");
-        provider.AcceptOnlyFromAmong("vertex", "openrouter", "aistudio", "openai", "antigravity", "claudecode");
+        provider.AcceptOnlyFromAmong("vertex", "openrouter", "aistudio", "openai", "antigravity", "claudecode", "codex");
         var model = new Option<string?>("--model");
         var thinking = new Option<string?>("--thinking");
         var location = new Option<string?>("--location") { Description = "固定本次 Vertex 请求的区域，关闭本次换区" };
@@ -40,7 +40,12 @@ internal static class LlmCommand
                     if (target == LlmProvider.OpenRouter && id.StartsWith("gemini-", StringComparison.Ordinal)) id = "google/" + id;
                     if (target is LlmProvider.AiStudio or LlmProvider.Vertex && id.StartsWith("google/gemini-", StringComparison.Ordinal)) id = id[7..];
                     selected = target.UsesSubscription() && selected.Provider != target
-                        ? new(target, target == LlmProvider.ClaudeCode ? ClaudeCodeSettings.DefaultModel : AntigravitySettings.DefaultModel)
+                        ? new(target, target switch
+                        {
+                            LlmProvider.Codex => CodexSettings.DefaultModel,
+                            LlmProvider.ClaudeCode => ClaudeCodeSettings.DefaultModel,
+                            _ => AntigravitySettings.DefaultModel
+                        }, target == LlmProvider.Codex ? "LOW" : null)
                         : selected with { Provider = target, Model = id };
                 }
                 selected = selected with { Model = args.GetValue(model) ?? selected.Model,
@@ -90,6 +95,8 @@ internal static class LlmCommand
                     Print($"实际模型 {result.Model}，使用订阅额度，会话{cleanup}");
                     Print((await SettingsChecks.AntigravityUsageAsync(settings, ct)).Message);
                 }
+                if (selected.Provider == LlmProvider.Codex)
+                    Print((await SettingsChecks.CodexStatusAsync(settings, ct)).Message);
                 if (selected.Provider == LlmProvider.ClaudeCode)
                 {
                     Print($"实际模型 {result.Model}，使用 Claude 订阅额度");
@@ -105,11 +112,22 @@ internal static class LlmCommand
             }
         });
         var modelsProvider = new Option<string>("--provider") { DefaultValueFactory = _ => "openai" };
-        modelsProvider.AcceptOnlyFromAmong("openai", "antigravity", "claudecode");
-        var models = new Command("models", "获取 OpenAI 兼容端点、Antigravity 或 Claude Code 的模型列表") { modelsProvider };
+        modelsProvider.AcceptOnlyFromAmong("openai", "antigravity", "claudecode", "codex");
+        var models = new Command("models", "获取 OpenAI 兼容端点、Antigravity、Claude Code 或 Codex 的模型列表") { modelsProvider };
         models.SetAction(async (args, ct) =>
         {
             var settings = await (store?.LoadAsync(ct) ?? CliSettings.LoadAsync(ct));
+            if (args.GetValue(modelsProvider) == "codex")
+            {
+                var status = await SettingsChecks.CodexStatusAsync(settings, ct);
+                if (status.Models.Length == 0)
+                {
+                    args.InvocationConfiguration.Error.WriteLine(status.Message);
+                    return 1;
+                }
+                foreach (var item in status.Models) args.InvocationConfiguration.Output.WriteLine(item.Id);
+                return 0;
+            }
             var result = args.GetValue(modelsProvider) switch
             {
                 "antigravity" => await SettingsChecks.AntigravityModelsAsync(settings, ct),

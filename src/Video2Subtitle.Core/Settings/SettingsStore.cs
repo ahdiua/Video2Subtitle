@@ -61,6 +61,8 @@ public sealed class SettingsStore(string? filePath = null)
             FillMissing(antigravity, defaults["antigravity"]!.AsObject());
             if (root["claudeCode"] is not JsonObject claudeCode) throw new JsonException(Messages.ClaudeCodeSettingsMustBeObject);
             FillMissing(claudeCode, defaults["claudeCode"]!.AsObject());
+            if (root["codex"] is not JsonObject codex) throw new JsonException(Messages.CodexSettingsMustBeObject);
+            FillMissing(codex, defaults["codex"]!.AsObject());
             if (root["llmPricing"] is JsonObject prices)
                 foreach (var (_, value) in prices)
                     if (value is JsonObject price)
@@ -88,7 +90,9 @@ public sealed class SettingsStore(string? filePath = null)
         bool antigravity = SettingsChecks.UsesAntigravity(settings), claudeCode = SettingsChecks.UsesClaudeCode(settings);
         if (antigravity) SettingsLimits.ValidateAntigravity(settings.Antigravity);
         if (claudeCode) SettingsLimits.ValidateClaudeCode(settings.ClaudeCode);
-        if (antigravity || claudeCode) settings = ApplyCliRoutes(settings);
+        bool codex = SettingsChecks.UsesCodex(settings);
+        if (codex) SettingsLimits.ValidateCodex(settings.Codex);
+        if (antigravity || claudeCode || codex) settings = ApplyCliRoutes(settings);
         settings.OpenAiCompatible.Validate(settings.Translate.Provider == LlmProvider.OpenAiCompatible ||
             settings.Analyze.Provider == LlmProvider.OpenAiCompatible || settings.Split.Provider == LlmProvider.OpenAiCompatible);
         return AtomicJson.WriteAsync(FilePath, settings, V2sJsonContext.Default.AppSettings, ct);

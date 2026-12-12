@@ -156,6 +156,12 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
   - 预览字幕由 `PreviewSubtitles` 用导出时的同一套参数渲染。
 - **弹层与视频**：内嵌视频是一个原生子窗口，会盖住 XAML 内容。因此提示框和弹层如果与画面重叠，`VideoHost` 会暂时隐藏画面。靠近画面的控件，要把提示框放在远离画面的一侧。
 
+## 订阅 CLI 检查
+
+`./scripts/dev/Measure-TranslationCli.ps1` 默认只验证自编样本、配置和用量统计。显式指定 `-Live -Case codex-base,codex-system` 或 `-Live -Case agy-base,agy-finish` 才会发送真实请求，消耗账号额度。每组只发一批，结果保存在本地 `artifacts/translation-cli/`。比较时同时检查 `native`、`checks.ids`、术语和纠错，进程退出成功不代表译文可用。
+
+非 Windows 发布包检查使用临时模拟程序，覆盖 Codex 的双向 stdio 模型目录、严格 JSON 输出和 agy 的翻译 agent，不调用真实模型。
+
 ## 界面自查脚本
 
 `scripts/dev/` 里的脚本用来在不碰鼠标键盘的情况下检查界面：
@@ -166,7 +172,7 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
 | `Capture-Window.ps1` | 用 PrintWindow 截取指定进程的窗口，窗口被遮挡也能截到 |
 | `Invoke-AppUi.ps1` | 通过 UI Automation 列出、点击控件，填写文本，选择表格行 |
 | `Invoke-AppButton.ps1` | 按名字点击按钮 |
-| `Test-EditorReviewDisplay.ps1` | Windows 上先构建 Debug x64，再运行此脚本。在临时目录中使用 App 的运行时和资源检查时间码、分析模型、仅原文筛选和 F8，无需打开窗口 |
+| `Test-EditorReviewDisplay.ps1` | Windows 上先构建 Debug x64，再运行此脚本。在临时目录中使用 App 的运行时和资源检查时间码、分析模型、仅原文筛选、F8、Codex 路由及思考强度切换，无需打开窗口 |
 | `Build-AppIcon.ps1` | 生成应用图标 |
 
 App 启动时会读取这些开发用的环境变量：

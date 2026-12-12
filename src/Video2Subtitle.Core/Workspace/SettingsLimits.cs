@@ -26,6 +26,9 @@ public sealed record SettingsLimits(double SourceSoftLimit, double SourceHardLim
     internal static void ValidateAntigravity(AntigravitySettings settings) => ValidateCli(Messages.AntigravitySettingInvalid,
         settings.TimeoutSeconds, settings.MaxConcurrency, settings.MaxAttempts, settings.RetryWaitBudgetSeconds);
 
+    internal static void ValidateCodex(CodexSettings settings) => ValidateCli(Messages.CodexSettingInvalid,
+        settings.TimeoutSeconds, settings.MaxConcurrency, settings.MaxAttempts, settings.RetryWaitBudgetSeconds);
+
     internal static void ValidateClaudeCode(ClaudeCodeSettings settings) => ValidateCli(Messages.ClaudeCodeSettingInvalid,
         settings.TimeoutSeconds, settings.MaxConcurrency, settings.MaxAttempts, settings.RetryWaitBudgetSeconds);
 

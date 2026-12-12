@@ -79,7 +79,7 @@
                     <TextBlock Text="{x:Bind Purpose, Mode=OneTime}" Style="{StaticResource RowLabelStyle}" />
                     <TextBlock Text="{x:Bind Description, Mode=OneTime}" Style="{StaticResource RowHintStyle}" />
                 </StackPanel>
-                <!-- 选项顺序与 SettingsViewModel.ProviderOrder 一致。agy、claude 本机没装时这一项灰掉、不能选 -->
+                <!-- 选项顺序与 SettingsViewModel.ProviderOrder 一致。未检测到的本机 CLI 禁止新选，保留已有选择。 -->
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectedIndex="{x:Bind ProviderIndex, Mode=TwoWay}">
                     <ComboBoxItem Content="{x:Bind Providers[0], Mode=OneTime}" />
                     <ComboBoxItem Content="{x:Bind Providers[1], Mode=OneTime}" />
@@ -87,8 +87,9 @@
                     <ComboBoxItem Content="{x:Bind Providers[3], Mode=OneTime}" />
                     <ComboBoxItem Content="{x:Bind AntigravityName, Mode=OneWay}" IsEnabled="{x:Bind AntigravityAvailable, Mode=OneWay}" />
                     <ComboBoxItem Content="{x:Bind ClaudeCodeName, Mode=OneWay}" IsEnabled="{x:Bind ClaudeCodeAvailable, Mode=OneWay}" />
+                    <ComboBoxItem Content="{x:Bind CodexName, Mode=OneWay}" IsEnabled="{x:Bind CodexAvailable, Mode=OneWay}" />
                 </ComboBox>
-                <!-- 模型名一律手填。OpenAI 兼容另有「列表」按钮，从端点的模型列表里选。
+                <!-- 模型名可以手填，OpenAI 兼容端点和 Codex 还可从当前服务的列表选择。
                      不用可编辑 ComboBox：ItemsSource 变化会把 Text 清空并经双向绑定写回 Model -->
                 <Grid Grid.Column="2" VerticalAlignment="Center" ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
@@ -99,13 +100,10 @@
                     <DropDownButton x:Uid="SettingsList"
                         Grid.Column="1"
                         Padding="10,5"
-                        Visibility="{x:Bind app:Ui.Show(IsOpenAiCompatible), Mode=OneWay}">
-                        <DropDownButton.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="ModelList_Opening" />
-                        </DropDownButton.Flyout>
-                    </DropDownButton>
+                        Tag="{x:Bind}" Loaded="ModelList_Loaded"
+                        Visibility="{x:Bind app:Ui.Show(ShowModelList), Mode=OneWay}" />
                 </Grid>
-                <!-- Antigravity、Claude Code 的强度档与 Gemini 不同（LOW…MAX），切换服务商时选项随之更换 -->
+                <!-- 强度档随服务商切换，Codex 的可用档位还会随模型变化。 -->
                 <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{x:Bind ThinkingLevels, Mode=OneWay}" SelectedIndex="{x:Bind ThinkingIndex, Mode=TwoWay}" />
                 <!-- 档位只有 AI Studio 能选，其他服务商固定为标准 -->
                 <ComboBox x:Uid="SettingsFlexCostsLessButMayTakeMinutesPer"
@@ -484,6 +482,20 @@
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top" IsOn="{x:Bind ViewModel.AgyDeleteConversations, Mode=TwoWay}" />
                             </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Name="AgyTranslationAgentLabel" x:Uid="SettingsAgyTranslationAgent" Style="{StaticResource RowLabelStyle}" TextWrapping="Wrap" />
+                                    <TextBlock x:Uid="SettingsAgyTranslationAgentHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Uid="SettingsOn" Grid.Column="1" VerticalAlignment="Top"
+                                    AutomationProperties.AutomationId="AgyUseTranslationAgent"
+                                    AutomationProperties.LabeledBy="{x:Bind AgyTranslationAgentLabel, Mode=OneTime}"
+                                    IsOn="{x:Bind ViewModel.AgyUseTranslationAgent, Mode=TwoWay}" />
+                            </Grid>
                         </StackPanel>
                     </Border>
 
@@ -533,6 +545,63 @@
                                     </StackPanel>
                                     <TextBlock Text="{x:Bind ViewModel.ClaudeCodeTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.ClaudeCodeTimeoutError), Mode=OneWay}" />
                                     <TextBlock Text="{x:Bind ViewModel.ClaudeCodeConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.ClaudeCodeConcurrencyError), Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Codex：检查登录、模型列表和额度，不在设置页发起生成请求。 -->
+                    <Border Style="{StaticResource ProviderCardStyle}" Visibility="{x:Bind ViewModel.CodexUse.IsUsed, Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Spacing="22">
+                            <ContentPresenter Content="{x:Bind ViewModel.CodexUse, Mode=OneTime}" ContentTemplate="{StaticResource ProviderHeaderTemplate}" Margin="0,0,0,-4" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Name="CodexProgramLabel" x:Uid="SettingsCodexProgram" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsCodexProgramHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Uid="SettingsCodexPath" FontFamily="{StaticResource V2sMonoFont}" FontSize="13"
+                                            AutomationProperties.AutomationId="CodexPath" AutomationProperties.LabeledBy="{x:Bind CodexProgramLabel, Mode=OneTime}"
+                                            Text="{x:Bind ViewModel.CodexPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button x:Uid="SettingsCodexCheck" Grid.Column="1" AutomationProperties.AutomationId="CheckCodex"
+                                            Command="{x:Bind ViewModel.CheckCodexCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind ViewModel.CodexStatus, Mode=OneWay}" Style="{StaticResource StatusStyle}" TextWrapping="Wrap"
+                                        AutomationProperties.AutomationId="CodexStatus" Visibility="{x:Bind app:Ui.ShowText(ViewModel.CodexStatus), Mode=OneWay}" />
+                                    <TextBlock x:Uid="SettingsCodexQuotaNote" Style="{StaticResource RowHintStyle}" Margin="0" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource LabelColumn}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Uid="SettingsTimeoutAndConcurrency" Style="{StaticResource RowLabelStyle}" />
+                                    <TextBlock x:Uid="SettingsCodexTimeoutHint" Style="{StaticResource RowHintStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <NumberBox x:Uid="SettingsCodexTimeout" AutomationProperties.AutomationId="CodexTimeoutSeconds"
+                                            Width="140" Minimum="1" Maximum="86400" SmallChange="60" LargeChange="300"
+                                            Value="{x:Bind ViewModel.CodexTimeoutSeconds, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsSec" Style="{StaticResource UnitStyle}" />
+                                        <NumberBox x:Uid="SettingsCodexConcurrency" AutomationProperties.AutomationId="CodexMaxConcurrency"
+                                            Minimum="1" Maximum="64" Value="{x:Bind ViewModel.CodexMaxConcurrency, Mode=TwoWay}" />
+                                        <TextBlock x:Uid="SettingsConcurrentRequests" Style="{StaticResource UnitStyle}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind ViewModel.CodexTimeoutError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.CodexTimeoutError), Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.CodexConcurrencyError, Mode=OneWay}" Style="{StaticResource ErrorStyle}" Visibility="{x:Bind app:Ui.ShowText(ViewModel.CodexConcurrencyError), Mode=OneWay}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>

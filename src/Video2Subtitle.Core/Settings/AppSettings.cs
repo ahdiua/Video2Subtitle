@@ -2,12 +2,12 @@ using System.Text.Json.Serialization;
 
 namespace Video2Subtitle.Core.Settings;
 
-public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible, Antigravity, ClaudeCode }
+public enum LlmProvider { Vertex, OpenRouter, AiStudio, OpenAiCompatible, Antigravity, ClaudeCode, Codex }
 
 public static class LlmProviders
 {
     /// <summary>调用本机官方 CLI、用订阅额度的后端：不按次计费，不受费用上限约束。</summary>
-    public static bool UsesSubscription(this LlmProvider provider) => provider is LlmProvider.Antigravity or LlmProvider.ClaudeCode;
+    public static bool UsesSubscription(this LlmProvider provider) => provider is LlmProvider.Antigravity or LlmProvider.ClaudeCode or LlmProvider.Codex;
 }
 public enum ServiceTier { Standard, Flex, Priority }
 public enum TranslationMode { Realtime, Batch, FullContext }
@@ -51,13 +51,29 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
             throw new ArgumentException(UiCulture.Format(Messages.IsAvailableOnlyWithAIStudio, ServiceTier));
     }
 
-    /// <summary>核对 agy、claude 这类订阅 CLI 路由：模型名不含冒号，强度为 LOW…MAX 或省略，并统一为大写。其他服务商原样返回。</summary>
+    private static string CliFormat(LlmProvider provider) => provider switch
+    {
+        LlmProvider.Codex => Messages.CodexRouteFormat,
+        LlmProvider.ClaudeCode => Messages.ClaudeCodeRouteFormat,
+        _ => Messages.AntigravityRouteFormat
+    };
+
+    /// <summary>订阅 CLI 的强度统一为大写。Codex 的可用档位还取决于具体模型。</summary>
     public LlmRoute ValidateCliRoute()
     {
         if (!Provider.UsesSubscription()) return this;
         bool claude = Provider == LlmProvider.ClaudeCode;
         ValidateServiceTier();
-        if (string.IsNullOrWhiteSpace(Model)) throw new ArgumentException(claude ? Messages.ClaudeCodeRouteFormat : Messages.AntigravityRouteFormat);
+        if (string.IsNullOrWhiteSpace(Model)) throw new ArgumentException(CliFormat(Provider));
+        if (Provider == LlmProvider.Codex)
+        {
+            if (Model.StartsWith('-') || Model.Contains(':') || Model.Any(char.IsWhiteSpace) || Model.Any(char.IsControl))
+                throw new ArgumentException(Messages.CodexRouteFormat);
+            if (ThinkingLevel == null) return this;
+            string level = ThinkingLevel.ToUpperInvariant();
+            if (!CodexSettings.Efforts.Contains(level)) throw new ArgumentException(Messages.CodexInvalidEffort);
+            return level == ThinkingLevel ? this : this with { ThinkingLevel = level };
+        }
         if (Model.Contains(':'))
             throw new ArgumentException(claude ? Messages.ClaudeCodeModelCannotContainColon : Messages.AntigravityModelCannotContainColon);
         if (ThinkingLevel == null) return this;
@@ -96,15 +112,20 @@ public sealed record LlmRoute(LlmProvider Provider, string Model, string? Thinki
         {
             "antigravity" => LlmProvider.Antigravity,
             "claudecode" => LlmProvider.ClaudeCode,
+            "codex" => LlmProvider.Codex,
             _ => null
         };
         if (cli is { } subscription)
         {
-            bool claude = subscription == LlmProvider.ClaudeCode;
             if (parts.Length == 4)
-                throw new ArgumentException(claude ? Messages.ClaudeCodeServiceTierUnsupported : Messages.AntigravityServiceTierUnsupported);
+                throw new ArgumentException(subscription switch
+                {
+                    LlmProvider.Codex => Messages.CodexServiceTierUnsupported,
+                    LlmProvider.ClaudeCode => Messages.ClaudeCodeServiceTierUnsupported,
+                    _ => Messages.AntigravityServiceTierUnsupported
+                });
             if (parts.Length is < 2 or > 3 || (requireLevel && parts.Length < 3) || parts.Skip(1).Any(string.IsNullOrWhiteSpace))
-                throw new ArgumentException(claude ? Messages.ClaudeCodeRouteFormat : Messages.AntigravityRouteFormat);
+                throw new ArgumentException(CliFormat(subscription));
             return new LlmRoute(subscription, parts[1], parts.ElementAtOrDefault(2)).ValidateCliRoute();
         }
         bool omittedEffort = !requireLevel && parts.Length == 4 && parts[2].Length == 0 &&
@@ -196,6 +217,7 @@ public sealed record AppSettings
     public OpenAiEndpointSettings OpenAiCompatible { get; init; } = new();
     public AntigravitySettings Antigravity { get; init; } = new();
     public ClaudeCodeSettings ClaudeCode { get; init; } = new();
+    public CodexSettings Codex { get; init; } = new();
     public Dictionary<string, LlmPricing> LlmPricing { get; init; } = Settings.LlmPricing.Defaults();
     public bool LogLlmBodies { get; init; } = true;
     public int LlmMaxConcurrency { get; init; } = 4;
@@ -223,6 +245,18 @@ public sealed record AntigravitySettings
     public int MaxAttempts { get; init; } = 3;
     public int RetryWaitBudgetSeconds { get; init; } = 300;
     public bool DeleteConversations { get; init; } = true;
+    public bool UseTranslationAgent { get; init; } = true;
+}
+
+public sealed record CodexSettings
+{
+    public const string DefaultModel = "gpt-6.2-astra";
+    public static IReadOnlyList<string> Efforts { get; } = ["NONE", "MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH", "MAX", "ULTRA"];
+    public string? CodexPath { get; init; }
+    public int TimeoutSeconds { get; init; } = 900;
+    public int MaxConcurrency { get; init; } = 1;
+    public int MaxAttempts { get; init; } = 2;
+    public int RetryWaitBudgetSeconds { get; init; } = 60;
 }
 
 /// <summary>本机官方 Claude Code（claude）的无头模式，只用 Claude 订阅额度。</summary>

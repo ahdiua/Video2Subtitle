@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Video2Subtitle.App.ViewModels;
 
 namespace Video2Subtitle.App.Views;
@@ -17,7 +18,7 @@ public sealed partial class SettingsPage : Page
         Loaded += (_, _) =>
         {
             SelectIndex(0);
-            // 用户可能在 App 运行期间装好了 agy 或 claude
+            // 用户可能在 App 运行期间装好了订阅 CLI
             ViewModel.RefreshCliAvailability();
             // 开发期：V2S_DEMO=batch 预选批量翻译；V2S_SECTION 跳到指定分节，便于截图自查
             if (Environment.GetEnvironmentVariable("V2S_DEMO") == "batch")
@@ -50,27 +51,30 @@ public sealed partial class SettingsPage : Page
     private void OpenAiPreset_Click(object sender, RoutedEventArgs e) =>
         ViewModel.FillOpenAiPresetCommand.Execute((sender as FrameworkElement)?.Tag as Video2Subtitle.Core.Settings.EndpointPreset);
 
-    // 「列表」菜单：每次打开时按该行当前的候选现生成
-    private void ModelList_Opening(object? sender, object e)
+    // DataTemplate 直接绑定路由行。弹出菜单打开时，Target 的 DataContext 可能为空。
+    private void ModelList_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyout flyout)
+        if (sender is not DropDownButton { Tag: LlmRouteRow row } button) return;
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Opening += (source, _) =>
         {
-            return;
-        }
+            if (source is MenuFlyout menu) FillModelList(menu, row);
+        };
+        button.Flyout = flyout;
+    }
 
+    private static void FillModelList(MenuFlyout flyout, LlmRouteRow row)
+    {
         flyout.Items.Clear();
-        if ((flyout.Target as FrameworkElement)?.DataContext is not LlmRouteRow row)
+        var models = row.ModelCandidates;
+        if (models.Length == 0)
         {
+            string hint = row.IsCodex ? AppText.Get("SettingsCheckCodexForModels") : AppText.Get("NoModelsAvailableSelectFetchModelListBelow");
+            flyout.Items.Add(new MenuFlyoutItem { Text = hint, IsEnabled = false });
             return;
         }
 
-        if (row.ModelCandidates.Length == 0)
-        {
-            flyout.Items.Add(new MenuFlyoutItem { Text = AppText.Get("NoModelsAvailableSelectFetchModelListBelow"), IsEnabled = false });
-            return;
-        }
-
-        foreach (string model in row.ModelCandidates)
+        foreach (string model in models)
         {
             var item = new MenuFlyoutItem { Text = model };
             item.Click += (_, _) => row.Model = model;

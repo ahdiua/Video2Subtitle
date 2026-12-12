@@ -34,7 +34,7 @@ public sealed class AntigravityTests : IDisposable
     {
         string executable = Path.Combine(directory.FullName, "agy.exe");
         File.WriteAllBytes(executable, []);
-        settings = new() { Antigravity = new() { AgyPath = executable } };
+        settings = new() { Antigravity = new() { AgyPath = executable, UseTranslationAgent = false } };
     }
 
     public void Dispose() => directory.Delete(recursive: true);
@@ -69,6 +69,65 @@ public sealed class AntigravityTests : IDisposable
         var request = new LlmRequest(route ?? Route, "请翻译字幕。", "1. 月が出た。\n次の行。", 24, LlmPurpose.Translate, "run/translate/0")
             { Budget = budget, CallObserver = observer };
         return client.GenerateJsonAsync(request, LlmSchema.TranslationItems, LlmTestJson.Default.JsonElement, ct ?? Ct);
+    }
+
+    [Theory]
+    [InlineData("1.5.29", true)]
+    [InlineData("1.6.0", true)]
+    [InlineData("1.5.28", false)]
+    [InlineData("unknown", false)]
+    public async Task TranslationAgentUsesOnlyFinishAndKeepsLegacyModeForOlderVersions(string version, bool optimized)
+    {
+        string? workspace = null;
+        var fake = new FakeProcess(request =>
+        {
+            if (request.ArgumentList[0] == "--version") return new(0, version + "\n", "");
+            if (request.ArgumentList[0] == "--help") return new(0, "--settings --agent", "");
+            if (request.ArgumentList[0] == "conversations") return new(0, "Deleted 1 conversation(s).", "");
+            workspace = request.WorkingDirectory!;
+            var args = request.ArgumentList;
+            Assert.Contains("--settings", args);
+            Assert.Contains("--json-schema", args);
+            Assert.Equal(optimized, args.Contains("--agent"));
+            using var message = JsonDocument.Parse(request.StandardInput!);
+            var content = message.RootElement.GetProperty("message").GetProperty("content").GetString();
+            if (optimized)
+            {
+                Assert.Equal("v2s-translator", args[^1]);
+                string file = Path.Combine(workspace, ".agents", "agents", args[^1], "agent.md");
+                string agent = File.ReadAllText(file);
+                Assert.Contains("tools: [finish]", agent);
+                Assert.Contains("subagent: false", agent);
+                Assert.Contains("请翻译字幕。", agent);
+                Assert.DoesNotContain("月が出た", agent);
+                Assert.Equal("1. 月が出た。\n次の行。", content);
+            }
+            else Assert.StartsWith(AntigravityClient.Preamble, content);
+            return Success();
+        });
+        var config = settings with { Antigravity = settings.Antigravity with { UseTranslationAgent = true } };
+        var result = await Generate(fake, config);
+        Assert.Equal(ConversationCleanup.Deleted, result.ConversationCleanup);
+        Assert.False(Directory.Exists(workspace));
+        Assert.Single(fake.Calls, r => r.ArgumentList[0] == "--input-format");
+    }
+
+    [Fact]
+    public async Task MissingSettingsStopsBeforeTranslationAndMissingFinishDoesNotResend()
+    {
+        var config = settings with { Antigravity = settings.Antigravity with { UseTranslationAgent = true } };
+        var old = new FakeProcess(r => new(0, r.ArgumentList[0] == "--version" ? "1.2.10" : "--agent", ""));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(old, config));
+        Assert.DoesNotContain(old.Calls, r => r.ArgumentList.Contains("--input-format"));
+        var noFinish = new FakeProcess(r => r.ArgumentList[0] switch
+        {
+            "--version" => new(0, "1.5.29", ""),
+            "conversations" => new(0, "Deleted 1 conversation(s).", ""),
+            _ => Output("""{"status":"SUCCESS","response":"{\"items\":[]}"}""")
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Generate(noFinish, config));
+        Assert.Single(noFinish.Calls, r => r.ArgumentList.Contains("--input-format"));
+        Assert.Single(noFinish.Calls, r => r.ArgumentList[0] == "conversations");
     }
 
     [Fact]

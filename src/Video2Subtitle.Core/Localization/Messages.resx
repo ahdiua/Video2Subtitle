@@ -1318,7 +1318,7 @@
     <value>无法确定系统代理，请检查网络代理配置。</value>
   </data>
   <data name="LlmRouteSyntaxWithAntigravity" xml:space="preserve">
-    <value>openai:&lt;模型&gt;[#强度]、openrouter:&lt;模型&gt;[#强度]、antigravity:&lt;模型&gt;[:强度]、claudecode:&lt;模型&gt;[:强度] 或 provider:model[:level[:tier]]</value>
+    <value>openai:&lt;模型&gt;[#强度]、openrouter:&lt;模型&gt;[#强度]、antigravity:&lt;模型&gt;[:强度]、codex:&lt;模型&gt;[:强度]、claudecode:&lt;模型&gt;[:强度] 或 provider:model[:level[:tier]]</value>
   </data>
   <data name="AntigravityRouteFormat" xml:space="preserve">
     <value>Antigravity 路由格式为 antigravity:&lt;模型&gt;[:强度]。</value>
@@ -1574,5 +1574,65 @@
   </data>
   <data name="SttUnknownCostRequests" xml:space="preserve">
     <value>，另有 {0} 次请求费用未知</value>
+  </data>
+  <data name="CodexRouteFormat" xml:space="preserve">
+    <value>请按 codex:&lt;模型&gt;[:强度] 填写路由，模型名不能包含空白或冒号。</value>
+  </data>
+  <data name="CodexInvalidEffort" xml:space="preserve">
+    <value>不支持该 Codex 思考强度。请根据模型选择可用强度或省略。</value>
+  </data>
+  <data name="CodexServiceTierUnsupported" xml:space="preserve">
+    <value>Codex 路由不支持服务档位。</value>
+  </data>
+  <data name="CodexSettingsMustBeObject" xml:space="preserve">
+    <value>Codex 设置必须是 JSON 对象。</value>
+  </data>
+  <data name="CodexSettingInvalid" xml:space="preserve">
+    <value>Codex 设置 {0}：{1}</value>
+  </data>
+  <data name="CodexNotFound" xml:space="preserve">
+    <value>找不到 codex。请安装 Codex CLI 或指定程序路径。</value>
+  </data>
+  <data name="CodexScriptUnsupported" xml:space="preserve">
+    <value>请直接指定 Codex 可执行文件，不能使用 .cmd、.bat 或 .ps1 脚本。</value>
+  </data>
+  <data name="CodexStartFailed" xml:space="preserve">
+    <value>无法启动 Codex CLI，请检查程序路径和执行权限。</value>
+  </data>
+  <data name="CodexLoginRequired" xml:space="preserve">
+    <value>需要 ChatGPT 登录。请在终端运行 codex login，选用 ChatGPT 账号，不能使用 API key。</value>
+  </data>
+  <data name="CodexLoggedIn" xml:space="preserve">
+    <value>已通过 ChatGPT 登录。请求会消耗账号额度，也可能使用额外购买的 credits。</value>
+  </data>
+  <data name="CodexStatusFailed" xml:space="preserve">
+    <value>无法确认 Codex 登录方式，请运行 codex login status 检查。</value>
+  </data>
+  <data name="CodexModelsUnavailable" xml:space="preserve">
+    <value>暂时无法获取模型列表，可手动输入模型名。</value>
+  </data>
+  <data name="CodexQuotaExhausted" xml:space="preserve">
+    <value>Codex 额度已用完，请在额度重置后续跑。</value>
+  </data>
+  <data name="CodexRateLimit" xml:space="preserve">
+    <value>Codex 请求受到限流，请稍后重试。</value>
+  </data>
+  <data name="CodexModelSelection" xml:space="preserve">
+    <value>Codex 模型或思考强度不可用，请用 v2s llm models --provider codex 检查模型并调整强度。</value>
+  </data>
+  <data name="CodexRequestFailed" xml:space="preserve">
+    <value>Codex 没有成功完成请求。请检查网络、模型权限和 CLI 版本。</value>
+  </data>
+  <data name="CodexUpdateRequired" xml:space="preserve">
+    <value>当前 Codex CLI 缺少必需的参数，请更新后重试。</value>
+  </data>
+  <data name="CodexToolUnexpected" xml:space="preserve">
+    <value>Codex 尝试调用此任务禁用的工具，已停止请求。</value>
+  </data>
+  <data name="AntigravityUpdateRequired" xml:space="preserve">
+    <value>当前 agy 不支持 --settings，无法应用工具限制。请更新 Antigravity CLI。</value>
+  </data>
+  <data name="AntigravityAgentNoResult" xml:space="preserve">
+    <value>agy 翻译 agent 没有交回结构化结果。请检查 CLI 版本，或关闭 antigravity.useTranslationAgent 后续跑。</value>
   </data>
 </root>

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
 
 namespace Video2Subtitle.App.ViewModels;
 
@@ -83,6 +84,9 @@ public sealed partial class LlmRouteRow : ObservableObject
     public partial bool AntigravityAvailable { get; set; } = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ClaudeCodeName))]
     public partial bool ClaudeCodeAvailable { get; set; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CodexName))]
+    public partial bool CodexAvailable { get; set; } = true;
+    public string CodexName => NameFor(LlmProvider.Codex, CodexAvailable);
     public string AntigravityName => NameFor(LlmProvider.Antigravity, AntigravityAvailable);
     public string ClaudeCodeName => NameFor(LlmProvider.ClaudeCode, ClaudeCodeAvailable);
     private static string NameFor(LlmProvider provider, bool available)
@@ -91,8 +95,8 @@ public sealed partial class LlmRouteRow : ObservableObject
         return available ? name : AppText.Format("ProviderNotDetected", name);
     }
 
-    public string[] ThinkingLevels => UsesCliEffort ? SettingsViewModel.AntigravityThinkingLevelNames : SettingsViewModel.ThinkingLevelNames;
-    private string[] ThinkingCodes => UsesCliEffort ? SettingsViewModel.AntigravityThinkingCodes : SettingsViewModel.ThinkingCodes;
+    public string[] ThinkingLevels => IsCodex ? codexLevelNames : UsesCliEffort ? SettingsViewModel.AntigravityThinkingLevelNames : SettingsViewModel.ThinkingLevelNames;
+    private string[] ThinkingCodes => IsCodex ? codexEfforts : UsesCliEffort ? SettingsViewModel.AntigravityThinkingCodes : SettingsViewModel.ThinkingCodes;
     internal string? ThinkingLevel => ThinkingCodes.ElementAtOrDefault(ThinkingIndex);
     internal int ThinkingIndexFor(string? level)
     {
@@ -103,6 +107,8 @@ public sealed partial class LlmRouteRow : ObservableObject
     public string[] ServiceTiers { get; } = [AppText.Get("Standard"), AppText.Get("FlexOff"), AppText.Get("Priority")];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCodex))]
+    [NotifyPropertyChangedFor(nameof(ShowModelList))]
     [NotifyPropertyChangedFor(nameof(IsAiStudio))]
     [NotifyPropertyChangedFor(nameof(IsOpenAiCompatible))]
     [NotifyPropertyChangedFor(nameof(ModelCandidates))]
@@ -110,7 +116,8 @@ public sealed partial class LlmRouteRow : ObservableObject
 
     public bool IsAiStudio => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.AiStudio);
     public bool IsAntigravity => Provider == LlmProvider.Antigravity;
-    /// <summary>agy 和 claude 的强度档同为 LOW…MAX，模型名不能带冒号。</summary>
+    public bool IsCodex => Provider == LlmProvider.Codex;
+    public bool ShowModelList => IsCodex || IsOpenAiCompatible;
     public bool UsesCliEffort => Provider?.UsesSubscription() == true;
     internal LlmProvider? Provider => (uint)ProviderIndex < (uint)SettingsViewModel.ProviderOrder.Length
         ? SettingsViewModel.ProviderOrder[ProviderIndex] : null;
@@ -118,12 +125,40 @@ public sealed partial class LlmRouteRow : ObservableObject
     public bool IsOpenAiCompatible => ProviderIndex == SettingsViewModel.ProviderIndexFor(LlmProvider.OpenAiCompatible);
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelCandidates))]
     public partial string[] EndpointModels { get; set; } = [];
-    public string[] ModelCandidates => IsOpenAiCompatible ? EndpointModels : [];
+    public string[] ModelCandidates => IsCodex ? codexModels.Select(m => m.Id).ToArray() : IsOpenAiCompatible ? EndpointModels : [];
+    private CodexModel[] codexModels = [];
+    private string[] codexEfforts = [.. CodexSettings.Efforts];
+    private string[] codexLevelNames = [.. CodexSettings.Efforts, AppText.Get("Omit")];
+
+    internal void SetCodexModels(CodexModel[] models)
+    {
+        codexModels = models;
+        if (!IsCodex) return;
+        OnPropertyChanged(nameof(ModelCandidates));
+        RefreshCodexEfforts(ThinkingLevel);
+    }
+
+    private void RefreshCodexEfforts(string? previous)
+    {
+        var supported = codexModels.FirstOrDefault(m => m.Id == Model)?.Efforts;
+        string[] next = supported is { Length: > 0 } ? supported : [.. CodexSettings.Efforts];
+        if (next.SequenceEqual(codexEfforts)) return;
+        codexEfforts = next;
+        codexLevelNames = [.. next, AppText.Get("Omit")];
+        OnPropertyChanged(nameof(ThinkingLevels));
+        ThinkingIndex = ThinkingIndexFor(previous);
+        OnPropertyChanged(nameof(ThinkingIndex));
+    }
+
+    partial void OnModelChanged(string value)
+    {
+        if (IsCodex && !ChangingProvider) RefreshCodexEfforts(ThinkingLevel);
+    }
     [ObservableProperty] public partial string InputPrice { get; set; } = "";
     [ObservableProperty] public partial string OutputPrice { get; set; } = "";
     [ObservableProperty] public partial string CachedInputPrice { get; set; } = "";
 
-    private bool wasCliEffort;
+    private bool wasCliEffort, wasCodex;
     private string? previousEffort;
     private readonly Dictionary<LlmProvider, string> modelDrafts = [];
 
@@ -131,6 +166,7 @@ public sealed partial class LlmRouteRow : ObservableObject
     {
         ChangingProvider = true;
         wasCliEffort = UsesCliEffort;
+        wasCodex = IsCodex;
         previousEffort = ThinkingLevel;
         if (Provider is { } provider && Model.Length > 0) modelDrafts[provider] = Model;
     }
@@ -140,7 +176,9 @@ public sealed partial class LlmRouteRow : ObservableObject
         if (Provider is { } provider && modelDrafts.TryGetValue(provider, out var model)) Model = model;
         else if (IsAntigravity) Model = AntigravitySettings.DefaultModel;
         else if (Provider == LlmProvider.ClaudeCode) Model = ClaudeCodeSettings.DefaultModel;
-        if (wasCliEffort != UsesCliEffort)
+        else if (IsCodex) Model = CodexSettings.DefaultModel;
+        if (IsCodex) RefreshCodexEfforts(previousEffort);
+        if (wasCliEffort != UsesCliEffort || wasCodex != IsCodex)
         {
             OnPropertyChanged(nameof(UsesCliEffort));
             OnPropertyChanged(nameof(ThinkingLevels));
@@ -160,8 +198,12 @@ public sealed partial class LlmRouteRow : ObservableObject
     [ObservableProperty]
     public partial string Model { get; set; } = "";
 
-    [ObservableProperty]
-    public partial int ThinkingIndex { get; set; }
+    // WinUI 更换 ItemsSource 时会经双向绑定短暂写入 -1。「不发送」本身有独立的有效索引。
+    public int ThinkingIndex
+    {
+        get;
+        set { if (value >= 0) SetProperty(ref field, value); }
+    }
 }
 
 /// <summary>设置页的一个服务商分组：只在有用途选了它时显示，并列出这些用途。</summary>
@@ -210,9 +252,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ---- 大模型 ----
     internal static readonly LlmProvider[] ProviderOrder = [LlmProvider.OpenRouter, LlmProvider.OpenAiCompatible,
-        LlmProvider.AiStudio, LlmProvider.Vertex, LlmProvider.Antigravity, LlmProvider.ClaudeCode];
+        LlmProvider.AiStudio, LlmProvider.Vertex, LlmProvider.Antigravity, LlmProvider.ClaudeCode, LlmProvider.Codex];
     internal static readonly string[] ProviderNames = [AppText.Get("OpenRouter"), AppText.Get("OpenAICompatible"),
-        AppText.Get("AiStudio"), AppText.Get("VertexAi"), AppText.Get("Antigravity"), AppText.Get("ClaudeCode")];
+        AppText.Get("AiStudio"), AppText.Get("VertexAi"), AppText.Get("Antigravity"), AppText.Get("ClaudeCode"), AppText.Get("Codex")];
     internal static int ProviderIndexFor(LlmProvider provider) => Array.IndexOf(ProviderOrder, provider);
 
     internal static readonly string[] ThinkingCodes = ["MINIMAL", "LOW", "MEDIUM", "HIGH"];
@@ -232,6 +274,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ProviderUse VertexUse { get; } = new(LlmProvider.Vertex);
     public ProviderUse AntigravityUse { get; } = new(LlmProvider.Antigravity);
     public ProviderUse ClaudeCodeUse { get; } = new(LlmProvider.ClaudeCode);
+    public ProviderUse CodexUse { get; } = new(LlmProvider.Codex);
 
     private void UpdateProviderUse()
     {
@@ -240,6 +283,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         VertexUse.Update(Routes);
         AntigravityUse.Update(Routes);
         ClaudeCodeUse.Update(Routes);
+        CodexUse.Update(Routes);
     }
 
     [ObservableProperty]

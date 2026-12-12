@@ -58,6 +58,7 @@ public sealed class LlmRouter : ILlmClient
     private readonly OpenAiCompatibleClient compatible;
     private readonly AntigravityClient antigravity;
     private readonly ClaudeCodeClient claudeCode;
+    private readonly CodexClient codex;
 
     public LlmRouter(AppSettings settings, ProjectPaths? project = null, HttpClient? http = null, LlmCostBudget? budget = null)
         : this(settings, project, http, budget, new Media.ProcessRunner()) { }
@@ -72,6 +73,7 @@ public sealed class LlmRouter : ILlmClient
         compatible = new(settings, log, http) { Budget = budget };
         antigravity = agyDataDirectory == null ? new(settings, log, process) : new(settings, log, process) { AgyDataDirectory = agyDataDirectory };
         claudeCode = new(settings, log, process);
+        codex = new(settings, log, process);
     }
 
     public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
@@ -84,6 +86,7 @@ public sealed class LlmRouter : ILlmClient
             LlmProvider.OpenAiCompatible => compatible,
             LlmProvider.Antigravity => antigravity,
             LlmProvider.ClaudeCode => claudeCode,
+            LlmProvider.Codex => codex,
             _ => throw new ArgumentOutOfRangeException(nameof(request), Messages.UnknownLanguageModelProvider)
         };
         return client.GenerateJsonAsync(request, schema, type, ct);

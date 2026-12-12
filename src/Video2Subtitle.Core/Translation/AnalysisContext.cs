@@ -12,7 +12,7 @@ internal static class AnalysisContext
 
     internal static bool SupportsWebSearch(LlmRoute route) =>
         route.Provider is LlmProvider.Vertex or LlmProvider.AiStudio or LlmProvider.OpenRouter or LlmProvider.Antigravity
-            or LlmProvider.ClaudeCode;
+            or LlmProvider.ClaudeCode or LlmProvider.Codex;
 
     internal static string BuildSystem(string basePrompt, bool webSearch)
     {

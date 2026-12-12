@@ -77,6 +77,10 @@ public sealed partial class SettingsViewModel
         AgyTimeoutSeconds = s.Antigravity.TimeoutSeconds;
         AgyMaxConcurrency = s.Antigravity.MaxConcurrency;
         AgyDeleteConversations = s.Antigravity.DeleteConversations;
+        AgyUseTranslationAgent = s.Antigravity.UseTranslationAgent;
+        CodexPath = s.Codex.CodexPath ?? "";
+        CodexTimeoutSeconds = s.Codex.TimeoutSeconds;
+        CodexMaxConcurrency = s.Codex.MaxConcurrency;
         ClaudePath = s.ClaudeCode.ClaudePath ?? "";
         ClaudeTimeoutSeconds = s.ClaudeCode.TimeoutSeconds;
         ClaudeMaxConcurrency = s.ClaudeCode.MaxConcurrency;
@@ -127,7 +131,22 @@ public sealed partial class SettingsViewModel
         UpdateEndpointStatus(service.Current.OpenAiCompatible);
         await Task.WhenAll(RefreshChecksAsync(), SettingsChecks.UsesAntigravity(service.Current)
             ? CheckAntigravityAsync(CancellationToken.None) : Task.CompletedTask, SettingsChecks.UsesClaudeCode(service.Current)
-            ? CheckClaudeCodeAsync(CancellationToken.None) : Task.CompletedTask);
+            ? CheckClaudeCodeAsync(CancellationToken.None) : Task.CompletedTask, CheckCodexAsync(CancellationToken.None));
+    }
+
+    /// <summary>在进入设置页和修改路径时只查本机 CLI 文件。</summary>
+    internal void RefreshCliAvailability()
+    {
+        if (service == null) return;
+        var settings = service.Current with
+        {
+            Antigravity = ReadAntigravity(service.Current.Antigravity), ClaudeCode = ReadClaudeCode(service.Current.ClaudeCode),
+            Codex = ReadCodex(service.Current.Codex)
+        };
+        bool antigravity = SettingsChecks.AntigravityInstalled(settings), claudeCode = SettingsChecks.ClaudeCodeInstalled(settings);
+        bool codex = SettingsChecks.CodexInstalled(settings);
+        foreach (var row in Routes)
+            (row.AntigravityAvailable, row.ClaudeCodeAvailable, row.CodexAvailable) = (antigravity, claudeCode, codex);
     }
 
     private async void FieldChanged(object? sender, PropertyChangedEventArgs args)
@@ -235,6 +254,7 @@ public sealed partial class SettingsViewModel
             AiStudio = s.AiStudio with { ApiKey = AiStudioKeyRef == s.AiStudio.ApiKey.Reference ? s.AiStudio.ApiKey : SettingsChecks.KeyReference(AiStudioKeyRef) },
             Antigravity = ReadAntigravity(s.Antigravity),
             ClaudeCode = ReadClaudeCode(s.ClaudeCode),
+            Codex = ReadCodex(s.Codex),
             Vertex = s.Vertex with { CredentialsPath = Optional(VertexCredentialsPath), ProjectId = Optional(VertexProjectId),
                 Location = Optional(VertexLocation) ?? "global", BatchBucket = Optional(VertexBatchBucket) },
             Translate = Route(Routes[0], s.Translate), Analyze = Route(Routes[1], s.Analyze), Split = Route(Routes[2], s.Split),
@@ -272,7 +292,8 @@ public sealed partial class SettingsViewModel
         string[] errors = [TranslationModeError, MaxCostPerRunError, SttModelError, RouteError, SourceSoftLimitError,
             SourceHardLimitError, TranslationLimitError, MinDurationSecError, MaxDurationSecError, CpsWarningError,
             AntigravityUse.IsUsed ? AntigravityTimeoutError : "", AntigravityUse.IsUsed ? AntigravityConcurrencyError : "",
-            ClaudeCodeUse.IsUsed ? ClaudeCodeTimeoutError : "", ClaudeCodeUse.IsUsed ? ClaudeCodeConcurrencyError : ""];
+            ClaudeCodeUse.IsUsed ? ClaudeCodeTimeoutError : "", ClaudeCodeUse.IsUsed ? ClaudeCodeConcurrencyError : "",
+            CodexUse.IsUsed ? CodexTimeoutError : "", CodexUse.IsUsed ? CodexConcurrencyError : ""];
         service.Update(proposed, errors.FirstOrDefault(e => e.Length > 0) ?? "");
     }
 
@@ -322,7 +343,7 @@ public sealed partial class SettingsViewModel
         {
             var s = service.Current;
             var test = tester!.TestAsync(s, source.Token);
-            await Task.WhenAll(test, CheckAntigravityAsync(source.Token), CheckClaudeCodeAsync(source.Token));
+            await Task.WhenAll(test, CheckAntigravityAsync(source.Token), CheckClaudeCodeAsync(source.Token), CheckCodexAsync(source.Token));
             var result = await test;
             if (version == connectionVersion)
                 (OpenRouterKeyStatus, AiStudioKeyStatus, VertexCredentialsStatus) = (result.OpenRouter, result.AiStudio, result.Vertex);

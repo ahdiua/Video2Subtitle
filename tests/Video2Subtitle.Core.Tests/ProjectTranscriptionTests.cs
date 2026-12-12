@@ -495,6 +495,19 @@ public sealed partial class ProjectTranscriptionTests : IDisposable
     }
 
     [Fact]
+    public async Task CodexApiLoginBlocksPipelineBeforeSpeechRecognition()
+    {
+        var config = settings with { Translate = LlmRoute.Parse("codex:gpt-test:low"), Codex = new() { CodexPath = video } };
+        var fake = new AntigravityTests.FakeProcess(_ => new(0, "", "Logged in using an API key"));
+        var stages = new ProjectStages(store, config) { Process = fake, Transcriber = new OpenRouterTranscriber(config, client) };
+        var result = await new PipelineRunner(config, stages).RunAsync(video, new(), ct: Ct);
+        Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+        Assert.Contains("ChatGPT", result.Error);
+        Assert.Equal(0, api.Calls);
+        Assert.Equal(["login", "status"], Assert.Single(fake.Calls).ArgumentList);
+    }
+
+    [Fact]
     public async Task PipelineAllowsExportWithoutAgyButRejectsPlannedAntigravityTranslationEvenWithBatches()
     {
         string exe = Path.Combine(dir.FullName, "agy.exe");
