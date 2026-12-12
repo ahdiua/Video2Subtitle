@@ -1779,7 +1779,7 @@
     <value>删除译注</value>
   </data>
   <data name="EditorAnnotationHint.Text" xml:space="preserve">
-    <value>默认按精选档位生成，会产生少量费用。时间留空时从台词开始，持续 4～8 秒。</value>
+    <value>默认按精选档位生成，会产生少量费用。时间留空时跟随台词，持续 2～6 秒。</value>
   </data>
   <data name="AnnotationStageOff" xml:space="preserve">
     <value>未开启</value>

@@ -100,14 +100,36 @@ public sealed partial class ProjectTranslationTests
         Assert.Equal(cues, await store.ReadCuesAsync(project, Ct));
     }
 
+    [Theory]
+    [InlineData("短注", 1850L, null, 3000L)]
+    [InlineData("短注", 5200L, null, 5200L)]
+    [InlineData("短注", 5200L, 2000L, 5200L)]
+    [InlineData("短注", 9500L, null, 7000L)]
+    [InlineData("1234567e\u0301", 1850L, null, 3200L)]
+    [InlineData("1234567890", 1850L, 3000L, 5500L)]
+    public void AutomaticAnnotationUsesCueEndAndReadingTime(string text, long cueEnd, long? start, long expectedEnd)
+    {
+        var note = new SubtitleAnnotation(text, StartMs: start);
+        Assert.Equal((start ?? 1000L, expectedEnd), note.Interval(1000, cueEnd));
+    }
+
+    [Fact]
+    public void AnnotationDurationCapOnlyAppliesToAutomaticEnd()
+    {
+        var note = new SubtitleAnnotation(new string('x', 60));
+        Assert.Equal((0L, 6000L), note.Interval(0, 850));
+        Assert.Equal((0L, 9000L), (note with { EndMs = 9000 }).Interval(0, 850));
+        Assert.Equal((0L, 500L), (note with { EndMs = 500 }).Interval(0, 850));
+    }
+
     [Fact]
     public async Task AnnotationWritersRespectTimingEscapingLayoutAndExportOptions()
     {
-        var cues = await WriteCues(2);
+        var cues = await WriteCues(3);
         cues[0].Annotation = new(@"note{\b1}");
-        cues[1].Annotation = new("another", true, 3500, 8100);
-        Assert.Equal((1000L, 5000L), cues[0].Annotation!.Interval(1000));
-        Assert.Equal((0L, 8000L), new SubtitleAnnotation(new string('x', 60)).Interval(0));
+        cues[1].Annotation = new("another", true, 2500, 9100);
+        cues[2] = cues[2] with { StartMs = 10000, EndMs = 14500, Annotation = new("last") };
+        Assert.Equal((1000L, 3350L), cues[0].Annotation!.Interval(cues[0].StartMs, cues[0].EndMs));
         await store.WriteCuesAsync(project, cues, Ct);
         var service = new ProjectExport(store, settings);
         var options = new ExportOptions(SubtitleLayout.SourceAbove, Format: SubtitleFormat.Both);
@@ -115,8 +137,9 @@ public sealed partial class ProjectTranslationTests
         string ass = result.Files.Single(f => f.EndsWith(".ass", StringComparison.Ordinal));
         string srt = result.Files.Single(f => f.EndsWith(".srt", StringComparison.Ordinal));
         string text = await File.ReadAllTextAsync(ass, Ct);
-        Assert.Contains(@"Dialogue: 1,0:00:01.00,0:00:03.50,Annotation,,0,0,0,,{\an7}note｛", text);
-        Assert.Contains(@"Dialogue: 1,0:00:03.50,0:00:08.10,Annotation,,0,0,0,,{\an9}another", text);
+        Assert.Contains(@"Dialogue: 1,0:00:01.00,0:00:02.50,Annotation,,0,0,0,,{\an7}note｛", text);
+        Assert.Contains(@"Dialogue: 1,0:00:02.50,0:00:09.10,Annotation,,0,0,0,,{\an9}another", text);
+        Assert.Contains(@"Dialogue: 1,0:00:10.00,0:00:14.50,Annotation,,0,0,0,,{\an7}last", text);
         Assert.DoesNotContain("another", await File.ReadAllTextAsync(srt, Ct));
         await service.RunAsync(Video, options with { SrtAnnotations = true }, ct: Ct);
         Assert.Contains("[another]", await File.ReadAllTextAsync(srt, Ct));

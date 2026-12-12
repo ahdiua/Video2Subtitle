@@ -11,10 +11,16 @@ public sealed record SubtitleAnnotation(string Text, bool Right = false, long? S
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Visible => !string.IsNullOrWhiteSpace(Text);
 
-    public (long Start, long End) Interval(long cueStart)
+    public (long Start, long End) Interval(long cueStart, long cueEnd)
     {
-        long start = Math.Clamp(StartMs ?? cueStart, 0, long.MaxValue - 8000);
-        long duration = Math.Clamp(new StringInfo(Text).LengthInTextElements * 180L, 4000, 8000);
-        return (start, EndMs > start ? EndMs.Value : start + duration);
+        const long maxDuration = 6000;
+        long start = Math.Clamp(StartMs ?? cueStart, 0, long.MaxValue - maxDuration);
+        // 手动结束时间不晚于起点时视为无效，退回自动时长
+        if (EndMs is long end && end > start) return (start, end);
+
+        long readingTime = 1000 + new StringInfo(Text).LengthInTextElements * 150L;
+        long remaining = cueEnd > start ? cueEnd - start : 0;
+        long duration = Math.Clamp(Math.Max(remaining, readingTime), 2000, maxDuration);
+        return (start, start + duration);
     }
 }

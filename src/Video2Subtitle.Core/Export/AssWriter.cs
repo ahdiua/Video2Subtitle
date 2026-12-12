@@ -30,7 +30,7 @@ public static class AssWriter
         Style("Default", primaryFont);
         Style("Secondary", sourceFirst ? targetFont : sourceFont, sec);
         var notes = cues.Where(c => annotations && c.Annotation is { Visible: true })
-            .Select(c => (Note: c.Annotation!, Time: c.Annotation!.Interval(c.StartMs)))
+            .Select(c => (Note: c.Annotation!, Time: c.Annotation!.Interval(c.StartMs, c.EndMs)))
             .OrderBy(n => n.Time.Start).ThenByDescending(n => n.Note.Manual).DistinctBy(n => Centiseconds(n.Time.Start)).ToArray();
         if (notes.Length > 0) Style("Annotation", targetFont);
         text.AppendLine().AppendLine("[Events]").AppendLine("Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text");

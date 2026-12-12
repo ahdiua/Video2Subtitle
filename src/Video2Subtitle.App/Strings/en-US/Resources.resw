@@ -1779,7 +1779,7 @@ Log location: {1}</value>
     <value>Delete note</value>
   </data>
   <data name="EditorAnnotationHint.Text" xml:space="preserve">
-    <value>Uses the Essential level by default and adds a small cost. Leave times empty to start with the line and last 4–8 seconds.</value>
+    <value>Uses the Essential level by default and adds a small cost. Leave times empty to follow the line for 2–6 seconds.</value>
   </data>
   <data name="AnnotationStageOff" xml:space="preserve">
     <value>Off</value>
