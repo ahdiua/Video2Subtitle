@@ -13,6 +13,8 @@ public sealed record GroupDecision(int Id, int[] Cuts, bool FirstPass, bool Lcs,
     int RawMatched = 0, int RawLength = 0);
 public sealed record BatchDecision(GroupDecision[] Groups, long LatencyMs, decimal? Cost, string CorrelationId)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid CacheGeneration { get; init; }
     public string? BlockedReason { get; init; }
     public int?[] IgnoredGroupIds { get; init; } = [];
 }

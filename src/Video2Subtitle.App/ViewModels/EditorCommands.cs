@@ -58,6 +58,7 @@ public sealed partial class EditorViewModel
         {
             if (e.PropertyName is nameof(projectPage.LayoutIndex) or nameof(projectPage.StyleIndex) or nameof(projectPage.ExportAss) or nameof(projectPage.ExportSrt))
             {
+                if (e.PropertyName == nameof(projectPage.LayoutIndex)) RefreshReviewLayout();
                 ExportCommand.NotifyCanExecuteChanged();
                 RefreshPreview();
             }
@@ -100,6 +101,8 @@ public sealed partial class EditorViewModel
 
     private SegmentationOptions Timing => document?.Project.Options.Preset == Preset.Lecture ? settings!.Current.Lecture : settings?.Current.Anime ?? new();
     private bool Chinese => document == null || EditorBuffer.Chinese(document.Project.Options.TargetLanguage);
+    private SubtitleLayout ReviewLayout => projectPage?.PreviewOptions().Layout ?? document?.Project.Options.Layout
+        ?? settings?.Current.Layout ?? SubtitleLayout.TranslationAbove;
 
     private void SessionChanged()
     {
@@ -298,6 +301,7 @@ public sealed partial class EditorViewModel
 
     partial void OnSearchTextChanged(string value) { keepVisible = null; Render(); }
     partial void OnShowIssuesOnlyChanged(bool value) { keepVisible = null; Render(); }
+    private void RefreshReviewLayout() { keepVisible = null; Render(); }
 
     private void Render()
     {
@@ -316,6 +320,7 @@ public sealed partial class EditorViewModel
             int issues = 0;
             var timing = Timing;
             bool chinese = Chinese;
+            var layout = ReviewLayout;
             Cue? previous = null;
             foreach (var c in buffer.Cues)
             {
@@ -335,10 +340,10 @@ public sealed partial class EditorViewModel
                 row.IsEdited = c.Flags.HasFlag(CueFlags.Edited);
                 row.IsRetranslating = translating.Contains(c.Id);
                 if (!ReferenceEquals(row.Assessment.Cue, c) || row.Assessment.PreviousEnd != previous?.EndMs ||
-                    row.Assessment.Timing != timing || row.Assessment.Chinese != chinese)
+                    row.Assessment.Timing != timing || row.Assessment.Chinese != chinese || row.Assessment.Layout != layout)
                 {
-                    row.Issue = CueEditing.Issue(CueEditing.Assess(c, timing, chinese), previous, timing);
-                    row.Assessment = (c, previous?.EndMs, timing, chinese);
+                    row.Issue = CueEditing.Issue(CueEditing.Assess(c, timing, chinese), previous, timing, layout);
+                    row.Assessment = (c, previous?.EndMs, timing, chinese, layout);
                 }
                 previous = c;
                 if (row.HasIssue) issues++;
@@ -517,7 +522,7 @@ public sealed partial class EditorViewModel
                 if (!selected.Contains(cue.Id)) continue;
                 if (!EditorBuffer.Visible(cue, SearchText, false, false, false)) SearchText = "";
                 if (!ShowIssuesOnly) continue;
-                var issue = CueEditing.Issue(CueEditing.Assess(cue, Timing, Chinese), i == 0 ? null : buffer.Cues[i - 1], Timing);
+                var issue = CueEditing.Issue(CueEditing.Assess(cue, Timing, Chinese), i == 0 ? null : buffer.Cues[i - 1], Timing, ReviewLayout);
                 if (issue == null && selected.Count == 1) keepVisible = cue.Id;
                 else if (issue == null) ShowIssuesOnly = false;
             }

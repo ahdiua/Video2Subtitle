@@ -133,8 +133,8 @@ public sealed partial class ProjectTranslation(ProjectStore store, AppSettings s
                 // 和 Running 一起保存来源，换模型后再次中断也能找回尚未迁入新目录的批次。
                 project.EditorCacheFallback = new(hash, [.. SourcesFor(hash).Prepend(prior).Concat(SourcesFor(prior)).Distinct()]);
             }
-            previous = [.. previous, .. SourcesFor(hash).Where(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)).Select(DirectoryFor)];
-            cache = new(DirectoryFor(hash), previous);
+            var fallback = SourcesFor(hash).Where(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)).Select(DirectoryFor).ToArray();
+            cache = new(DirectoryFor(hash), previous, fallback);
         }
         async Task<TranslationResult> Generate(CancellationToken token)
         {

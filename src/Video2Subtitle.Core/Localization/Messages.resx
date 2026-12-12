@@ -1212,6 +1212,12 @@
   <data name="UseBeforeOpenRouterReasoningEffortEGOpenrouter" xml:space="preserve">
     <value>OpenRouter 的思考强度用 # 隔开，例如 openrouter:google/gemini-4-argon#medium；服务档位只有 AI Studio 能选。{0}</value>
   </data>
+  <data name="CorruptCuesBeforeSegmentation" xml:space="preserve">
+    <value>无法读取项目中已有的 cues.json。为保护人工修改，已停止处理。请修复文件或从备份恢复后重试。</value>
+  </data>
+  <data name="ConfirmReplacingSubtitles" xml:space="preserve">
+    <value>以下字幕来自其他项目或在导出后被修改过。要备份并覆盖这些文件吗？&#xA;{0}</value>
+  </data>
   <data name="UseOverwriteToConfirmOrChooseAnotherPath" xml:space="preserve">
     <value>“{0}”：{1}。请加 --overwrite 确认覆盖，或用 --out 选择其他路径。</value>
   </data>

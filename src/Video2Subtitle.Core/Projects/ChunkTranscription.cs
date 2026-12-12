@@ -18,6 +18,7 @@ internal sealed record SttLogEntry(DateTimeOffset Time, string Chunk, string Mod
 internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, SttOptions stt, VadResult vad,
     TranscriptionOptions options, AudioExtractor extractor, ITranscriber transcriber, IProgress<TranscriptionProgress>? progress, bool allowPaidRequests)
 {
+    internal Guid CacheGeneration { get; init; }
     internal int ChunkCount { get; private set; }
     internal int CachedCount { get; private set; }
     internal int UnknownCostRequests { get; private set; }
@@ -61,7 +62,7 @@ internal sealed class ChunkTranscription(ProjectPaths paths, string audioHash, S
         async Task<AudioChunk[]> ProcessChunkAsync(AudioChunk chunk)
         {
             var clock = Stopwatch.StartNew();
-            var cache = new ChunkCache(paths.Stt, audioHash, stt, chunk);
+            var cache = new ChunkCache(paths.Stt, audioHash, stt, chunk, CacheGeneration);
             var (split, parsed) = options.Force ? default : await cache.ReadAsync(token);
             bool knownSplit = split;
             bool cached = parsed is not null;

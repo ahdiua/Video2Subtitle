@@ -46,10 +46,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          # 11 用于构建，10 是测试项目的运行时
-          dotnet-version: |
-            10.0.x
-            11.0.x
+          dotnet-version: 11.0.x
 
       - name: 安装 ffmpeg 和 Inno Setup
         run: |
@@ -63,8 +60,14 @@ jobs:
           if (-not (Test-Path $iscc)) { throw 'Inno Setup 安装失败' }
           "ISCC=$iscc" >> $env:GITHUB_ENV
 
+      - name: 构建
+        run: dotnet build Video2Subtitle.slnx -c Debug -p:Platform=x64 -nologo
+
       - name: 测试
-        run: dotnet test Video2Subtitle.slnx -p:Platform=x64 -nologo
+        run: dotnet test Video2Subtitle.slnx -p:Platform=x64 --no-build -nologo
+
+      - name: 检查编辑器和术语页
+        run: ./scripts/dev/Test-EditorReviewDisplay.ps1
 
       - name: 打包
         env:
@@ -100,9 +103,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: |
-            10.0.x
-            11.0.x
+          dotnet-version: 11.0.x
 
       - name: 安装 ffmpeg
         run: |

@@ -24,12 +24,10 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     private static string RenderUser(BatchInput input, string? prefix) =>
         prefix + JsonSerializer.Serialize(input, TranslationText.Json.BatchInput);
 
-    private string BatchHash(BatchInput input, string? prefix = null)
-    {
-        string hash = prefix == null ? TranslationText.Hash(input, TranslationText.Json.BatchInput) :
-            TranslationText.Hash(system + "\0" + RenderUser(input, prefix));
-        return route.Provider == LlmProvider.OpenAiCompatible ? TranslationText.Hash($"{route.Endpoint}\n{hash}") : hash;
-    }
+    private string BatchHash(string user) => BindEndpoint(TranslationText.Hash(system + "\0" + user));
+
+    private string BindEndpoint(string hash) => route.Provider == LlmProvider.OpenAiCompatible
+        ? TranslationText.Hash($"{route.Endpoint}\n{hash}") : hash;
 
     internal async Task<TranslationSegmentResult> TranslateSegmentAsync(Cue[] cues, int start, int end, TranslationBatchCache? cache,
         bool force, string correlationPrefix, CancellationToken ct)
@@ -48,9 +46,11 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 batch.Where(HasEditedTranslation).Select(Context).ToArray());
             var timer = Stopwatch.StartNew();
             // 上一批可能由缓存恢复或重新生成；只有实际提供的上下文一致才复用。
-            string inputHash = BatchHash(input, prefix);
+            string user = RenderUser(input, prefix);
+            string inputHash = BatchHash(user);
             (CachedTranslation? saved, string? cachedPath) = !force && cache != null
-                ? await cache.ReadAsync(offset, inputHash, pending, ct) : (null, null);
+                ? await cache.ReadAsync(offset, inputHash, prefix == null ? BindEndpoint(TranslationText.Hash(user)) : null, pending, ct)
+                : (null, null);
             var lines = saved?.Lines;
             bool firstPass = saved?.FirstPassValid ?? true;
             int discarded = saved?.DiscardedSourceFixes ?? 0;
@@ -80,7 +80,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
                 // 后续批依赖本批译文，留给下次续跑；其他段没有此依赖。
                 return new(batches.ToArray(), (end - offset - 1) / batchSize + 1, ex);
             }
-            bool changed = saved == null;
+            bool changed = saved?.InputHash != inputHash;
             for (int i = 0; i < pending.Length; i++)
             {
                 var cue = pending[i];
@@ -113,7 +113,7 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
     internal static bool HasEditedTranslation(Cue cue) => cue.Flags.HasFlag(CueFlags.Edited);
     private static TranslatedLine Context(Cue cue) => new(cue.Id, cue.Source, cue.Translation);
 
-    internal async Task<TranslationBatchResult> TranslateSelectionAsync(Cue[] cues, int offset, int end, string? hint,
+    internal async Task<(TranslationBatchResult Batch, int[] FailedIds)> TranslateSelectionAsync(Cue[] cues, int offset, int end, string? hint,
         string correlation, TranslationBatchCache? staging, CancellationToken ct)
     {
         var timer = Stopwatch.StartNew();
@@ -122,21 +122,26 @@ internal sealed class Translator(ILlmClient client, LlmRoute route, string syste
             items.Select(c => Source(c) with { Current = c.Translation }).ToArray(),
             cues[end..Math.Min(end + 4, cues.Length)].Select(Source).ToArray(), [],
             hint);
-        string hash = BatchHash(input);
-        var saved = staging == null ? null : (await staging.ReadAsync(offset, hash, items, ct)).Batch;
+        string user = RenderUser(input, null);
+        string hash = BatchHash(user);
+        var saved = staging == null ? null : (await staging.ReadAsync(offset, hash, BindEndpoint(TranslationText.Hash(user)), items, ct)).Batch;
         if (saved?.Lines.Any(line => line.IsPlaceholder) == true) saved = null;
         var (lines, firstPass) = saved != null ? (saved.Lines, saved.FirstPassValid) :
             await TranslateBatchAsync(input, cues, 0, cues.Length, offset, correlation, null, null, ct);
-        if (staging != null && lines.Any(line => line.IsPlaceholder)) throw new InvalidOperationException(Messages.SomeEntriesHaveNoValidTranslationGlossaryChanges);
+        var failed = lines.Where(line => line.IsPlaceholder).Select(line => line.Id).ToArray();
+        if (staging != null && failed.Length != 0) throw new InvalidOperationException(Messages.SomeEntriesHaveNoValidTranslationGlossaryChanges);
         int discarded = saved?.DiscardedSourceFixes ?? 0;
         for (int i = 0; i < items.Length; i++)
         {
+            // 重译失败时保留原行，后续批次也继续使用原有上下文。
+            if (lines[i].IsPlaceholder) continue;
             lines[i] = ValidateLine(items[i], lines[i], chineseTarget, ref discarded);
             Apply(items[i], lines[i], options);
         }
         if (saved == null && staging != null)
             await AtomicJson.WriteAsync(staging.PathFor(offset), new(hash, lines, firstPass, discarded), TranslationText.Json.CachedTranslation, CancellationToken.None);
-        return new(items[0].Id, items.Length, saved != null, firstPass, timer.ElapsedMilliseconds) { DiscardedSourceFixes = discarded };
+        return (new(items[0].Id, items.Length - failed.Length, saved != null, firstPass, timer.ElapsedMilliseconds)
+            { DiscardedSourceFixes = discarded }, failed);
     }
 
     private async Task<(SavedLine[] Lines, bool FirstPass)> TranslateBatchAsync(BatchInput input, Cue[] cues, int start,

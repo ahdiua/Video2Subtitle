@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $proj = Join-Path $root 'src\Video2Subtitle.App\Video2Subtitle.App.csproj'
-$exe = Join-Path $root 'src\Video2Subtitle.App\bin\unpackaged\Debug\net10.0-windows10.0.26100.0\win-x64\Video2Subtitle.App.exe'
+$exe = Join-Path $root 'src\Video2Subtitle.App\bin\unpackaged\Debug\net11.0-windows10.0.26100.0\win-x64\Video2Subtitle.App.exe'
 
 if (-not $NoBuild) {
     $log = dotnet build $proj -c Debug -p:Platform=x64 -nodeReuse:false -v:q -nologo 2>&1

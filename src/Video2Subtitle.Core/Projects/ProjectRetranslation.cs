@@ -103,9 +103,10 @@ public sealed partial class ProjectTranslation
                 if (!selected.Contains(working[i].Id)) { i++; continue; }
                 int start = i++;
                 while (i < working.Length && i - start < Translator.BatchSize && selected.Contains(working[i].Id)) i++;
-                batches.Add(await translator.TranslateSelectionAsync(working, start, i, hint, $"{correlation}/retranslate/{start}", staging, ct));
+                var (batch, failed) = await translator.TranslateSelectionAsync(working, start, i, hint, $"{correlation}/retranslate/{start}", staging, ct);
+                batches.Add(batch);
                 ct.ThrowIfCancellationRequested();
-                applied += staging == null ? await CommitBatchAsync(start, i) : i - start;
+                applied += staging == null ? await CommitBatchAsync(start, i, failed) : i - start;
                 processed += i - start;
                 BatchProgress?.Invoke(processed, selected.Count);
                 Report(PipelineEvent.Progress, UiCulture.Format(Messages.CuesProcessed, processed, selected.Count));
@@ -114,7 +115,7 @@ public sealed partial class ProjectTranslation
         if (staging == null) Report(PipelineEvent.Ended, UiCulture.Format(Messages.RetranslatedKeptEditsMadeDuringProcessing, applied, selected.Count - applied));
         return new(staging == null ? latest : working, applied, budget.KnownCost, batches.ToArray());
 
-        async Task<int> CommitBatchAsync(int start, int end)
+        async Task<int> CommitBatchAsync(int start, int end, int[] failed)
         {
             using var manifest = projectLocked ? null : await ProjectStore.LockAsync(paths, ct);
             using var subtitles = await ProjectStore.LockCueFileAsync(paths, ct);
@@ -125,22 +126,17 @@ public sealed partial class ProjectTranslation
                 throw new InvalidOperationException(Messages.ProjectOptionsOrTheVideoReferenceChangedDuring);
             string expectedHash = await EditorStore.FileHashAsync(paths.Cues, ct);
             var saved = await store.ReadCuesAsync(current, ct);
-            var replacements = working[start..end].ToDictionary(c => c.Id);
-            int count = 0, incomplete = 0;
+            var replacements = working[start..end].Where(c => !failed.Contains(c.Id)).ToDictionary(c => c.Id);
+            int count = 0;
             latest = saved.Select(row =>
             {
                 if (!replacements.TryGetValue(row.Id, out var replacement) || initial[row.Id] != row) return row;
-                if (replacement.Flags.HasFlag(CueFlags.IncompleteTranslation))
-                {
-                    incomplete++;
-                    return row;
-                }
                 count++;
                 return replacement;
             }).ToArray();
             if (count > 0)
                 await editor.CommitLockedAsync(current, saved, latest, expectedHash, null, ct);
-            if (incomplete > 0) throw new InvalidOperationException(UiCulture.Format(Messages.IncompleteTranslationsInThisBatchTheOriginalTranslations, incomplete));
+            if (failed.Length > 0) throw new InvalidOperationException(UiCulture.Format(Messages.IncompleteTranslationsInThisBatchTheOriginalTranslations, failed.Length));
             return count;
         }
     }

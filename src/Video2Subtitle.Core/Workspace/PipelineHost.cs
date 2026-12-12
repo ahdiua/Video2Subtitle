@@ -122,14 +122,20 @@ public sealed class PipelineHost(WorkspaceSettings? workspace = null)
         return RunExclusiveAsync(async token =>
         {
             var timer = Stopwatch.StartNew();
-            Task<ExportResult> Export(ExportOptions choice) =>
-                Task.Run(() => exporter.ExportEditorAsync(video, choice, fileHash, token), token);
+            IReadOnlyDictionary<string, string> confirmed = new Dictionary<string, string>();
             ExportResult result;
-            try { result = await Export(options); }
-            catch (InvalidOperationException ex) when (!options.Overwrite && ProjectExport.RequiresOverwrite(ex))
+            while (true)
             {
-                if (!await confirmOverwrite(ex.Message)) throw new OperationCanceledException(Messages.ExportCanceled2);
-                result = await Export(options with { Overwrite = true });
+                try
+                {
+                    result = await Task.Run(() => exporter.ExportEditorAsync(video, options, fileHash, confirmed, token), token);
+                    break;
+                }
+                catch (ExportConfirmationRequired ex)
+                {
+                    if (!await confirmOverwrite(ex.Message)) throw new OperationCanceledException(Messages.ExportCanceled2);
+                    confirmed = ex.Conflicts;
+                }
             }
             return new(PipelineOutcome.Completed, new Dictionary<StageName, StageStatus> { [StageName.Export] = StageStatus.Done },
                 0, 0, timer.Elapsed, result.Files);

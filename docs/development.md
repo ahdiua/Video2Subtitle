@@ -3,7 +3,7 @@
 ## 环境
 
 - Windows 10 或 11。只改核心和命令行时，也可以在 Linux 上构建和测试，见下文（macOS 理论上也行，没验证过）。
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) 或更新版本。
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)。`global.json` 选择已安装的最新 11.0 正式版 SDK，最低为 11.0.100。App、命令行和测试均使用 .NET 11。
 - PATH 里有 `ffmpeg` 和 `ffprobe`。部分测试会用 ffmpeg 合成音频。
 - PATH 里有 `pwsh`（PowerShell 7）。打包脚本和部分进程测试要用它。
 - 可选：Visual Studio，装「WinUI 应用程序开发」工作负载，用来调试 XAML。命令行构建不需要它。
@@ -15,7 +15,7 @@ dotnet build Video2Subtitle.slnx -c Debug -p:Platform=x64
 dotnet test Video2Subtitle.slnx -p:Platform=x64
 ```
 
-- App 的调试版在 `src/Video2Subtitle.App/bin/unpackaged/Debug/net10.0-windows10.0.26100.0/win-x64/`。这是 unpackaged、自包含的程序，不需要安装 MSIX。
+- App 的调试版在 `src/Video2Subtitle.App/bin/unpackaged/Debug/net11.0-windows10.0.26100.0/win-x64/`。这是 unpackaged、自包含的程序，不需要安装 MSIX。
 - 单独发布 App 用 `dotnet publish src/Video2Subtitle.App -c Release -p:Platform=x64`，发布配置在 `src/Video2Subtitle.App/Properties/PublishProfiles/`。
 - 项目使用中央包管理（`Directory.Packages.props`），所有包的版本都固定写死。
 - App 引用了微软的 WinUI 分析器（`Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer`），构建时会报 `WUIxxxx` 警告，提交前保持 0 警告。绑定的是不会变的数据（只读属性、record、不会被替换的集合）时，显式写 `Mode=OneTime`。
@@ -72,8 +72,8 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
 
 ```text
 src/
-  Video2Subtitle.Core/      业务逻辑，不依赖 UI（net10.0）
-  Video2Subtitle.Cli/       命令行 v2s（net10.0）
+  Video2Subtitle.Core/      业务逻辑，不依赖 UI（net11.0）
+  Video2Subtitle.Cli/       命令行 v2s（net11.0）
   Video2Subtitle.App/       WinUI 3 桌面应用（Windows App SDK）
 tests/
   Video2Subtitle.Core.Tests/  xUnit 测试，含真实 API 响应夹具
@@ -166,6 +166,7 @@ App 和 CLI 都只是外壳，流水线、编辑、导出等逻辑都在 Core �
 | `Capture-Window.ps1` | 用 PrintWindow 截取指定进程的窗口，窗口被遮挡也能截到 |
 | `Invoke-AppUi.ps1` | 通过 UI Automation 列出、点击控件，填写文本，选择表格行 |
 | `Invoke-AppButton.ps1` | 按名字点击按钮 |
+| `Test-EditorReviewDisplay.ps1` | Windows 上先构建 Debug x64，再运行此脚本。在临时目录中使用 App 的运行时和资源检查时间码、分析模型、仅原文筛选和 F8，无需打开窗口 |
 | `Build-AppIcon.ps1` | 生成应用图标 |
 
 App 启动时会读取这些开发用的环境变量：

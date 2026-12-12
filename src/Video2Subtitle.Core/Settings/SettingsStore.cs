@@ -33,7 +33,7 @@ public sealed class SettingsStore(string? filePath = null)
                     if (root.ContainsKey(key)) vertex[key] = root[key]?.DeepClone();
                 root["vertex"] = vertex;
             }
-            // 源生成器会为缺失的 init 属性传入类型零值。旧版和手写设置应继承当前默认值。
+            // 旧版和手写设置沿用旧模型默认值，其余缺项继承当前默认值。
             var existingDefaults = new AppSettings { Translate = LlmRoute.AnalysisDefault, Analyze = LlmRoute.AnalysisDefault,
                 Split = LlmRoute.SplitDefault };
             var defaults = JsonSerializer.SerializeToNode(existingDefaults, V2sJsonContext.Default.AppSettings)!.AsObject();

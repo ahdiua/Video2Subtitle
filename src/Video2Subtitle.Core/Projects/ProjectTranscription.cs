@@ -109,7 +109,10 @@ public sealed class ProjectTranscription(ProjectStore store, AudioExtractor extr
         var (stt, hash) = SttInputs(project, settings, vadHash, options, route);
         project.Options = project.Options with { Preset = options.Preset ?? project.Options.Preset, SourceLanguage = stt.Language, Stt = route };
         var plan = ChunkPlanner.Plan(analysis, options.TargetChunkMs);
-        var worker = new ChunkTranscription(paths, CompletedHash(project, StageName.Extract), stt, analysis, options, extractor, transcriber, progress, AllowPaidRequests);
+        // 缓存代与 Running 一起落盘，包括超限后递归分块的记录。
+        if (options.Force) project.TranscriptionCacheGeneration = Guid.NewGuid();
+        var worker = new ChunkTranscription(paths, CompletedHash(project, StageName.Extract), stt, analysis, options, extractor, transcriber, progress, AllowPaidRequests)
+            { CacheGeneration = project.TranscriptionCacheGeneration };
         project.InvalidateAfter(StageName.Transcribe);
         try
         {

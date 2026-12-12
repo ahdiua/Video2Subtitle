@@ -14,7 +14,7 @@ internal static class ProjectModelMigration
         var filled = p.Options;
         bool Done(StageName stage) => p.Stages.GetValueOrDefault(stage)?.Status == StageStatus.Done;
         var timing = filled.Preset == Preset.Anime ? settings.Anime : settings.Lecture;
-        if (old?.Stt == null && Done(StageName.Transcribe) && p.Stages.GetValueOrDefault(StageName.Vad)?.InputHash is { } vadHash)
+        if (old?.RecordedStt == null && Done(StageName.Transcribe) && p.Stages.GetValueOrDefault(StageName.Vad)?.InputHash is { } vadHash)
         {
             HashSet<string> models = [new SttRoute().Model, filled.Stt.Model];
             await ReadLogAsync(paths.SttLog, row => { if (Text(row, "model") is { } model) models.Add(model); }, ct);
@@ -23,9 +23,9 @@ internal static class ProjectModelMigration
             if (models.Any(m => Hash(m) == state.InputHash))
                 p.Stages[StageName.Transcribe] = state with { InputHash = Hash(filled.Stt.Model) };
         }
-        bool split = old?.Split == null && Done(StageName.Segment);
-        bool analyze = old?.Analyze == null && Done(StageName.Analyze) && p.PendingBibleHash == null;
-        bool translate = old?.Translate == null && Done(StageName.Translate);
+        bool split = old?.RecordedSplit == null && Done(StageName.Segment);
+        bool analyze = old?.RecordedAnalyze == null && Done(StageName.Analyze) && p.PendingBibleHash == null;
+        bool translate = old?.RecordedTranslate == null && Done(StageName.Translate);
         if (!split && !analyze && !translate) return;
 
         HashSet<LlmRoute> routes = [LlmRoute.SplitDefault, LlmRoute.AnalysisDefault, LlmRoute.OpenRouterSplit,

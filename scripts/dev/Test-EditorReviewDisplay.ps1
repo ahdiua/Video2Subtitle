@@ -1,53 +1,104 @@
-# 在隔离加载上下文中验证真实 VM，无需启动 WinUI。
-param([string]$AppDirectory = (Join-Path $PSScriptRoot '../../src/Video2Subtitle.App/bin/unpackaged/Debug/net10.0-windows10.0.26100.0/win-x64'))
+# 用 App 自带的 .NET 和 PRI 验证真实 VM，避免依赖 pwsh 进程的运行时和资源目录。
+param([string]$AppDirectory = (Join-Path $PSScriptRoot '../../src/Video2Subtitle.App/bin/unpackaged/Debug/net11.0-windows10.0.26100.0/win-x64'))
 $ErrorActionPreference = 'Stop'
 $folder = (Resolve-Path -LiteralPath $AppDirectory).Path
-if (-not ('ReviewDisplayContext' -as [type])) {
-    Add-Type -TypeDefinition @'
-using System.IO;
-using System.Reflection;
-using System.Runtime.Loader;
-public sealed class ReviewDisplayContext(string folder) : AssemblyLoadContext(true) {
-    protected override Assembly Load(AssemblyName name) {
-        if (name.Name.StartsWith("System.") || name.Name == "System" || name.Name == "netstandard") return null;
-        string candidate = Path.Combine(folder, name.Name + ".dll");
-        return File.Exists(candidate) ? LoadFromAssemblyPath(candidate) : null;
-    }
-}
-'@
-}
-$context = [ReviewDisplayContext]::new($folder)
-$app = $context.LoadFromAssemblyPath((Join-Path $folder 'Video2Subtitle.App.dll'))
-$core = $context.LoadFromAssemblyPath((Join-Path $folder 'Video2Subtitle.Core.dll'))
-$failures = @()
+$work = [IO.Directory]::CreateTempSubdirectory('v2s-editor-check-').FullName
 try {
-    $sample = $app.GetType('Video2Subtitle.App.ViewModels.SampleData').GetMethod('Editor').Invoke($null, $null)
-    if ($sample.EditStartText -cne $sample.SelectedCue.StartText -or $sample.EditEndText -cne $sample.SelectedCue.EndText) {
-        $failures += 'SampleInspectorUsesSelectedTimecodes'
+    $project = Join-Path $work 'EditorCheck.csproj'
+    @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Video2Subtitle.App" HintPath="$(AppDirectory)/Video2Subtitle.App.dll" />
+    <Reference Include="Video2Subtitle.Core" HintPath="$(AppDirectory)/Video2Subtitle.Core.dll" />
+    <Reference Include="CommunityToolkit.Mvvm" HintPath="$(AppDirectory)/CommunityToolkit.Mvvm.dll" />
+  </ItemGroup>
+</Project>
+'@ | Out-File -LiteralPath $project -Encoding utf8NoBOM
+    @'
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Video2Subtitle.App.ViewModels;
+using Video2Subtitle.Core.Editing;
+using Video2Subtitle.Core.Models;
+using Video2Subtitle.Core.Settings;
+using Video2Subtitle.Core.Workspace;
+
+const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+static void Set(object target, string name, object value) =>
+    target.GetType().GetField(name, flags)!.SetValue(target, value);
+static void Check(bool ok, string name)
+{
+    if (!ok) throw new InvalidOperationException(name);
+    Console.WriteLine($"通过 {name}");
+}
+
+Environment.SetEnvironmentVariable("V2S_DEMO", "sample");
+var samples = typeof(EditorViewModel).Assembly.GetType("Video2Subtitle.App.ViewModels.SampleData", true)!;
+var sample = (EditorViewModel)samples.GetMethod("Editor")!.Invoke(null, null)!;
+Check(sample.EditStartText == sample.SelectedCue!.StartText && sample.EditEndText == sample.SelectedCue.EndText,
+    "SampleInspectorUsesSelectedTimecodes");
+
+var project = new Project { Id = "example", VideoPath = "example.mkv" };
+var stamp = DateTimeOffset.Parse("2026-12-06T22:23:00+00:00");
+project.Stages[StageName.Analyze] = new(StageStatus.Done, stamp.AddHours(1));
+var bible = new FilmBible("概要", "平和", [], []);
+var vm = new BibleViewModel();
+foreach (string evidence in new[] { "stamp", "log", "unknown" })
+{
+    project.LastAnalysis = evidence == "stamp" ? new(stamp, "analysis-model") : null;
+    var document = new BibleDocument(project, bible, null, [], "file", "cues", false, null)
+        { LastLoggedAnalysis = evidence == "log" ? new(stamp, "logged-model") : null };
+    Set(vm, "document", document);
+    Set(vm, "draft", bible);
+    typeof(BibleViewModel).GetMethod("RefreshInfo", flags)!.Invoke(vm, null);
+    string model = evidence switch { "stamp" => "analysis-model", "log" => "logged-model", _ => project.Options.Analyze.Model };
+    Check(vm.AnalyzedText.Contains(model, StringComparison.Ordinal) && !Regex.IsMatch(vm.AnalyzedText, @"\d{2}:\d{2}"),
+        $"AnalysisDisplayShowsModelOnly({evidence})");
+}
+
+// 直接触发布局变更后的刷新，不启动项目页依赖的 UI 消息循环。
+var editor = new EditorViewModel();
+void ChangeLayout(SubtitleLayout layout)
+{
+    project.Options = project.Options with { Layout = layout };
+    typeof(EditorViewModel).GetMethod("RefreshReviewLayout", flags)!.Invoke(editor, null);
+}
+Cue[] cues = [
+    new() { Id = 1, Source = "第一句", StartMs = 0, EndMs = 2000 },
+    new() { Id = 2, Source = "第二句", StartMs = 2200, EndMs = 4200, SourceFix = "修正" }
+];
+var overview = new ProjectOverview(project, [], [], [], 32, [], [], 2, 0);
+Set(editor, "document", new EditorDocument(project, cues, [], "hash", overview, false));
+Set(editor, "buffer", new EditorBuffer(cues));
+editor.ShowIssuesOnly = true;
+Check(editor.Cues.Count == 2, "BilingualMissingTranslations");
+ChangeLayout(SubtitleLayout.SourceOnly);
+Check(editor.Cues.Count == 1 && editor.Cues[0].Id == 2, "SourceOnlyIssues");
+editor.NextIssueCommand.Execute(null);
+Check(editor.SelectedCue?.Id == 2, "SourceOnlyNextIssue");
+ChangeLayout(SubtitleLayout.TranslationAbove);
+Check(editor.Cues.Count == 2, "RestoreBilingualIssues");
+'@ | Out-File -LiteralPath (Join-Path $work 'Program.cs') -Encoding utf8NoBOM
+    $bin = Join-Path $work 'bin'
+    & dotnet build $project "-p:AppDirectory=$folder" -o $bin -nologo -v:q
+    if ($LASTEXITCODE -ne 0) { throw '编译编辑器自查程序失败' }
+    $stage = Join-Path $work 'app'
+    Copy-Item -LiteralPath $folder -Destination $stage -Recurse
+    foreach ($ext in 'exe', 'dll') {
+        Copy-Item -LiteralPath (Join-Path $bin "EditorCheck.$ext") -Destination $stage
     }
-    $docType = $core.GetType('Video2Subtitle.Core.Editing.BibleDocument')
-    $vmType = $app.GetType('Video2Subtitle.App.ViewModels.BibleViewModel')
-    $vm = [Activator]::CreateInstance($vmType)
-    $flags = [Reflection.BindingFlags]'NonPublic,Instance'
-    foreach ($evidence in 'stamp', 'log', 'unknown') {
-        $project = @{ Id='example'; VideoPath='example.mkv'; Stages=@{Analyze=@{Status=2;UpdatedUtc='2026-12-06T23:18:00+00:00'}} }
-        $actual = [DateTimeOffset]::Parse('2026-12-06T22:23:00+00:00')
-        if ($evidence -eq 'stamp') { $project.LastAnalysis = @{Time=$actual;Model='analysis-model'} }
-        $data = @{Project=$project;Bible=@{Synopsis='概要';Tone='平和';Characters=@();Terms=@()};Cues=@();FileHash='file';CuesHash='cues'}
-        if ($evidence -eq 'log') { $data.LastLoggedAnalysis = @{Time=$actual;Model='logged-model'} }
-        $doc = [Text.Json.JsonSerializer]::Deserialize(($data | ConvertTo-Json -Depth 10), $docType)
-        $vmType.GetField('document',$flags).SetValue($vm,$doc)
-        $vmType.GetField('draft',$flags).SetValue($vm,$doc.Bible)
-        [void]$vmType.GetMethod('RefreshInfo',$flags).Invoke($vm,$null)
-        # 只显示生成模型，不显示时间；模型依次取分析记录、调用日志、项目路由
-        $model = @{ stamp = 'analysis-model'; log = 'logged-model'; unknown = 'gemini-4-argon' }[$evidence]
-        # 样例 bible 没有生成记录，会带「 · 已手动修改」后缀
-        if (-not $vm.AnalyzedText.StartsWith("$model 生成") -or $vm.AnalyzedText -match '\d{2}:\d{2}') {
-            $failures += "AnalysisDisplayShowsModelOnly($evidence)"
-        }
+    foreach ($ext in 'runtimeconfig.json', 'deps.json', 'pri') {
+        Copy-Item -LiteralPath (Join-Path $stage "Video2Subtitle.App.$ext") -Destination (Join-Path $stage "EditorCheck.$ext")
     }
-    if ($failures.Count) { throw ($failures -join ', ') }
-    '通过 SampleInspectorUsesSelectedTimecodes、AnalysisDisplayShowsModelOnly'
+    & (Join-Path $stage 'EditorCheck.exe')
+    if ($LASTEXITCODE -ne 0) { throw '编辑器自查失败' }
 } finally {
-    $context.Unload()
+    Remove-Item -LiteralPath $work -Recurse -Force
 }

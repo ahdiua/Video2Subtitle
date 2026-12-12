@@ -20,11 +20,21 @@ public sealed record ExportResult(string[] Files, bool Skipped)
 internal sealed record ExportInputs(string CuesHash, SubtitleLayout Layout, string Preset, AssStyle Style, string[] Paths,
     int Width, int Height, int TranslationLimit, string SourceLanguage, string TargetLanguage, int Version);
 
+internal sealed class ExportConfirmationRequired(IReadOnlyDictionary<string, string> conflicts)
+    : InvalidOperationException(UiCulture.Format(Messages.ConfirmReplacingSubtitles, string.Join(Environment.NewLine, conflicts.Keys)))
+{
+    internal IReadOnlyDictionary<string, string> Conflicts => conflicts;
+}
+
 public sealed class ProjectExport(ProjectStore store, AppSettings settings)
 {
     internal Action<string>? BeforeCommit { get; init; }
     internal string? ExpectedCuesHash { get; init; }
-    internal async Task<ExportResult> ExportEditorAsync(string video, ExportOptions options, string fileHash, CancellationToken ct)
+    internal Task<ExportResult> ExportEditorAsync(string video, ExportOptions options, string fileHash, CancellationToken ct) =>
+        ExportEditorAsync(video, options, fileHash, null, ct);
+
+    internal async Task<ExportResult> ExportEditorAsync(string video, ExportOptions options, string fileHash,
+        IReadOnlyDictionary<string, string>? confirmed, CancellationToken ct)
     {
         var file = ProjectStore.SourceFile(video);
         var paths = store.GetPaths(file.FullName, file.Length);
@@ -36,7 +46,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             throw new Editing.EditorConflictException();
         options = options with { Style = StylePreset(project.Options, settings, options) };
         project.Options = project.Options with { Layout = options.Layout, ExportFormat = options.Format };
-        return await ExportLockedAsync(project, options, true, null, ct);
+        return await ExportLockedAsync(project, options, true, null, confirmed, ct);
     }
     public async Task<ExportResult> RunAsync(string video, ExportOptions options, bool force = false, CancellationToken ct = default)
     {
@@ -44,7 +54,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         var paths = store.GetPaths(source.FullName, source.Length);
         using var lease = ProjectStore.Lock(paths);
         var project = await store.ReadSegmentedAsync(source, paths, ct);
-        return await ExportLockedAsync(project, options, force, null, ct);
+        return await ExportLockedAsync(project, options, force, null, null, ct);
     }
 
     public async Task<ExportResult> ReexportAsync(string video, PipelineOptions options, RunPlan reviewed, CancellationToken ct)
@@ -63,7 +73,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             throw new InvalidOperationException(RunPlan.ChangedMessage);
         var project = await store.ReadSegmentedAsync(file, paths, ct);
         project.Options = ProjectStages.EffectiveOptions(project, options);
-        var result = await ExportLockedAsync(project, options.Export ?? new(), true, reviewed.CuesHash, ct);
+        var result = await ExportLockedAsync(project, options.Export ?? new(), true, reviewed.CuesHash, null, ct);
         if (project.ForcedRun != null)
         {
             project.ForcedRun = null;
@@ -72,7 +82,8 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         return result;
     }
 
-    private async Task<ExportResult> ExportLockedAsync(Project project, ExportOptions options, bool force, string? reviewedCues, CancellationToken ct)
+    private async Task<ExportResult> ExportLockedAsync(Project project, ExportOptions options, bool force, string? reviewedCues,
+        IReadOnlyDictionary<string, string>? confirmed, CancellationToken ct)
     {
         var cues = await store.ReadCuesAsync(project, ct);
         string cuesHash = CuesHash(cues);
@@ -83,22 +94,27 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         var inputs = Inputs(project, settings, options, cuesHash, catalog);
         var files = inputs.Paths;
         string hash = InputHash(inputs);
-        var (observed, current) = await InspectOutputsAsync(project, inputs, hash, ct);
+        var (observed, current) = await InspectOutputsAsync(project, inputs, hash, store.IgnorePathCase, ct);
         if (!force && current)
         {
             if (RecordStyle()) await store.SaveLockedAsync(project, ct);
             return Result(true);
         }
+        // 确认期间不持锁。重进时重新检查所有目标，确认只对当时的路径和内容有效。
+        var conflicts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in files)
+            if (observed[file] is { } digest && project.ExportedFileHashes.GetValueOrDefault(file) != digest)
+                conflicts.Add(file, digest);
+        if (!options.Overwrite && confirmed != null && conflicts.Any(p => confirmed.GetValueOrDefault(p.Key) != p.Value))
+            throw new ExportConfirmationRequired(conflicts);
+
         return await store.RunStageAsync(project, StageName.Export, hash, async token =>
         {
+            if (!options.Overwrite && confirmed == null && conflicts.Keys.FirstOrDefault() is { } conflict)
+                throw Refuse(conflict, project.ExportedFileHashes.ContainsKey(conflict)
+                    ? Messages.ThisSubtitleFileWasEditedAfterExport : Messages.ThisFileWasNotExportedByThisProject);
             foreach (string file in files)
-            {
-                if (options.Overwrite || observed[file] == null) continue;
-                if (!project.ExportedFileHashes.TryGetValue(file, out var prior)) throw Refuse(file, Messages.ThisFileWasNotExportedByThisProject);
-                if (prior != observed[file]) throw Refuse(file, Messages.ThisSubtitleFileWasEditedAfterExport);
-            }
-            foreach (string file in files)
-                await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], token);
+                await WriteOutputAsync(project, file, Encoding.UTF8.GetBytes(Render(file, token)), observed[file], conflicts.ContainsKey(file), token);
             RecordStyle();
             return Result(false);
         }, ct);
@@ -123,11 +139,12 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
     }
 
     internal static async Task<(Dictionary<string, string?> Observed, bool Current)> InspectOutputsAsync(Project project,
-        ExportInputs inputs, string hash, CancellationToken ct)
+        ExportInputs inputs, string hash, bool ignorePathCase, CancellationToken ct)
     {
         var files = inputs.Paths;
         var state = project.Stages.GetValueOrDefault(StageName.Export);
-        var recorded = new Dictionary<string, string>(project.ExportedFileHashes, StringComparer.OrdinalIgnoreCase);
+        var recorded = new Dictionary<string, string>(project.ExportedFileHashes,
+            ignorePathCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         project.ExportedFileHashes = recorded;
         // 1f 的数组没有路径。旧输入指纹包括有序输出路径，只有完全匹配才可绑定旧摘要。
         if (project.ExportContentHashes is { } legacy && legacy.Length == files.Length &&
@@ -167,7 +184,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             limit, project.Options.SourceLanguage, project.Options.TargetLanguage, 2);
     }
 
-    private async Task WriteOutputAsync(Project project, string file, byte[] bytes, string? observed, CancellationToken ct)
+    private async Task WriteOutputAsync(Project project, string file, byte[] bytes, string? observed, bool keepBackup, CancellationToken ct)
     {
         string? backup = null;
         try
@@ -179,7 +196,7 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             if (backup == null) return;
             if (await ExistingHashAsync(backup, CancellationToken.None) != observed)
                 throw new InvalidOperationException(UiCulture.Format(Messages.AConflictOccurredWhileReplacingThePreviousVersion, file, backup));
-            File.Delete(backup);
+            if (!keepBackup) File.Delete(backup);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -210,16 +227,22 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
             _ => throw new ArgumentException(Messages.UnknownSubtitleFormatSelectAssSrtOrBoth)
         };
         string path = Path.GetFullPath(video);
+        string? explicitExtension = null;
         if (options.Out != null)
         {
             string output = Path.GetFullPath(options.Out);
             string ext = Path.GetExtension(output);
             if (Directory.Exists(output) || Path.EndsInDirectorySeparator(output) || ext.Length == 0 && !File.Exists(output))
                 path = Path.Combine(output, Path.GetFileName(video));
-            else if (extensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) path = output;
+            else if (extensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+            {
+                path = output;
+                explicitExtension = ext;
+            }
             else throw new ArgumentException(Messages.TheOutExtensionMustMatchFormatYouCan);
         }
-        string[] files = extensions.Select(ext => Path.ChangeExtension(path, ext)).ToArray();
+        string[] files = extensions.Select(ext => ext.Equals(explicitExtension, StringComparison.OrdinalIgnoreCase)
+            ? path : Path.ChangeExtension(path, ext)).ToArray();
         if (files.Contains(Path.GetFullPath(video), StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException(Messages.TheOutputSubtitlePathMatchesTheInputVideo);
         return files;

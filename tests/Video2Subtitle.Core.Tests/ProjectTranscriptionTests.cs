@@ -18,7 +18,7 @@ using Xunit;
 
 namespace Video2Subtitle.Core.Tests;
 
-public sealed class ProjectTranscriptionTests : IDisposable
+public sealed partial class ProjectTranscriptionTests : IDisposable
 {
     private readonly DirectoryInfo dir = Directory.CreateTempSubdirectory("v2s-transcription-");
     private readonly string video, env = "V2S_STT_TEST_" + Guid.NewGuid().ToString("N");

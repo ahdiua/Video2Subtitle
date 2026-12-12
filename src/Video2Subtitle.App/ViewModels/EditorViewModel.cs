@@ -14,7 +14,7 @@ public sealed partial class CueRowViewModel : ObservableObject
 {
     [ObservableProperty] public partial int Index { get; set; }
     public int Id { get; init; }
-    internal (Cue? Cue, long? PreviousEnd, SegmentationOptions? Timing, bool Chinese) Assessment { get; set; }
+    internal (Cue? Cue, long? PreviousEnd, SegmentationOptions? Timing, bool Chinese, SubtitleLayout Layout) Assessment { get; set; }
     [ObservableProperty] public partial bool IsEdited { get; set; }
     [ObservableProperty] public partial bool IsRetranslating { get; set; }
     public bool HasTranslation => !string.IsNullOrWhiteSpace(Translation);

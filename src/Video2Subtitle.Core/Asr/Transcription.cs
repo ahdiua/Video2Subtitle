@@ -10,6 +10,17 @@ public sealed record SttSegment(decimal Start, [property: JsonRequired] decimal 
 public sealed record SttUsage(decimal? Cost, decimal Seconds);
 public sealed record SttResponse
 {
+    public SttResponse() { }
+
+    // 只在空白文本时接受缺失的 words，显式空数组仍然有效。
+    [JsonConstructor]
+    internal SttResponse(SttWord[]? words, string? text)
+    {
+        Text = text;
+        Words = words ?? (string.IsNullOrWhiteSpace(text)
+            ? [] : throw new JsonException(Messages.TheSpeechResponseIsMissingWordsOrTimestamps));
+    }
+
     public SttWord[] Words { get; init; } = [];
     public required SttSegment[] Segments { get; init; }
     public string? Text { get; init; }
@@ -18,9 +29,7 @@ public sealed record SttResponse
     public static SttResponse Parse(string raw)
     {
         var response = JsonSerializer.Deserialize(raw, SttJsonContext.Default.SttResponse);
-        // 整块没有人声（如片尾只有音乐）时，服务返回空 text 并省略 words；源生成器对缺失的 init 属性给 null。
-        if (response is { Words: null } && string.IsNullOrWhiteSpace(response.Text)) response = response with { Words = [] };
-        if (response is not { Words: not null, Segments: not null } || response.Words.Any(w => w?.Word is null) ||
+        if (response is not { Segments: not null } || response.Words.Any(w => w?.Word is null) ||
             response.Segments.Any(s => s is null))
             throw new JsonException(Messages.TheSpeechResponseIsMissingWordsOrTimestamps);
         return response;

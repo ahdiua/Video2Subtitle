@@ -16,7 +16,7 @@ public sealed class LlmSplitterTests
         public Task<LlmResult<T>> GenerateJsonAsync<T>(LlmRequest request, LlmSchema schema, JsonTypeInfo<T> type, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            Requests.Add(request);
+            lock (Requests) Requests.Add(request);
             string json = generate(request);
             var value = JsonSerializer.Deserialize(json, type)!;
             return Task.FromResult(new LlmResult<T>(value, json, new(10, 10, 3, 0), .01m, TimeSpan.Zero, "mock", null, "STOP", 1));

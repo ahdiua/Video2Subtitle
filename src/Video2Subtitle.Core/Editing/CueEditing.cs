@@ -111,9 +111,13 @@ public static class CueEditing
                     time = word.StartMs + audioOffset;
                     if (within > 0)
                     {
-                        long end = word.EndMs ?? (split + 1 < tokens.Length ? tokens[split + 1].StartMs : c.EndMs - audioOffset);
+                        // 词尾未知时不能跨字幕取下一词。手工缩短过的字幕也只在可见区间插值。
+                        long end = word.EndMs ?? (split + 1 < c.TokenEnd ? tokens[split + 1].StartMs : c.EndMs - audioOffset);
+                        long start = Math.Max(time, c.StartMs);
+                        end = Math.Min(end + audioOffset, c.EndMs);
                         double fraction = (double)within / wordLength;
-                        time += (long)Math.Round((end - word.StartMs) * fraction);
+                        time = end > start ? start + (long)Math.Round((end - start) * fraction)
+                            : c.StartMs + (long)Math.Round((c.EndMs - c.StartMs) * ratio);
                         if (fraction >= .5) split++;
                     }
                     break;
@@ -156,14 +160,18 @@ public static class CueEditing
         return c;
     }
 
-    public static string? Issue(Cue assessed, Cue? previous, SegmentationOptions options)
+    public static string? Issue(Cue assessed, Cue? previous, SegmentationOptions options,
+        SubtitleLayout layout = SubtitleLayout.TranslationAbove)
     {
         var c = assessed;
         int length = Length(c.Translation ?? "");
         double seconds = (c.EndMs - c.StartMs) / 1000d;
         List<string> issues = [];
-        if (string.IsNullOrWhiteSpace(c.Translation)) issues.Add(Messages.Untranslated);
-        if (c.Flags.HasFlag(CueFlags.IncompleteTranslation)) issues.Add(Messages.SomeMergedCuesWereUntranslatedTheTranslationIs);
+        if (layout != SubtitleLayout.SourceOnly)
+        {
+            if (string.IsNullOrWhiteSpace(c.Translation)) issues.Add(Messages.Untranslated);
+            if (c.Flags.HasFlag(CueFlags.IncompleteTranslation)) issues.Add(Messages.SomeMergedCuesWereUntranslatedTheTranslationIs);
+        }
         if (c.Flags.HasFlag(CueFlags.TooLong)) issues.Add(UiCulture.Format(Messages.TranslationLengthCharsLimit, length, options.TranslationLimit));
         if (c.Flags.HasFlag(CueFlags.TooFast)) issues.Add(UiCulture.Format(Messages.ReadingSpeedCharsSecLimit, length / seconds, options.CpsWarningThreshold));
         if (c.Flags.HasFlag(CueFlags.TooShort)) issues.Add(UiCulture.Format(Messages.DurationSecMinimumSec, seconds, options.MinDurationMs / 1000d));

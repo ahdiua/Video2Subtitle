@@ -614,7 +614,8 @@ public sealed class ProofreadTests : IDisposable
         project.Stages[StageName.Translate] = new(StageStatus.Done, DateTimeOffset.UtcNow, "translated-hash");
         await store.SaveAsync(project, Ct);
         var cliSettings = new SettingsStore(Path.Combine(dir.FullName, "cli-resume-settings.json"));
-        await cliSettings.SaveAsync(settings, Ct);
+        // 本用例验证已保存的第 0 批能续用，必须让它先落盘再让第 1 批失败。
+        await cliSettings.SaveAsync(settings with { LlmMaxConcurrency = 1 }, Ct);
 
         bool failSecond = true;
         var fake = new LlmSplitterTests.Fake(r =>
@@ -629,6 +630,7 @@ public sealed class ProofreadTests : IDisposable
         Assert.NotEqual(0, await root.Parse(["proofread", video, "--force"]).InvokeAsync(new() { Output = out1, Error = new StringWriter() }, Ct));
         var generation = (await store.OpenOrCreateAsync(video, Ct)).ProofreadCacheGeneration;
         int firstBatchCalls = fake.Requests.Count(r => r.CorrelationId!.EndsWith("/proofread/0", StringComparison.Ordinal));
+        Assert.Equal(1, firstBatchCalls);
 
         // 用同一条命令重跑：接着上次的进度，批 0 命中缓存，不换缓存代。
         failSecond = false;

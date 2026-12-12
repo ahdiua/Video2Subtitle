@@ -13,7 +13,7 @@
   dotnet run --project src/Video2Subtitle.Cli -- <命令> [参数]
   ```
 
-  也可以先构建，再直接运行 `src/Video2Subtitle.Cli/bin/Debug/net10.0/v2s`（Windows 上是 `v2s.exe`）。
+  也可以先构建，再直接运行 `src/Video2Subtitle.Cli/bin/Debug/net11.0/v2s`（Windows 上是 `v2s.exe`）。
 
 每个命令都可以加 `--help` 查看完整参数。
 
@@ -62,7 +62,7 @@ v2s run lecture.mp4 --preset lecture --src en --format both
 | `--style` | ASS 样式：`ass-anime`、`ass-default`、`ass-sans`、`ass-serif`、`ass-shadow` 或 `ass-box`，默认沿用项目上次用的样式。各样式的外观见[使用指南](usage.md)「字幕样式」。推荐字体没装时，导出会打印改用了哪个字体 |
 | `--format ass\|srt\|both` | 字幕格式，默认 `ass` |
 | `--out <路径>` | 字幕文件或目录，默认写在视频旁边 |
-| `--overwrite` | 允许覆盖不是本项目导出的字幕文件 |
+| `--overwrite` | 允许覆盖外部字幕或导出后被修改的字幕，原件在同目录备份为 `*.v2s-conflict-*` |
 | `--projects-root <目录>` | 本次命令使用的项目根目录 |
 
 **模型跟随设置**：

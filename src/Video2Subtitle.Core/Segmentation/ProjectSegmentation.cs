@@ -78,6 +78,9 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
         }
         if (!evaluation)
         {
+            // 合并时仍读最新版本。旧字幕已损坏时，在付费和更改阶段状态之前停止。
+            await ReadMergeSourceAsync(paths, ct);
+            if (force) project.SegmentationCacheGeneration = Guid.NewGuid();
             project.Options = project.Options with { Preset = selected };
             if (!noLlm) project.Options = ProjectRoutes.Record(project.Options, StageName.Segment, route);
             project.InvalidateAfter(StageName.Segment);
@@ -112,7 +115,7 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                         try
                         {
                             var saved = await AtomicJson.ReadAsync(path, SplitJson.Default.BatchDecision, token);
-                            if (CacheMatches(saved, jobs[index], format))
+                            if (saved.CacheGeneration == project.SegmentationCacheGeneration && CacheMatches(saved, jobs[index], format))
                             {
                                 batches[index] = saved;
                                 BatchProgress?.Invoke(Interlocked.Increment(ref finished), jobs.Length);
@@ -122,7 +125,11 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
                         catch (JsonException) { /* 重算损坏的批次。 */ }
                     }
                     batches[index] = await splitter.RunAsync(jobs[index], token, correlationPrefix);
-                    if (!evaluation) await AtomicJson.WriteAsync(path, batches[index], SplitJson.Default.BatchDecision, CancellationToken.None);
+                    if (!evaluation)
+                    {
+                        var entry = batches[index] with { CacheGeneration = project.SegmentationCacheGeneration };
+                        await AtomicJson.WriteAsync(path, entry, SplitJson.Default.BatchDecision, CancellationToken.None);
+                    }
                     BatchProgress?.Invoke(Interlocked.Increment(ref finished), jobs.Length);
                 });
             }
@@ -202,6 +209,21 @@ public sealed class ProjectSegmentation(ProjectStore store, AppSettings settings
             return store.SaveLockedAsync(project, token);
         }
     }
+    internal static async Task<Cue[]> ReadMergeSourceAsync(ProjectPaths paths, CancellationToken ct)
+    {
+        if (!File.Exists(paths.Cues)) return [];
+        try
+        {
+            var previous = await AtomicJson.ReadAsync(paths.Cues, V2sJsonContext.Default.CueArray, ct);
+            if (previous.Any(c => c?.Source == null)) throw new InvalidDataException(Messages.CorruptCuesBeforeSegmentation);
+            return previous;
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException(Messages.CorruptCuesBeforeSegmentation, ex);
+        }
+    }
+
     private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
     internal static SplitInputs Inputs(Token[] tokens, VadResult vad, SegmentationOptions options, string? prompt,

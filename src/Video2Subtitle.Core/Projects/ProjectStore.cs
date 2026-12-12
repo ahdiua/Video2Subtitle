@@ -165,8 +165,8 @@ public sealed class ProjectStore(AppSettings settings, MediaProbe probe)
         var options = original ?? new ProjectOptions();
         var filled = options with
         {
-            Stt = original?.Stt ?? settings.Stt, Split = original?.Split ?? settings.Split,
-            Analyze = original?.Analyze ?? settings.Analyze, Translate = original?.Translate ?? settings.Translate
+            Stt = original?.RecordedStt ?? settings.Stt, Split = original?.RecordedSplit ?? settings.Split,
+            Analyze = original?.RecordedAnalyze ?? settings.Analyze, Translate = original?.RecordedTranslate ?? settings.Translate
         };
         if (filled != original)
         {

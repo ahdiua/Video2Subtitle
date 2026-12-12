@@ -1212,6 +1212,12 @@
   <data name="UseBeforeOpenRouterReasoningEffortEGOpenrouter" xml:space="preserve">
     <value>Use # before OpenRouter reasoning effort, e.g. openrouter:google/gemini-4-argon#medium. Only AI Studio supports service tiers. {0}</value>
   </data>
+  <data name="CorruptCuesBeforeSegmentation" xml:space="preserve">
+    <value>The existing cues.json could not be read. Processing stopped to protect your edits. Repair the file or restore a backup and try again.</value>
+  </data>
+  <data name="ConfirmReplacingSubtitles" xml:space="preserve">
+    <value>These subtitle files came from another project or were changed after export. Back them up and overwrite them?&#xA;{0}</value>
+  </data>
   <data name="UseOverwriteToConfirmOrChooseAnotherPath" xml:space="preserve">
     <value>“{0}”: {1}. Use --overwrite to confirm or choose another path with --out.</value>
   </data>

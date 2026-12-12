@@ -212,13 +212,18 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             {
                 var state = project.Stages.GetValueOrDefault(first.Value);
                 // 阶段已提交，但调用者可能还没来得及推进检查点。用执行前状态区分上一轮的 Done。
-                // 进入本次强制在线翻译后已有独立的缓存代；在该代续跑，仍强制 Export。
-                bool resumeOnline = first == StageName.Translate && run.Mode != TranslationMode.Batch &&
-                    state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
-                bool resumeProofread = first == StageName.Proofread &&
-                    state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed };
+                // 已进入本轮缓存代的阶段正常续跑，之后的阶段仍强制执行。旧转写和断句检查点无代号，不认领历史缓存。
+                bool resume = state is { InputHash: not null, Status: StageStatus.Running or StageStatus.Pending or StageStatus.Failed }
+                    && first switch
+                    {
+                        StageName.Transcribe => project.TranscriptionCacheGeneration != Guid.Empty,
+                        StageName.Segment => project.SegmentationCacheGeneration != Guid.Empty,
+                        StageName.Translate => run.Mode != TranslationMode.Batch,
+                        StageName.Proofread => true,
+                        _ => false
+                    };
                 if (checkpoint.Started && state != checkpoint.Before &&
-                    (state?.Status == StageStatus.Done || resumeOnline || resumeProofread || first == StageName.Translate &&
+                    (state?.Status == StageStatus.Done || resume || first == StageName.Translate &&
                         run.Mode == TranslationMode.Batch && state?.Status == StageStatus.Running))
                     first = StageApplicability.NextStage(applicable, first.Value);
             }

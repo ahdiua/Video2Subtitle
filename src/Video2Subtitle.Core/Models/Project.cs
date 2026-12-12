@@ -35,6 +35,23 @@ public sealed record ForcedRunCheckpoint(string OptionsHash, StageName NextStage
 
 public sealed record ProjectOptions
 {
+    public ProjectOptions() { }
+
+    // .NET 11 会保留缺失 init 属性的初值。记录清单实际提供的路由，供迁移时核对旧指纹。
+    [System.Text.Json.Serialization.JsonConstructor]
+    internal ProjectOptions(SttRoute? stt, LlmRoute? split, LlmRoute? analyze, LlmRoute? translate)
+    {
+        RecordedStt = stt;
+        RecordedSplit = split;
+        RecordedAnalyze = analyze;
+        RecordedTranslate = translate;
+    }
+
+    internal SttRoute? RecordedStt { get; private init; } = new();
+    internal LlmRoute? RecordedTranslate { get; private init; } = LlmRoute.AnalysisDefault;
+    internal LlmRoute? RecordedAnalyze { get; private init; } = LlmRoute.AnalysisDefault;
+    internal LlmRoute? RecordedSplit { get; private init; } = LlmRoute.SplitDefault;
+
     public Preset Preset { get; init; } = Preset.Anime;
     public string SourceLanguage { get; init; } = "auto";
     public string TargetLanguage { get; init; } = "zh-Hans";
@@ -43,12 +60,12 @@ public sealed record ProjectOptions
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Style { get; init; }
     public Export.SubtitleFormat? ExportFormat { get; init; }
-    public SttRoute Stt { get; init; } = new();
-    public LlmRoute Translate { get; init; } = LlmRoute.AnalysisDefault;
+    public SttRoute Stt { get => RecordedStt ?? new(); init => RecordedStt = value; }
+    public LlmRoute Translate { get => RecordedTranslate ?? LlmRoute.AnalysisDefault; init => RecordedTranslate = value; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LlmRoute? Proofread { get; init; }
-    public LlmRoute Analyze { get; init; } = LlmRoute.AnalysisDefault;
-    public LlmRoute Split { get; init; } = LlmRoute.SplitDefault;
+    public LlmRoute Analyze { get => RecordedAnalyze ?? LlmRoute.AnalysisDefault; init => RecordedAnalyze = value; }
+    public LlmRoute Split { get => RecordedSplit ?? LlmRoute.SplitDefault; init => RecordedSplit = value; }
 }
 
 public sealed class Project
@@ -71,6 +88,10 @@ public sealed class Project
     public BibleEditCommit? PendingBibleEdit { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public BibleTranslationRun? PendingBibleTranslation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid TranscriptionCacheGeneration { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid SegmentationCacheGeneration { get; set; }
     public Guid TranslationCacheGeneration { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public Guid ProofreadCacheGeneration { get; set; }

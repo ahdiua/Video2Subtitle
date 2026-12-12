@@ -53,8 +53,9 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         if (!File.Exists(paths.Cues) || !File.Exists(paths.Manifest)) return plan;
         var project = await store.ReadManifestAsync(paths, file.FullName, false, ct);
         var changed = project.EditorChangedIds.ToHashSet();
-        try { changed.UnionWith((await store.ReadCuesAsync(project, ct)).Where(c => c.Flags.HasFlag(CueFlags.Edited)).Select(c => c.Id)); }
-        catch (System.Text.Json.JsonException) { /* 损坏的产物仍允许重新断句。 */ }
+        // 同时验证待合并的字幕，避免转写付费后才发现损坏。
+        var previous = await ProjectSegmentation.ReadMergeSourceAsync(paths, ct);
+        changed.UnionWith(previous.Where(c => c.Flags.HasFlag(CueFlags.Edited)).Select(c => c.Id));
         return changed.Count == 0 ? plan : plan with { ReplacedEditCount = changed.Count,
             RerunReason = UiCulture.Format(Messages.RunningSegmentationAgainWillReplaceManualEditsIn, plan.RerunReason, changed.Count) };
     }
@@ -172,7 +173,7 @@ public sealed class RunPlanner(ProjectStore store, AppSettings settings)
         }
 
         var export = ProjectExport.Inputs(p, settings, output, ProjectExport.CuesHash(cues));
-        if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), ct)).Current)
+        if (force == StageName.Export || !(await ProjectExport.InspectOutputsAsync(p, export, ProjectExport.InputHash(export), store.IgnorePathCase, ct)).Current)
             return From(StageName.Export) with { CuesHash = export.CuesHash };
         return new([], false) { Applicable = applicable, CuesHash = export.CuesHash, PlannedOptions = updated };
 
