@@ -108,11 +108,11 @@ public sealed partial class ProjectViewModel
         if (version != styleFontsVersion) return;
         StyleFontsText = AppText.Format("SubtitleStyleFonts",
             string.Join(AppText.Get("SubtitleStyleFontSeparator"), fonts.Select(f => f.UsedFont).Distinct(StringComparer.OrdinalIgnoreCase)));
-        var notes = fonts.Where(f => !f.PreferredInstalled).Select(f => (f.PreferredIsVariable, f.UsedInstalled) switch
+        // 首选字体没装但备用字体已装好属于正常情况（上一行已写明实际字体），不再逐个说明
+        var notes = fonts.Where(f => !f.PreferredInstalled && (f.PreferredIsVariable || !f.UsedInstalled)).Select(f => (f.PreferredIsVariable, f.UsedInstalled) switch
         {
             (true, true) => AppText.Format("SubtitleStyleFontVariable", f.PreferredFont, f.UsedFont),
             (true, false) => AppText.Format("SubtitleStyleFontVariableMissing", f.PreferredFont),
-            (false, true) => AppText.Format("SubtitleStyleFontFallback", f.PreferredFont, f.UsedFont),
             _ => AppText.Format("SubtitleStyleFontMissing", f.PreferredFont)
         });
         StyleFontNotesText = string.Join(Environment.NewLine, notes);

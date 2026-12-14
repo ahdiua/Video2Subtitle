@@ -39,7 +39,6 @@ internal static class SampleData
         string fallback = style.FontFallbacks![0];
         vm.StyleFontsText = AppText.Format("SubtitleStyleFonts",
             string.Join(AppText.Get("SubtitleStyleFontSeparator"), fallback, style.JapaneseFonts![0]));
-        vm.StyleFontNotesText = AppText.Format("SubtitleStyleFontFallback", style.FontName, fallback);
         vm.DurationMs = Duration;
         vm.Speech = [.. Speech(Duration)];
         vm.Transcribed = [new(0, Duration)];

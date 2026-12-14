@@ -1589,9 +1589,6 @@
   <data name="SubtitleStyleFonts" xml:space="preserve">
     <value>字体：{0}</value>
   </data>
-  <data name="SubtitleStyleFontFallback" xml:space="preserve">
-    <value>{0} 未安装，已改用 {1}</value>
-  </data>
   <data name="SubtitleStyleFontMissing" xml:space="preserve">
     <value>{0} 未安装，播放器会换用其他字体</value>
   </data>

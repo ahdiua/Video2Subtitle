@@ -1589,9 +1589,6 @@ Log location: {1}</value>
   <data name="SubtitleStyleFonts" xml:space="preserve">
     <value>Fonts: {0}</value>
   </data>
-  <data name="SubtitleStyleFontFallback" xml:space="preserve">
-    <value>{0} isn't installed; using {1} instead</value>
-  </data>
   <data name="SubtitleStyleFontMissing" xml:space="preserve">
     <value>{0} isn't installed; the player will substitute another font</value>
   </data>
