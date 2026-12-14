@@ -173,7 +173,8 @@ public sealed record SegmentationOptions
 
 public sealed record AppSettings
 {
-    public int ThemeIndex { get; init; }
+    // 0 深色、1 浅色、2 跟随系统。新安装默认跟随系统；旧设置文件里写明的值照旧生效。
+    public int ThemeIndex { get; init; } = 2;
     public InterfaceLanguage InterfaceLanguage { get; init; } = InterfaceLanguage.System;
     public ProxySettings Proxy { get; init; } = new();
     public decimal MaxCostPerRun { get; init; }

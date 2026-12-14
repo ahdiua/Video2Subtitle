@@ -394,7 +394,7 @@ public sealed class WorkspaceTests : IDisposable
             await resume.Task.WaitAsync(ct);
             await store.SaveAsync(s, ct);
         } };
-        service.Update(original with { ThemeIndex = 2 });
+        service.Update(original with { ThemeIndex = 1 });  // 必须不同于默认值（跟随系统 = 2）
         var flush = service.FlushAsync(Ct);
         await entered.Task.WaitAsync(Ct);
         service.Update(original);

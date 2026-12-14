@@ -133,6 +133,18 @@ public sealed class SettingsAndModelsTests : IDisposable
         Assert.Throws<ArgumentException>(() => new OpenAiEndpointSettings { BaseUrl = url });
     }
 
+    [Fact]
+    public async Task ThemeDefaultsToFollowSystemButKeepsSavedChoice()
+    {
+        Assert.Equal(2, new AppSettings().ThemeIndex);
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        Assert.Equal(2, (await store.LoadAsync(Ct)).ThemeIndex);
+        await File.WriteAllTextAsync(store.FilePath, """{"proxy":{}}""", Ct);
+        Assert.Equal(2, (await store.LoadAsync(Ct)).ThemeIndex);
+        await File.WriteAllTextAsync(store.FilePath, """{"themeIndex":0}""", Ct);
+        Assert.Equal(0, (await store.LoadAsync(Ct)).ThemeIndex);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
