@@ -52,7 +52,7 @@ public sealed class MediaTests
             "-i", "in file", "-map", "0:a:2", "-vn", "-ac", "1", "-af", "aresample=async=1", "-ar", "16000", "-c:a", "flac", "out file"],
             AudioExtractor.BuildArguments("in file", 2, "out file"));
         Assert.Equal(["-hide_banner", "-nostdin", "-y", "-ss", "1.234", "-i", "in file",
-            "-t", "0.067", "-vn", "-c:a", "flac", "out file"],
+            "-t", "0.067", "-vn", "-af", "asetnsamples=n=4096:p=0", "-c:a", "flac", "out file"],
             AudioExtractor.BuildRangeArguments("in file", 1234, 67, "out file"));
     }
 

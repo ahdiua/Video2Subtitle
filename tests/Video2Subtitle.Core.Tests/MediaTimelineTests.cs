@@ -18,6 +18,19 @@ public sealed class MediaTimelineTests : IDisposable
         Assert.True(result.ExitCode == 0, result.StandardError);
     }
 
+    [Fact]
+    public async Task RangeExtractionSurvivesTinyFirstFrameAfterSeek()
+    {
+        // 块长 1000 采样时从 62 ms 定位，首帧只剩 8 个采样，旧参数会让 FLAC 编码器报 -22。
+        string flac = Path.Combine(dir.FullName, "audio.flac");
+        await Ffmpeg("-f", "lavfi", "-i", "sine=f=440:r=16000:d=2", "-af", "asetnsamples=n=1000:p=0", "-c:a", "flac", flac);
+        string chunk = Path.Combine(dir.FullName, "chunk.flac");
+        await new AudioExtractor(tools, runner).ExtractRangeAsync(flac, 62, 1000, chunk, Ct);
+        string raw = Path.Combine(dir.FullName, "chunk.pcm");
+        await Ffmpeg("-i", chunk, "-f", "s16le", "-ac", "1", raw);
+        Assert.Equal(16_000, new FileInfo(raw).Length / 2);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -27,8 +27,9 @@ public sealed class AudioExtractor(ToolLocator tools, IProcessRunner runner)
         ArgumentOutOfRangeException.ThrowIfNegative(startMs);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(durationMs);
         static string Seconds(long ms) => (ms / 1000m).ToString("0.000", CultureInfo.InvariantCulture);
+        // 定位后首帧可能只剩几个采样，FLAC 编码器按首帧定块长，小于 16 会报 -22；先重组成定长帧。
         return ["-hide_banner", "-nostdin", "-y", "-ss", Seconds(startMs), "-i", input,
-            "-t", Seconds(durationMs), "-vn", "-c:a", "flac", output];
+            "-t", Seconds(durationMs), "-vn", "-af", "asetnsamples=n=4096:p=0", "-c:a", "flac", output];
     }
 
     public static double? ParseProgress(string line, long durationMs)
