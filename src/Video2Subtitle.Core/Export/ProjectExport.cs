@@ -57,7 +57,8 @@ public sealed class ProjectExport(ProjectStore store, AppSettings settings)
         if (!File.Exists(paths.Cues) || await Editing.EditorStore.FileHashAsync(paths.Cues, ct) != fileHash)
             throw new Editing.EditorConflictException();
         options = options with { Style = StylePreset(project.Options, settings, options) };
-        project.Options = project.Options with { Layout = options.Layout, ExportFormat = options.Format };
+        project.Options = project.Options with { Layout = options.Layout, ExportFormat = options.Format,
+            HideAnnotations = options.HideAnnotations, SrtAnnotations = options.SrtAnnotations };
         return await ExportLockedAsync(project, options, true, null, confirmed, ct);
     }
     public async Task<ExportResult> RunAsync(string video, ExportOptions options, bool force = false, CancellationToken ct = default)

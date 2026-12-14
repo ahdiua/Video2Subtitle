@@ -190,7 +190,11 @@ internal sealed class ProjectStages(ProjectStore store, AppSettings settings) : 
             Layout = options.Export?.Layout ?? project.Options.Layout,
             Style = options.Export?.Style ?? project.Options.Style,
             ExportFormat = options.Export?.Format ?? project.Options.ExportFormat,
-            TargetLanguage = options.TargetLanguage ?? project.Options.TargetLanguage
+            TargetLanguage = options.TargetLanguage ?? project.Options.TargetLanguage,
+            Annotations = options.Annotations,
+            AnnotationsRight = options.AnnotationsRight,
+            HideAnnotations = options.Export?.HideAnnotations ?? project.Options.HideAnnotations,
+            SrtAnnotations = options.Export?.SrtAnnotations ?? project.Options.SrtAnnotations
         };
 
     internal StageName? PrepareCheckpoint(PipelineRun run, Project project, FileInfo source, ref bool changed)

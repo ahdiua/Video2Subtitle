@@ -53,6 +53,25 @@ public sealed partial class ProjectTranslationTests
     }
 
     [Fact]
+    public async Task AnnotationSettingsRecoveredForOlderProjectFiles()
+    {
+        var cues = await WriteCues(2);
+        foreach (var c in cues) c.Translation = "translated";
+        await store.WriteCuesAsync(project, cues, Ct);
+        await store.WriteBibleAsync(project, Bible, Ct);
+        var service = new ProjectAnnotations(store, settings, new ScriptedClient((_, _) => Task.FromResult("""{"items":[]}""")));
+        Assert.Null(await service.RecoverOptionsAsync(Video, new(), Ct));
+        // 直接运行译注不经过项目选项，相当于旧版项目文件：模式没记录，但阶段指纹里有
+        await service.RunAsync(Video, new PipelineOptions { Annotations = AnnotationMode.Standard, AnnotationsRight = true }, ct: Ct);
+        Assert.Equal((AnnotationMode.Standard, true), await service.RecoverOptionsAsync(Video, new(), Ct));
+        // 字幕改过之后指纹对不上，不再猜
+        var edited = await store.ReadCuesAsync(project, Ct);
+        edited[0].Translation = "changed";
+        await store.WriteCuesAsync(project, edited, Ct);
+        Assert.Null(await service.RecoverOptionsAsync(Video, new(), Ct));
+    }
+
+    [Fact]
     public async Task AnnotationConcurrencyAndBudget()
     {
         var cues = await WriteCues(1);

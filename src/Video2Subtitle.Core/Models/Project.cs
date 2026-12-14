@@ -68,6 +68,15 @@ public sealed record ProjectOptions
     public LlmRoute? Annotate { get; init; }
     public LlmRoute Analyze { get => RecordedAnalyze ?? LlmRoute.AnalysisDefault; init => RecordedAnalyze = value; }
     public LlmRoute Split { get => RecordedSplit ?? LlmRoute.SplitDefault; init => RecordedSplit = value; }
+    // 译注设置随项目保存，重新打开项目时恢复。旧版项目文件没有这几项（null）。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AnnotationMode? Annotations { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AnnotationsRight { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HideAnnotations { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SrtAnnotations { get; init; }
 }
 
 public sealed class Project

@@ -56,6 +56,27 @@ public sealed class ProjectAnnotations(ProjectStore store, AppSettings settings,
         project.Stages.GetValueOrDefault(StageName.Annotate) is { Status: StageStatus.Done } state &&
         state.InputHash == InputHash(project, cues, bible, options);
 
+    // 旧版项目文件没有保存译注模式：按已完成的译注阶段的输入指纹，反推当时用的模式和位置。
+    // 没跑过译注、已记录过模式、或指纹都对不上（比如之后改过字幕或换了模型）时返回 null。
+    public async Task<(AnnotationMode Mode, bool Right)?> RecoverOptionsAsync(string video, PipelineOptions options, CancellationToken ct = default)
+    {
+        var file = ProjectStore.SourceFile(video);
+        var paths = store.GetPaths(file.FullName, file.Length);
+        if (!File.Exists(paths.Manifest) || !File.Exists(paths.Cues)) return null;
+        var project = await store.ReadManifestAsync(paths, file.FullName, false, ct);
+        if (project.Options.Annotations != null ||
+            project.Stages.GetValueOrDefault(StageName.Annotate)?.Status != StageStatus.Done) return null;
+        var cues = await store.ReadCuesAsync(project, ct);
+        var bible = File.Exists(paths.Bible) ? await store.ReadBibleAsync(project, ct) : null;
+        LlmRoute?[] routes = [options.AnnotationRoute, project.Options.Annotate];
+        foreach (var route in routes.Distinct())
+            foreach (var mode in new[] { AnnotationMode.Selected, AnnotationMode.Standard, AnnotationMode.Detailed })
+                foreach (bool right in new[] { false, true })
+                    if (Current(project, cues, bible, options with { AnnotationRoute = route, Annotations = mode, AnnotationsRight = right }))
+                        return (mode, right);
+        return null;
+    }
+
     public async Task<AnnotationResult> RunAsync(string video, PipelineOptions options, bool force = false,
         CancellationToken ct = default, IProgress<PipelineProgress>? progress = null)
     {

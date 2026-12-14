@@ -54,6 +54,23 @@ public sealed class ProjectExportTests : IDisposable
     }
 
     [Fact]
+    public void EffectiveOptionsRecordAnnotationSettings()
+    {
+        var run = ProjectStages.EffectiveOptions(project, new(Export: new ExportOptions { HideAnnotations = true })
+            { Annotations = AnnotationMode.Selected, AnnotationsRight = true });
+        Assert.Equal(AnnotationMode.Selected, run.Annotations);
+        Assert.True(run.AnnotationsRight);
+        Assert.True(run.HideAnnotations);
+        Assert.False(run.SrtAnnotations);
+        // 不带导出设置的运行保留项目里记录的导出开关；译注模式按本次运行记录
+        project.Options = project.Options with { HideAnnotations = true, SrtAnnotations = true };
+        var plain = ProjectStages.EffectiveOptions(project, new());
+        Assert.Equal(AnnotationMode.Off, plain.Annotations);
+        Assert.True(plain.HideAnnotations);
+        Assert.True(plain.SrtAnnotations);
+    }
+
+    [Fact]
     public void EffectiveLayoutUsesOverrideThenProjectThenSettings()
     {
         var settings = new AppSettings { Layout = SubtitleLayout.TranslationAbove };

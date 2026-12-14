@@ -248,6 +248,14 @@ public sealed partial class ProjectViewModel
             StyleIndex = Math.Max(0, AssStyle.PresetIds.IndexOf(o.Style ?? settings.Current.StylePreset));
             ExportAss = o.ExportFormat is not SubtitleFormat.Srt;
             ExportSrt = o.ExportFormat is SubtitleFormat.Both or SubtitleFormat.Srt;
+            // 译注设置从项目恢复；旧版项目文件没记录模式时，按已完成的译注结果反推
+            var annotations = o.Annotations is { } savedMode ? (savedMode, o.AnnotationsRight ?? false)
+                : await new ProjectAnnotations(session.Store!, settings.Current).RecoverOptionsAsync(project.VideoPath, new PipelineOptions())
+                    ?? (AnnotationMode.Off, false);
+            AnnotationModeIndex = (int)annotations.Item1;
+            AnnotationsRight = annotations.Item2;
+            HideAnnotations = o.HideAnnotations ?? false;
+            SrtAnnotations = o.SrtAnnotations ?? false;
             SetOutputs(project.ExportedFileHashes.Keys.Where(File.Exists).ToArray());
             Log.Clear();
             last = null;
