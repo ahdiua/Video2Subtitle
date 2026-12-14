@@ -59,7 +59,7 @@ dotnet test Video2Subtitle.slnx -p:Platform=x64
   - 在 Windows 上跑全部测试，打 7z 便携版和安装器；
   - 同时在 x64 和 arm64 的 Linux 机器上各跑一遍核心和命令行的测试，打本架构的命令行包，并用 `Test-CliPackage.ps1` 检查；
   - 全部成功后，统一计算 `SHA256SUMS.txt` 并发布 Release。版本号带 `-` 的会标成预发布。
-  - Release 说明开头是 `.github/release-notes.md` 里的下载指引，`{version}`、`{tag}`、`{repo}` 会换成实际值，后面接 GitHub 自动生成的变更列表。改了发布的文件或平台，记得同步改这个模板。
+  - Release 说明由 `scripts/New-ReleaseNotes.ps1` 生成：先列出上一个 `v*` 标签以来的提交（标题含「修复」「修正」的归为问题修复，以「文档」「README」开头的归为文档，其余归为更新内容），末尾是对比链接；再接 `.github/release-notes.md` 里的中英文下载表格，`{version}`、`{tag}`、`{repo}` 会换成实际值。发布前可以在本地对已有标签预览，例如 `./scripts/New-ReleaseNotes.ps1 -Tag v0.7.2`。提交标题就是变更列表，写清楚改了什么。改了发布的文件或平台，记得同步改模板。
 - 在 Actions 页面手动运行这个工作流，只打包并上传各平台的构建产物（保留 3 天），不创建 Release。无论选分支还是标签，都按输入的版本号构建；只有推送标签才会发布。
 - 目前没有代码签名。
 

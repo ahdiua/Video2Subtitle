@@ -147,10 +147,14 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     steps:
-      # 只取下载指引的模板
+      # 只取说明模板和生成脚本；要完整历史和标签，才能找到上一个版本、列出之间的提交
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: .github/release-notes.md
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            .github/release-notes.md
+            scripts/New-ReleaseNotes.ps1
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v7
@@ -168,11 +172,10 @@ jobs:
           if ($files.Count -lt 4) { throw "构建产物不全：$($files.Name -join ', ')" }
           $sums = foreach ($file in $files) { '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant(), $file.Name }
           Set-Content -Encoding utf8NoBOM dist/SHA256SUMS.txt $sums
-          # 下载指引在前，GitHub 自动生成的变更列表接在后面
-          $notes = (Get-Content -Raw .github/release-notes.md).Replace('{version}', $env:VERSION).Replace('{tag}', $env:GITHUB_REF_NAME).Replace('{repo}', $env:GITHUB_REPOSITORY)
+          # 上个版本以来的提交（按类分组）在前，下载表格在后
           $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
-          Set-Content -Encoding utf8NoBOM $notesFile $notes
-          $options = @('--repo', $env:GITHUB_REPOSITORY, '--title', "Video2Subtitle $env:VERSION", '--notes-file', $notesFile, '--generate-notes')
+          ./scripts/New-ReleaseNotes.ps1 -Tag $env:GITHUB_REF_NAME -Repo $env:GITHUB_REPOSITORY -Out $notesFile
+          $options = @('--repo', $env:GITHUB_REPOSITORY, '--title', "Video2Subtitle $env:VERSION", '--notes-file', $notesFile)
           if ($env:VERSION.Contains('-')) { $options += '--prerelease' }
           gh release create $env:GITHUB_REF_NAME @($files.FullName) dist/SHA256SUMS.txt @options
           if ($LASTEXITCODE -ne 0) { throw '创建 Release 失败' }
